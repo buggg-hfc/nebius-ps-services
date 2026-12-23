@@ -1,1016 +1,1016 @@
-# LLM Training and Inference Engineering
+# 大语言模型训练与推理工程
 
-You type “Gate opens at” and a model continues with “noon.” Where did that word come from? Follow those words through a training example, a prompt and a request sharing a busy server. At each stage, ask what the system reads, what it changes and what it can reuse.
+你输入“Gate opens at”（闸口开启于），模型接着续写出“noon.”（正午）。这个词究竟是从哪里来的？本教材将带你沿着这条线索，依次追踪这些文字如何经过训练样本、提示词输入，最终汇入一台繁忙的推理服务器中。在每一个环节，我们都不断追问三个问题：系统读取了什么、改变了什么，以及可以复用什么。
 
-Start with the first lesson if you have used a prompt but have never trained or served a model. You can read everything here without writing code. Each question is a chance to try an explanation in your own words before revealing a worked answer. The station examples and timings are invented for reasoning.
+如果你曾使用提示词与模型对话，但从未亲手训练或部署过模型，建议从第 1 课开始顺序阅读。全书无需编写任何代码即可通读。每节课末尾的随堂问题都是一次检验机会——先试着用自己的语言组织解释，再展开核对带推导过程的参考答案。书中的车站场景与耗时数字均为便于推理而设定的教学示例。
 
-If you already work with models, try three questions first. Can you explain why computing a gradient does not by itself change a weight? At the instant the first answer token is selected, which positions are already in the cache? Why might a four-bit model take longer to answer than an eight-bit one? Lesson 12 compares training and serving on the same prompt. Lesson 26 shows how to read input and output lengths together. Use the subject headings in Contents to revisit any uncertain step. The final station scenario brings these decisions together.
+如果你已经从事模型相关工程工作，可以先试试这三个自测问题：你能否讲清楚，为什么计算出了梯度本身并不会直接改变权重？在选出第一个回答 Token 的那一瞬间，KV Cache 里究竟已经存了哪些位置？为什么一个 4-bit 量化模型的响应速度反而可能比 8-bit 版本更慢？第 12 课会在完全相同的提示词上对比训练与在线服务；第 26 课会演示如何把输入长度与输出长度联合起来解读。你可以随时借助左侧“目录”中的专题标题回查任何存疑的环节，最后一课的完整车站工程案例将把所有决策串联起来。
 
-## 1. What changes when a model learns?
-
-### Objective
-
-Tell a change to the model apart from a change to the text it is reading.
-
-### How it works
-
-Imagine a station display that reads “The next train leaves from”. A large language model (LLM) can suggest a continuation. This is an example of generative artificial intelligence (AI). The system learned patterns from examples, a process called machine learning (ML), and uses them to generate new output. Its job at this instant is small. Given the pieces of text so far, it assigns scores to the pieces that could come next. Repeating that operation can produce an entire answer. A likely continuation can still give the wrong platform.
-
-The model contains adjustable numbers called **weights**, also called parameters. During training, examples supply many chances to predict a missing next piece. Feedback from those predictions changes the weights. A saved set of weights is part of a **checkpoint**. A single example usually makes a small contribution to a later prediction alongside many other examples.
-
-During **inference**, a program uses the saved model to process an input, called a prompt. Suppose the prompt says “Today the next train leaves from platform four.” The model can use “four” when answering a follow-up if that message is included in its input. The next passenger can receive a different answer from the same weights because their input is different. A timetable application that needs today's actual platform should supply up-to-date information.
-
-![Two ways a station name can affect an answer](reference/diagrams/lesson-01.svg)
-
-A **foundation model** is trained broadly enough to adapt to many tasks. A generative pretrained transformer (GPT) is one example. You can call some models through an application programming interface (API), an agreed way for one program to request work from another. With a closed model the provider keeps the weights private. With an open-weight model you can obtain the weights subject to its license, choose where to run them and take responsibility for the service. An open-weight model can also be offered through an API.
-
-Picture two station applications. A passenger asks about the next train and waits for the reply. This is **online inference**. Overnight, a program summarizes thousands of yesterday’s notices for staff to read tomorrow. This is **offline inference**. Both use a model. Only the first needs a response while the passenger stands there. An AI-native application builds this model capability into its main job. Decide whose task must succeed, how long they can wait, and who operates the service before choosing a larger model or a faster device.
-
-### Practice
-
-A passenger corrects the platform in a chat. How could the next reply reflect the correction even if the model file is identical?
-
-**Answer.** The application can include the correction in the conversation it sends back to the model. A fresh request without that context would need another source for the correction.
-
-### Mental model
-
-Training changes the reusable model. Inference uses that model with the information available for this request.
-
-## 2. How text becomes an ordered input
+## 1. 模型学习时，究竟是什么发生了变化？
 
 ### Objective
 
-Trace a short message from visible text to the first numbers a model processes.
+区分对模型本身的改动与对当前输入文本的改动。
 
 ### How it works
 
-A **tokenizer** splits text into pieces called tokens and looks up the integer identifier, or ID, for each piece in its vocabulary. A token can cover a whole word, part of a word, a punctuation mark or bytes that represent part of a character. Spaces can belong to pieces. The exact split depends on the tokenizer. An ID is an address in a vocabulary. Its numerical size tells us nothing about the meaning of the token.
+想象一块车站信息屏上显示着“The next train leaves from”（下一班列车发车站台为）。大语言模型（LLM）可以为它续写后续文字——这就是生成式人工智能（Generative AI）的一个典型例子。系统通过从大量样本中学习规律——这一过程称为机器学习（Machine Learning，ML）——再利用学到的规律生成新的内容。在此时此刻，模型要做的事其实非常具体：给定迄今为止已看到的文本片段，为所有可能紧随其后的候选片段打分。不断重复这一动作，就能拼接出一整段回答。不过，一个读起来高度通顺的续写，依然完全可能报出错误的站台号。
 
-The **vocabulary** is the fixed mapping between the pieces and their IDs for this tokenizer revision. A common way to build it is byte-pair encoding (BPE). Starting with small units, the tokenizer trainer repeatedly merges a frequent adjacent pair into a new piece. The deployed tokenizer applies the learned rules. Sending a passenger’s question through it does not add words to the vocabulary. The separate embedding table gets its numerical values through model training.
+模型内部包含大量可调节的数值，称为**权重**（Weights），也叫参数（Parameters）。在训练阶段，训练样本为模型提供了海量“预测下一个缺失片段”的练习机会；来自这些预测结果的反馈会反过来调整权重。保存下来的一组权重是**检查点**（Checkpoint）的核心组成部分。通常情况下，单条训练样本只会与成千上万条其他样本一起，对未来的预测产生微弱的综合影响。
 
-For a running example, imagine a tiny tokenizer that reads “Gate opens at” as three pieces and assigns them IDs 14, 6 and 31. Spaces before “opens” and “at” belong to those pieces. The model uses each ID to look up a row in a learned table. That row, called an **embedding**, is a list of numbers the model can work with. Many positions can start from the same row. The model also needs information about order to distinguish “bus before train” from “train before bus”.
+在**推理**（Inference）阶段，程序会读取已保存的模型权重来处理一次具体输入，即**提示词**（Prompt）。假设提示词中写着：“Today the next train leaves from platform four.”（今日下一班列车从 4 号站台发车。）只要后续追问的输入中依然包含这条消息，模型在回答时就能利用“4 号”这一信息。面对下一位乘客时，尽管使用的仍是完全相同的权重，只要对方的输入不同，模型就可能给出不同的回答。因此，一个需要准确播报今日真实站台的时刻表应用，必须在请求时提供最新的外部事实信息。
 
-![From a prompt to three starting representations](reference/diagrams/lesson-02.svg)
+![站名影响回答的两种方式](reference/diagrams/lesson-01.svg)
 
-A chat application has another step before this lookup. A **chat template** formats messages with the model's expected role boundaries, for example the start of a user turn and the start of an assistant reply. These markers take up space in the **context window**, the number of token positions the model and runtime can use together. The prompt and the answer usually share this budget. Switching tokenizers or adding a marker twice can change the actual sequence even when the user sees the same words.
+**基础模型**（Foundation Model）是在广泛语料上预训练而成的通用模型，能够通过提示或进一步训练适配到多种任务，生成式预训练 Transformer（GPT）便是其中一例。许多模型可通过应用程序编程接口（API）调用，即一个程序按约定协议向另一个程序请求执行计算。对于闭源模型（Closed Model），模型提供方会将权重保持私有；而对于开放权重模型（Open-weight Model），你可以在遵循其许可证条款的前提下获取权重，自行决定部署位置，并承担整套服务的运维责任——当然，开放权重模型同样可以以 API 形式对外提供服务。
+
+不妨设想两个截然不同的车站应用。第一类场景中，乘客询问下一班车在哪个站台，并站在原地等待回复，这属于**在线推理**（Online Inference）。第二类场景中，后台程序在夜间把昨天产生的数千条车站公告汇总成摘要，供工作人员次日早班阅读，这属于**离线推理**（Offline Inference）。两者都在调用模型，但只有前者要求在乘客站立等候的片刻内立刻响应。所谓 AI 原生应用（AI-native Application），正是将这类模型能力直接构建为其核心业务功能。在盲目追求更大参数量的模型或更昂贵的加速器之前，请先明确三件事：谁的任务必须成功、对方最多能等多久，以及由谁来运维这套服务。
 
 ### Practice
 
-Two short messages contain the same number of words. Must they leave equal room for an answer?
+乘客在对话中纠正了站台号。为什么即便底层的模型权重文件丝毫未变，下一条回复依然能体现这次纠正？
 
-**Answer.** Count the token IDs after formatting each message. Different words, punctuation and turn markers can yield different counts.
+**参考答案：** 应用程序可以把包含纠正内容的对话历史一并重新放进下一次发给模型的输入中。若换成一个不含这段上下文的全新请求，则需要通过其他渠道重新注入这一纠正信息。
 
 ### Mental model
 
-The tokenizer chooses IDs. The embedding lookup gives each position a learned starting description. Formatting and order are part of the input.
+训练改变的是可长期复用的模型权重；推理则是在权重固定不变的前提下，结合本次请求所提供的上下文信息生成结果。
 
-## 3. How a word acquires context
+## 2. 文本如何变成有序的数值输入
 
 ### Objective
 
-Explain how two occurrences of the same token can acquire different meanings inside a decoder.
+追踪一条简短消息从可见文本到模型首批处理数值的完整转化过程。
 
 ### How it works
 
-Read “A boat reached the bank” and “A teller reached the bank.” If “bank” uses the same token ID in both, its starting embedding is the same. A **transformer** updates these starting descriptions through a stack of layers. In a causal language model (CLM), a decoder builds predictions for what comes next. Each position may draw on itself and earlier positions. A **causal mask** enforces that limit so a position cannot read the answer waiting to its right.
+**分词器**（Tokenizer）负责将文本切分为若干片段——称为词元（Token）——并在其词表中查出每个片段对应的整数编号（Token ID）。单个 Token 可能对应一个完整单词、单词的一部分、标点符号，甚至仅仅是表示某个字符的若干字节；空格也常常附着在片段开头。具体的切分方式完全取决于所选用的分词器。需要牢记的是，Token ID 只是词表里的一个索引地址，它本身的数值大小并不代表词义的远近或大小。
 
-The mixing step is called **attention**. A head is one attention calculation with its own learned way of reading the input. Within one head, three learned projections read each position’s current description. A projection mixes its numbers with a learned set of weights to produce another list of numbers. Different weights produce the query, key and value (Q, K and V). Think of the query as the kind of information this position could use, the keys as features it can match against, and the values as the information it can draw in. These are learned numerical descriptions. The head gives different weights to the allowed values according to how their keys match the query. Several heads can pick up different relationships. In our two sentences, the earlier words supply different evidence for “bank.”
+**词表**（Vocabulary）是该版本分词器中文本片段与整数 ID 之间的固定映射表。构建词表的一种常见算法是字节对编码（Byte-Pair Encoding，BPE）：分词器训练程序从最细小的字符或字节单位出发，不断将语料中频繁相邻出现的片段合并为新的词表项。一旦部署上线，分词器只会忠实执行已经学好的合并规则——向它发送乘客的新问题并不会往词表里新增单词。而模型里独立存在的嵌入表（Embedding Table），其内部的数值则是在模型训练阶段学出来的。
 
-![One layer updates the description of bank](reference/diagrams/lesson-03.svg)
+作为一个贯穿全书的简化示例，假设有一个微型分词器把“Gate opens at”切分成三个片段，并依次分配 ID 为 `14`、`6` 和 `31`（其中“opens”与“at”前面的空格分别归属于这两个片段）。模型拿着每个 ID 去一张可学习的数值表里按行查表，取出的每一行称为一个**嵌入向量**（Embedding）——也就是模型真正能够进行数学运算的一串数字。同一句文本里如果多次出现同一个 ID，它们的起始位置都会查出完全相同的那一行。此外，模型还需要明确的位置顺序信息，才能区分“先坐公交再乘火车（bus before train）”与“先乘火车再坐公交（train before bus）”。
 
-A **feed-forward network** then transforms each position's description separately. A nonlinear activation function lets it respond differently to different combinations of features. A **residual connection** adds a layer's contribution to the description already traveling through the stack. **Normalization** controls the scale of the numbers within a layer. Layer order varies across model designs. Position information also enters the computation. For example, rotary position embeddings (RoPE) rotate components of queries and keys according to position so attention can use relative offsets.
+![从提示词到三个初始表示](reference/diagrams/lesson-02.svg)
 
-In a dense model each token uses the same feed-forward weights in a given layer. In a **mixture of experts** (MoE) layer, a learned router sends that token through a selected subset of feed-forward networks and combines their contributions. An expert is a set of weights. It need not have a human-readable specialty. Fewer active weights per token can reduce computation while the whole collection still needs storage.
-
-To see why layers need both kinds of operation, picture one row of numbers per token and one column of weights per feature the layer will produce. Multiplying these tables mixes the input numbers into scores. A **linear layer** does this mixing and may add a fixed offset called a bias. Stacking only linear transformations with offsets would still give one such transformation. A simple activation called a rectified linear unit (ReLU) passes positive scores through and turns negative ones into zero. Now a feature can switch on for one input and stay off for another. Another activation, the sigmoid linear unit (SiLU), uses a smooth gate. It can pass a small negative signal where ReLU would output zero. A Swish-gated linear unit (SwiGLU) learns two projections. Features from one pass through a SiLU gate and control how much of the other projection gets through. Think of one path carrying a candidate feature and the other adjusting its volume.
-
-Activation and normalization serve different jobs. Root mean square normalization (RMSNorm) measures the typical magnitude of the numbers describing one token, rescales them together, then can apply learned gains to individual features. Unlike a normalization that first centers the values, RMSNorm does not need to subtract their mean.
+在对话应用中，查表之前还多了一道关键工序：**对话模板**（Chat Template）会按照模型训练时约定的格式，把不同角色的消息加上起止边界标记（例如用户轮次开始标记与助手回复开始标记）。这些格式标记同样会占用**上下文窗口**（Context Window）——即模型与推理运行时共同支持的单次最大 Token 位置总数，且提示词与生成的回答通常共享这一额度。因此，哪怕用户在界面上看到的文字一模一样，一旦更换了分词器或不小心重复拼接了一次角色标记，送入模型内部的实际 Token 序列就会彻底改变。
 
 ### Practice
 
-At the position for “boat,” could causal attention read “bank” later in the sentence? Could “bank” read “boat”?
+两条简短消息包含完全相同的单词数量。它们留给模型生成回答的剩余上下文空间一定相等吗？
 
-**Answer.** Only the second direction is allowed. This lets the model use “boat” to shape the description of “bank” while preserving the next-token prediction task.
+**参考答案：** 不一定，必须统计两条消息经过对话模板格式化后的实际 Token ID 总数。不同的词汇、标点符号以及轮次角色标记，都可能导致最终生成的 Token 数量截然不同。
 
 ### Mental model
 
-Attention mixes evidence across visible positions. Feed-forward work transforms each position. Stacking those operations makes a token's description depend on its surroundings.
+分词器决定文本如何映射为整数 ID；嵌入查表为每个位置赋予学到的初始数值描述；格式标记与排列顺序本身就是输入不可或缺的一部分。
 
-## 4. How documents become training examples
+## 3. 词语如何获得上下文含义
 
 ### Objective
 
-Prepare a small collection for next-token learning and identify a misleading evaluation split.
+解释同一个 Token 在解码器内部出现两次时，为何能够获得截然不同的语义表示。
 
 ### How it works
 
-A training collection, or **corpus**, determines what patterns a model gets to practice. Suppose it contains station notices, customer questions and a hundred copies of yesterday's notice. Keeping all the copies gives that wording many more opportunities to influence updates. Curation includes checking permission to use the material, filtering broken or unsuitable records, removing unwanted duplicates and choosing a useful mix of sources, languages and examples.
+对比这两句话：“A boat reached the bank”（一艘小船靠岸了）与“A teller reached the bank.”（一名柜员抵达了银行。）如果“bank”在两句话中映射为同一个 Token ID，那么它在进入模型第一层之前的初始嵌入向量是完全一样的。**Transformer** 通过多层堆叠不断更新这些初始数值表示。在因果语言模型（Causal Language Model，CLM）中，解码器（Decoder）负责构建用于预测下一 Token 的表示：序列中每个位置只能参考自身及排在它之前的更早位置。**因果掩码**（Causal Mask）强制执行这一单向规则，防止当前位置偷看到排在右侧的“未来答案”。
 
-Reserve some material before training. The **training split** drives weight updates. A **validation split** guides choices during development. A **test split** is held back for a later assessment. If fragments of the same notice appear on both sides of a split, a good score can reflect familiarity with its wording. Group related or near-duplicate documents before assigning splits. A time-based split can be helpful when the real task is answering about later events.
+跨位置混合信息的核心步骤叫做**注意力机制**（Attention）。每个注意力头（Attention Head）都是一次独立的注意力计算，拥有各自学到的信息读取方式。在单个注意力头内部，三组相互独立的可学习投影分别读取每个位置当前的特征描述——所谓投影，就是把输入向量与一组学到的权重相乘混合，得到一串新数值。不同的投影权重分别生成**查询（Query，Q）、键（Key，K）与值（Value，V）**。你可以把 Query 理解为“当前位置想寻找什么线索”，把 Key 理解为“各个位置可供匹配的标签特征”，把 Value 理解为“每个位置实际携带、可供抽取的信息内容”——它们本质上都是模型学出来的数值向量。注意力头根据当前位置的 Query 与各个允许访问位置的 Key 之间的匹配程度，赋予对应的 Value 不同权重并加权求和。多个注意力头并行工作，就能同时捕捉句法、指代、语义等不同维度的关系。回到上述两句话，前文中的“boat”与“teller”正是这样为同一个“bank”注入了截然不同的上下文证据。
 
-![Preparing a fair test of station notices](reference/diagrams/lesson-04.svg)
+![单层计算更新“bank”的表示](reference/diagrams/lesson-03.svg)
 
-For next-token training, the input and targets come from the same sequence. Given “Gate opens at noon”, the position after reading “Gate” is scored against “opens”, the next position against “at”, and the next against “noon”, using our toy split. The complete sequence is available during training, so many positions can be scored in one pass with causal masking. This use of the known preceding tokens is called **teacher forcing**.
+注意力混合之后，**前馈网络**（Feed-Forward Network，FFN）会对每个位置当前的表示分别独立执行变换；其中的非线性激活函数让网络能够针对不同的特征组合做出差异化响应。**残差连接**（Residual Connection）会把当前子层的计算增量直接叠加回主干表示流上，**归一化**（Normalization）则负责把层内数值维持在合理量级。不同模型架构在归一化、注意力与前馈的排列顺序上略有差异。位置信息也会在此融入计算，例如旋转位置编码（Rotary Position Embeddings，RoPE）会依据位置编号旋转 Query 和 Key 的分量，使注意力打分自然感知到词元之间的相对距离。
 
-A batch is a group of examples processed together. **Padding** adds filler positions to make lengths line up. The setup should exclude filler from the learning target and prevent it from supplying unintended context. **Packing** puts shorter examples into a longer sequence to use space efficiently. If the examples must remain independent, their attention boundaries and targets must reflect that. An end marker alone does not prevent one example from attending to the previous one.
+在**稠密模型**（Dense Model）中，同一层内的每一个 Token 都要经过完全相同的一套前馈网络权重。而在**混合专家**（Mixture of Experts，MoE）层中，一个可学习的路由器（Router）会为每个 Token 动态挑出若干个前馈子网络（即“专家”）参与计算，再按路由权重汇总它们的输出。所谓专家本质上就是一组独立权重，它未必对应人类容易命名的学科领域。MoE 让每个 Token 只激活全量权重的一小部分，从而显著降低单步计算量，但全套专家权重依然必须完整保存在显存或存储空间之中。
+
+为了看清为什么每一层都需要“线性变换 + 非线性激活”的配合，可以把输入想象成一张矩阵：每个 Token 占一行，目标生成的每个特征对应权重矩阵的一列；矩阵乘法正是按权重将输入数值混合成输出分数。**线性层**（Linear Layer）执行的正是这种加权混合，通常还会叠加一个称为偏置（Bias）的固定偏移量。然而，如果把多个线性变换直接串联叠加，从数学上看整体仍等价于一次线性变换。因此需要引入非线性激活函数：最经典的修正线性单元（ReLU）让正分数原样通过、把负分数压回零，使某个特征能够针对特定输入“开启”而对其他输入“关闭”。另一种常见激活函数——Sigmoid 线性单元（SiLU）——则采用平滑门控，在 ReLU 直接归零的负区间仍允许微弱负信号通过。而 Swish 门控线性单元（SwiGLU）会同时学习两路投影，让其中一路经过 SiLU 门控，用它来调节另一路投影能够通过多少信号——就好比一路负责输出候选特征，另一路充当精细调节音量的旋钮。
+
+激活函数与归一化各司其职。均方根归一化（RMSNorm）先度量描述单个 Token 的那一串数值的典型幅值大小，将整组数字按同一比例重新缩放，再按需乘上各维度独立学习到的增益系数。与先做均值中心化的传统层归一化不同，RMSNorm 不需要先减去均值。
 
 ### Practice
 
-A team randomly splits individual lines from many copies of one timetable. It reports excellent results on the held-out lines. What would be a stronger test?
+在“A boat reached the bank”这句话里，处于“boat”位置的因果注意力能否读取后面出现的“bank”？反过来，“bank”能否读取前面的“boat”？
 
-**Answer.** Keep copies and related revisions together, then test on complete unseen timetables or later dates that fit the intended use.
+**参考答案：** 只允许后一种方向（“bank”读取“boat”）。这种单向限制既让模型能够借助前文“boat”塑造“bank”的语义表示，又严格保证了下一 Token 预测任务不会提前泄露答案。
 
 ### Mental model
 
-Data preparation chooses both what counts as an example and what evidence the model will be allowed to use when it is judged.
+注意力机制负责在可见位置之间跨词混合线索，前馈网络负责对每个位置独立做非线性特征加工；多层堆叠之后，同一个 Token 的表示就会深深烙上其所处上下文的印记。
 
-## 5. A prediction becomes a weight update
+## 4. 文档如何变成训练样本
 
 ### Objective
 
-Follow one training step and distinguish its feedback signal from the actual change to the weights.
+为下一 Token 预测训练整理小型语料集合，并识别具有误导性的评估数据集划分。
 
 ### How it works
 
-Take the training sequence “Gate opens at noon.” A **forward pass** runs the current weights on the visible context. At the position for “at,” the model produces a score for each possible next token. Suppose it puts most of its probability on “night” and very little on the observed token “noon.” The **loss** measures how poorly the prediction fits the target. A common loss called **cross-entropy** assigns a penalty based on the probability the model gave the observed token. Giving “noon” little probability carries a larger penalty than giving it high probability. Training combines the penalties across the scored positions.
+训练文档集合——即**语料库**（Corpus）——决定了模型有机会反复练习哪些语言与知识模式。假设语料库里混有车站公告、乘客问答，以及昨天同一条公告被重复抓取的 100 份拷贝。如果把这 100 份重复副本原封不动留着，那条公告的特定措辞就会获得远超其他文本的权重更新机会。高质量的数据治理（Curation）包括：核查素材的合法使用许可、过滤残缺或不当记录、清除不需要的重复内容，以及合理配比不同来源、语种与样本类型。
 
-A **backward pass**, also called backpropagation, works back through the operations to calculate how small changes to the trainable weights would locally affect the loss. These signals are **gradients**. At this point the weights can still be exactly as they were. An **optimizer** uses the gradients to change the weights. The **learning rate** controls the size of its steps. Optimizers such as Adam also keep a running history of gradient information to guide the next step.
+必须在启动训练之前就先留出评估素材。**训练集**（Training Split）直接驱动参数更新；**验证集**（Validation Split）用于在开发阶段指导超参数和模型选择；**测试集**（Test Split）则严格留待所有开发决策定型后做最终客观评估。假如同一条车站公告的片段同时落在了训练集和评估集两边，模型拿到漂亮分数很可能只是因为“背熟了措辞”。正确的做法是在切分数据集之前，先将关联文档或近似重复副本归为同一组再按整组划分；当真实业务目标是回答未来发生的新事件时，按时间先后切分尤为有效。
 
-![The moment when learning changes the model](reference/diagrams/lesson-05.svg)
+![为车站公告构建公平测试集](reference/diagrams/lesson-04.svg)
 
-A batch of related notices may favor one pattern strongly. The next batch may supply different evidence. **Gradient accumulation** lets several small batches contribute to one update. For example, process four small batches in turn, save their gradient contributions with the appropriate scaling, then update once and clear the accumulated gradients. This can lower peak memory compared with processing all examples at once. Unequal numbers of scored tokens require care if each token should count equally.
+在下一 Token 预测训练中，模型输入与监督目标来自同一条序列。仍以我们的微型切分“Gate opens at noon”为例：读完“Gate”的位置以“opens”作为评分目标，下一个位置以“at”为目标，再下一个位置以“noon”为目标。由于训练时整条序列均已提前知晓，借助因果掩码，单次前向计算就能并行对序列中的所有位置同步打分。这种直接把已知真实前序词元作为上下文来训练后续预测的做法，称为**教师强制**（Teacher Forcing）。
 
-Repeat this process over many batches for **pretraining**, the stage that builds a base model from a broad data mixture. Check validation loss along the way. Falling training loss alongside worsening validation loss can indicate **overfitting**, where fitting the examples more closely comes at the expense of performance on unseen examples.
+一个批次（Batch）是指被组合在一起同步计算的一组样本。**填充**（Padding）会在较短样本末尾补上占位符以对齐批次内长度，但训练配置必须确保占位符既不被计入损失目标，也不通过注意力泄露无关上下文。**序列打包**（Packing）则把多条短样本首尾相接地拼入一条长序列以充分榨干算力。如果打包在同一条序列里的不同样本彼此逻辑独立，就必须同步隔离它们的注意力边界与预测目标——仅仅放一个结束标记并不能阻止后一条样本通过注意力窥视前一条样本。
 
 ### Practice
 
-After four backward passes a learner finds that the weights have not moved. Which step should they look for?
+某团队将同一份时刻表的众多副本打散成单行，再随机抽取部分行划作留出测试集，并报告测试结果极其优异。怎样的测试设计才更有说服力？
 
-**Answer.** Look for the optimizer update after the intended accumulation interval. Backward passes supply gradients. The optimizer applies them.
+**参考答案：** 应当先将同一时刻表的所有副本与关联修订版归入同一组，再选用模型从未见过的完整新时刻表、或符合实际业务场景的更晚日期公告作为测试集。
 
 ### Mental model
 
-A prediction produces a penalty, the penalty produces gradients, and the optimizer uses those gradients to adjust weights.
+数据准备同时决定了两件根本大事：究竟什么算作模型学习的有效样本，以及评估时允许模型凭哪些证据拿到分数。
 
-## 6. What a training run needs to remember
+## 5. 一次预测如何转化为权重更新
 
 ### Objective
 
-Choose a memory-saving method and explain what must be saved to resume a run.
+追踪单次训练步的完整流程，区分反馈信号与对权重执行的实际更新。
 
 ### How it works
 
-A training run keeps more than the weights. It may keep gradients, the optimizer's running history and **activations**, the temporary values produced as examples pass through the layers. Backward computation needs some of those values. A longer sequence or a larger batch can exhaust device memory even when the model itself fits comfortably.
+回到训练序列“Gate opens at noon.”。**前向传播**（Forward Pass）用模型当前权重处理可见上下文：在“at”这一位置，模型会为词表里每一个可能出现的下一 Token 计算分数。假设它把绝大部分概率都押在了“night”上，只给了真实观测到的“noon”极低概率。**损失**（Loss）用于量化这次预测偏离真实目标的程度。最常用的**交叉熵损失**（Cross-Entropy）依据模型赋予真实目标 Token 的概率施加惩罚——给“noon”分配的概率越低，惩罚就越重。训练程序会把所有参与计分位置的损失汇总起来。
 
-Imagine keeping every intermediate draft of a notice while editing it. Keeping fewer drafts saves space if you can reconstruct a missing draft when needed. **Activation checkpointing** works in this way. It retains selected intermediate values and repeats some forward work during the backward pass to recover the rest. Smaller batches or shorter sequences can also reduce memory pressure, but shortening sequences changes the contexts the model sees.
+接下来，**反向传播**（Backward Pass / Backpropagation）沿着计算图逆向回溯，逐层算出每个可训练权重若发生微小局部变动会如何影响最终损失；这些携带方向与幅度信息的反馈信号就是**梯度**（Gradients）。请注意，到这一步为止，模型权重本身依然纹丝未动！真正动手修改权重的是**优化器**（Optimizer）。**学习率**（Learning Rate）控制优化器每迈出一步的步幅大小；像 Adam 这样的现代优化器还会额外维护历史梯度的滑动统计量，以更稳健地指导下一步更新方向与尺度。
 
-![Two uses of the word checkpoint](reference/diagrams/lesson-06.svg)
+![学习真正改变模型的时刻](reference/diagrams/lesson-05.svg)
 
-**Mixed precision** uses different number formats for different operations. FP32 means 32-bit floating point. Two common 16-bit formats are FP16 and bfloat16 (BF16). BF16 covers roughly the range of FP32 with fewer fine distinctions. FP16 has a narrower range. Implementations may keep sensitive accumulations or optimizer state at higher precision. Loss scaling magnifies the loss before the backward pass so small FP16 gradients survive rounding. The training system removes that scale before applying the update. A faster format still needs hardware support and a check that learning remains stable.
+单个小批次里的几条相近公告可能会强烈偏向某种局部规律，而紧接着的下一批次又可能给出相反证据。**梯度累积**（Gradient Accumulation）允许多个小批次共同汇成一次权重更新：例如连续执行 4 个微批次，按正确比例累加保存它们的梯度，直到第 4 次结束后再由优化器统一更新一次权重并清空累积梯度。与一次性把全部样本塞入显存的大批次相比，这种做法能显著降低峰值显存占用；不过若各微批次的有效计分 Token 数量不均，就必须小心加权归一化，以免不同 Token 的贡献失衡。
 
-A durable **training checkpoint** has another purpose. To resume the run, save the weights plus optimizer state, progress, the learning-rate schedule and relevant random and data-loader state. If only weights are restored, the model can make predictions, yet the next training update may differ. A restart test should check where the input stream resumes as well as whether the checkpoint opens.
+在海量通用语料混合集上成千上万次重复这一循环，就是**预训练**（Pretraining）——即锻造基础模型的阶段。训练途中务必持续监控验证集损失：如果训练损失一路走低，而验证集损失反而开始恶化，往往意味着出现了**过拟合**（Overfitting）——模型对训练样本背得越来越牢，对未见过的新样本泛化能力却在退步。
 
 ### Practice
 
-A running job fails during the backward pass. Would enabling activation checkpointing alone let it resume at yesterday's training step?
+一位学习者在连续执行了四次反向传播后检查参数，发现模型权重丝毫未变。他应该重点排查哪一步？
 
-**Answer.** It would help device memory during a step. Recovery across a failure requires a durable training checkpoint and the state needed to continue reading examples and applying updates.
+**参考答案：** 排查在预定的梯度累积周期结束后，是否正确调用了优化器更新步骤（optimizer step）。反向传播只负责产出梯度信号，真正改写权重的是优化器。
 
 ### Mental model
 
-Some memory holds work needed in this step. A saved training checkpoint preserves the state needed for a later step.
+一次预测产生损失惩罚，损失经反向传播化作梯度信号，最终由优化器依据梯度真正改动模型权重。
 
-## 7. Reading the progress of a training run
+## 6. 一次训练任务需要记住什么
 
 ### Objective
 
-Use observations from a run to tell a slow input pipeline apart from a problem with the updates.
+选择合适的显存节省方案，并说明恢复中断训练时必须持久化保存哪些状态。
 
 ### How it works
 
-A **data loader** reads examples, assembles batches and delivers them to the device. A fast processor can sit idle if the next batch is still being prepared. **Prefetching** prepares a future batch while the current one is being used. It can hide part of the input wait, at the cost of holding more data in memory. Grouping similar lengths can reduce the amount of padding the device processes.
+运行中的训练任务在显存里存放的东西远不止模型权重本身。它通常还要同时容纳梯度、优化器的历史滑动状态，以及样本前向穿行各层时产生的临时中间值——即**激活值**（Activations）。反向传播计算梯度时必须用到部分前向激活值。因此，哪怕模型权重本身可以轻松放进显存，一旦序列拉长或批次增大，激增的激活值依然可能瞬间耗尽设备显存。
 
-Imagine that a timetable model slows down when the collection changes from short notices to long documents. First compare actual tokens, filler positions and time spent waiting for a batch. A useful training rate counts the intended training tokens processed over elapsed time. Reporting only examples per second makes a page-long notice count the same as a one-line notice. Reporting all padded positions as useful tokens can make wasted work look like progress.
+不妨把编辑一份车站公告的过程作类比：如果你把修改过程中的每一版草稿都保留在桌面上，桌面很快就会摆满；但只要留几份关键节点稿，需要中间某版时再临时按步骤重新推导出来，就能腾出大量空间。**激活检查点**（Activation Checkpointing）正是基于这一思路：前向传播时只保留选定层的中间激活值，反向传播需要用到被丢弃的中间激活时再局部重算一小段前向过程。缩小批次大小或截短序列长度同样能缓解显存压力，但请留意，截短序列会改变模型训练时实际能看到的上下文长度。
 
-![Two observations that call for different changes](reference/diagrams/lesson-07.svg)
+![“检查点”一词的两种用法](reference/diagrams/lesson-06.svg)
 
-Performance and learning stability answer different questions. The **learning-rate schedule** sets the step size as training progresses. A warmup schedule starts with small steps and increases them gradually. A later decay reduces step size as training proceeds. **Gradient clipping** limits an unusually large gradient before the optimizer uses it. Clipping may keep one batch from causing an extreme update, but frequent clipping or a sudden loss spike deserves investigation. Inspect the actual examples, masks and numerical values before changing several settings at once.
+**混合精度**（Mixed Precision）是指为不同算子或状态分配不同位宽的数值格式。FP32 表示 32 位单精度浮点数；常用的两种 16 位浮点格式分别是 FP16 和 bfloat16（BF16）。BF16 的动态数值范围与 FP32 大致相当，只是尾数精度略粗；FP16 尾数更细，但可表示范围窄得多。实际实现往往会在关键累加步骤或优化器状态中保留更高精度。使用 FP16 训练时，常配合损失缩放（Loss Scaling）：在反向传播前把损失整体放大，防止极小的 FP16 梯度因下溢归零，更新权重前再把缩放因子除回去。启用更快的低精度格式前，既要确认底层硬件原生支持，也要验证训练收敛依然稳定。
 
-An **epoch** is one pass through a finite training collection. A streaming run may instead use a budget of tokens or updates. Record which data revision, tokenizer and settings produced each checkpoint. To compare two plans, specify whether they saw the same useful tokens, ran for the same time or reached the same validation quality. Those are three different comparisons.
+与之相对，持久化落盘的**训练检查点**（Training Checkpoint）承担的是另一项职责。为了能在硬件故障或中断后准确续训，仅保存权重是不够的——还必须同步保存优化器状态、已完成的步数进度、学习率调度器状态，以及关键的随机数生成器与数据加载器读取进度。如果重启时只恢复了模型权重，模型固然还能正常做推理预测，但继续训练时的下一步权重更新轨迹将会偏离原轨。因此，一次合格的重启演练不仅要检验检查点文件能否顺利加载，还要核对数据流是否从中断前的准确位置无缝衔接。
 
 ### Practice
 
-A change doubles examples per second, but each example now contains fewer useful tokens and validation loss is worse. What else must be recorded before calling it an improvement?
+一个训练作业在反向传播中途发生故障终止。仅开启激活检查点（Activation Checkpointing）这一项功能，能否让作业从昨天的训练进度继续往下跑？
 
-**Answer.** Compare time, non-filler tokens processed, which positions were scored and held-out quality under the same evaluation conditions. A higher example count alone cannot tell you whether the run learned more in the available time.
+**参考答案：** 不能。激活检查点只能减少单次训练步内的显存占用；要在故障中断后从昨天的进度恢复，必须依赖持久化落盘的训练检查点，以及能够衔接样本读取与优化器更新的完整状态。
 
 ### Mental model
 
-Observe the input pipeline, the update and held-out quality separately. A busy device or a fast example counter cannot certify that learning is going well.
+训练显存保存的是当前这一步计算所需的即时材料；而持久化训练检查点留存的，则是支撑未来某一步无缝续接的全部上下文状态。
 
-## 8. Sharing training across devices
+## 7. 读懂一次训练任务的运行进展
 
 ### Objective
 
-Decide what to split when the limiting factor is examples, model state, layer size or context length.
+借助训练运行期间的观测现象，区分输入数据流水线过慢与参数更新异常这两类问题。
 
 ### How it works
 
-A graphics processing unit (GPU) can perform many operations at once. Adding another GPU helps only if each device has useful work and receives the information it needs in time. Start by asking what is too large or too slow on one device.
+**数据加载器**（Data Loader）负责从存储中读取样本、组装批次并将其送往计算设备。如果下一个批次迟迟没准备好，哪怕算力再强的 GPU 也只能原地空等。**预取**（Prefetching）机制会在设备计算当前批次的同时提前在后台准备下一批数据，用多占一点内存的代价掩盖掉部分输入等待耗时；把长度接近的样本归拢到同一批次，也能大幅减少设备浪费在填充占位符上的无效计算。
 
-With **data parallelism**, each device has a copy of the model and trains on different examples. Before an ordinary synchronized update, the devices combine gradient contributions so the replicas take a consistent step. An **all-reduce** is a collective operation that combines values from all participants and returns the result to each. Data parallelism spreads examples across devices while a full replica still has to fit on each device. **Fully sharded data parallelism** divides model state across workers, gathering the weights needed for a layer and retaining only local shares again when the full weights can be released. Sharding saves memory at the price of transfers.
+设想一个时刻表模型，当语料从简短公告换成冗长文档后，训练速度明显慢了下来。第一步别急着下结论，应当先分别核对三个量：实际有效 Token 数、填充占位符比例，以及设备空等下一批次的时间。真正有意义的训练吞吐率应当以“单位实际耗时内处理的有效训练 Token 数”来衡量。如果只汇报“每秒样本数”，一整页长公告会被当成和一行短通知同等工作量；如果把填充占位符也算进有效 Token，则容易把空转浪费伪装成进展顺利。
 
-![Two reasons to use several GPUs](reference/diagrams/lesson-08.svg)
+![两种需要不同改进手段的观测现象](reference/diagrams/lesson-07.svg)
 
-**Tensor parallelism** splits work inside a layer. Devices compute pieces of the same operation and exchange partial results. **Pipeline parallelism** puts successive groups of layers on successive devices. The first group can start another small batch after passing its current result downstream. At the beginning and end, some stages wait for work. These idle intervals are called pipeline bubbles.
+硬件运行效率与学习数值稳定性回答的是两个截然不同的问题。**学习率调度**（Learning-Rate Schedule）规划训练全程中步幅的变化节奏：预热阶段（Warmup）先从小步长平稳起步逐步抬升，随后衰减阶段（Decay）随着训练深入慢慢收窄步幅。**梯度裁剪**（Gradient Clipping）会在优化器使用梯度之前为异常庞大的梯度范数设置硬上限，避免单个离群批次把权重一把推飞。但需要警惕：如果梯度频繁触发裁剪，或者训练损失突然剧烈飙升，绝不能只靠调紧裁剪蒙混过关——应当直接检查触发异常的那批原始样本、掩码设置与中间数值，切忌未查明原因就同时乱改一堆超参数。
 
-Long sequences and routed experts offer two more splits. **Context parallelism** splits sequence positions across devices that exchange the information needed for attention. One implementation passes blocks of keys and values around a ring so each device can consider distant positions. **Expert parallelism** places different experts on different devices. Tokens travel to the devices hosting their selected experts and the results travel back. This many-to-many exchange can stall if one expert gets most of the tokens. Strategies can be combined. A slow link or an unbalanced stage can consume the gain from another device.
+**训练轮次**（Epoch）表示在有限训练集上完整遍历一遍；而面向海量数据的流式训练则更常用总 Token 预算或总更新步数来度量进度。请务必把每个检查点对应的数据版本、分词器版本和全部超参数完整留档。对比两套训练方案时，必须明确你们究竟是在比较“看过相同数量有效 Token 后的质量”、“跑满相同墙钟时间后的质量”，还是“达到同一验证集质量所消耗的总成本”——这是三把完全不同的尺子。
 
 ### Practice
 
-Two GPUs each hold a complete replica and each runs out of memory on the first large layer. Would distributing more examples between them solve that particular problem?
+一项改动让“每秒处理样本数”直接翻倍，但每个样本里包含的有效 Token 更少了，而且验证集损失反而变差。在决定能否称之为“优化”之前，还必须补全哪些记录？
 
-**Answer.** First check what occupies memory when the layer runs. Sharding can free space taken by other resident state, but a standard fully sharded setup still gathers the active module’s weights. If that layer alone exceeds device memory, split the layer itself, for example with tensor parallelism, and check the transfer cost.
+**参考答案：** 必须补充记录总耗时、实际处理的非填充有效 Token 数、哪些位置参与了损失计分，以及在完全一致的评估条件下的留出集质量。单凭更高的样本计数，根本无法说明模型在既定时间内是否学到了更多东西。
 
 ### Mental model
 
-Name the thing you want to split first. Examples, model state, layer operations, layer groups, positions and experts each imply a different exchange.
+把输入数据流水线、参数更新动态与留出集质量分开观测；居高不下的设备利用率或飞涨的样本计数器，都无法替训练质量作担保。
 
-## 9. Teaching a base model a task
+## 8. 跨多张设备分担训练工作
 
 ### Objective
 
-Choose between supplying facts in a prompt, continuing pretraining and fine-tuning on demonstrations.
+当瓶颈分别落在样本数量、模型状态、单层规模或上下文长度时，决定应当切分哪一维度。
 
 ### How it works
 
-A base model learns patterns in the pretraining mixture. It may complete a notice fluently yet fail to follow “Return the departure platform in one sentence.” **Supervised fine-tuning** (SFT) gives it examples of the behavior you want. Each example might pair a request and a notice with a response written in the desired style. Training again uses next-token feedback, this time on a task-specific mixture. In a response-only setup the prompt remains visible while only the answer tokens contribute to the loss.
+图形处理器（GPU）擅长同时执行海量并行运算，但增加更多 GPU 只有在每张卡都能分到有效工作、且能及时收到所需数据时才会带来收益。选择分布式并行策略的第一步，永远是先说清楚：在单张设备上，究竟是什么太大了或太慢了？
 
-Compare two needs. If today's platform changes at noon, put the current timetable in the prompt, perhaps by retrieving the relevant record at request time. If the model repeatedly answers with extra paragraphs, demonstrations can teach the preferred response format. **Continued pretraining** serves a different need. It exposes an existing model to more next-token examples from a domain such as maintenance reports, even when no instruction and answer pairs exist. Evaluate older capabilities as well, because further training can degrade them.
+在**数据并行**（Data Parallelism）中，每张设备各自保存一份完整的模型副本，并分别处理不同的训练样本。在执行常规同步更新前，所有设备合并各自的梯度贡献，使各个副本迈出完全一致的更新步。**全归约**（All-Reduce）正是这样一种集合通信操作：它把所有参与设备上的数值合并汇总，再将最终结果同步发还给每一张设备。数据并行可以很好地跨卡分摊海量样本，前提是单张卡依然装得下完整的模型状态。当单卡显存吃紧时，**完全分片数据并行**（Fully Sharded Data Parallelism，FSDP）会将模型权重、梯度与优化器状态切分摊派给各张卡，仅在计算某一层时临时汇聚该层所需完整权重，算完立刻释放只保留本地分片——本质上是用跨卡通信换取显存空间。
 
-![Two kinds of adaptation data](reference/diagrams/lesson-09.svg)
+![使用多张 GPU 的两种原因](reference/diagrams/lesson-08.svg)
 
-Full fine-tuning updates many or all weights. **Low-rank adaptation** (LoRA) freezes the base weights and trains small additional sets of numbers called adapters. They describe a restricted set of changes that can be added to the output of selected layers. Think of the base as a common station announcement and the adapter as a learned adjustment to how its layers respond. It is more flexible than a fixed sentence appended to every prompt. A serving system can share the base among adapters, but still needs the correct base revision and the right adapter for each request.
+**张量并行**（Tensor Parallelism）直接切分单个网络层内部的计算：多张设备各自完成同一矩阵运算的一部分，再即时交换合并部分结果。**流水线并行**（Pipeline Parallelism）则把连续的网络层分组放置在相继的多张设备上：第一段设备把当前微批次的中间结果传给下游后，便可以立刻开始处理下一个微批次。不过在流水线启动初期和收尾阶段，总有部分设备处于等待状态，这些空闲时段称为流水线气泡（Pipeline Bubbles）。
 
-There is a cheaper first experiment for a formatting problem. Include two examples of question and answer in the request, then ask the third question. This is **few-shot prompting**, a form of in-context learning. The examples occupy prompt positions on each request. If a fresh request omits them, the model no longer has those demonstrations in view. Fine-tuning pays for updates ahead of time so the behavior can carry over to new prompts.
+超长序列与路由专家架构催生了另外两种切分维度。**上下文并行**（Context Parallelism）把单条长序列的不同位置切分到多张设备上，由设备间交换注意力所需的跨位置信息——其中一种经典做法是沿着逻辑环路轮流传递键和值分块，让每张卡都能顾及远端位置。**专家并行**（Expert Parallelism）则将 MoE 模型中的不同专家安放在不同设备上，Token 被路由发送到目标专家所在设备计算后再把结果传回；一旦某个热门专家涌入绝大多数 Token，这种多对多通信便会拖慢全局。实际大规模训练往往会组合多种并行策略；而一条慢速互联链路或一个负载失衡的阶段，就足以吞噬掉增配新卡带来的全部收益。
 
 ### Practice
 
-A station changes its platform assignment every few minutes. The model already follows the required format. Which part of the system needs the new information?
+两张 GPU 各自保存着一份完整模型副本，且在运行到第一个大型网络层时同时报显存不足（OOM）。单纯把更多训练样本分摊到这两张卡上，能解决眼前这个问题吗？
 
-**Answer.** Retrieve the current assignment and include it in the request. Updating the model repeatedly would tie a changing fact to a slow training and deployment cycle.
+**参考答案：** 不能。首先应查明该层运行时究竟是谁占满了显存：状态分片（FSDP）可以释放其他常驻状态腾出空间，但标准全分片模式在算到该层时仍会汇聚该层的完整权重；若仅仅是这一层本身就超出了单卡容量，就需要用张量并行等手段切分该层内部计算，并同步核查由此引入的跨卡通信开销。
 
 ### Mental model
 
-Put changing evidence in the context. Use training examples when the change you want concerns the model's learned behavior.
+动手切分之前，先点名你要切分的对象：样本、模型状态、层内运算、层段分组、序列位置还是路由专家——每一种切分都对应截然不同的通信模式。
 
-## 10. Learning from preferences and from a teacher
+## 9. 如何教基础模型完成特定任务
 
 ### Objective
 
-Distinguish a demonstration, a preference and a teacher's predictions as sources of training feedback.
+在提示词中提供事实、继续预训练与基于示范样本微调之间做出合理选择。
 
 ### How it works
 
-Sometimes it is easier to choose between answers than to write an ideal answer. Given the same timetable and question, a reviewer prefers “Platform four, according to today's notice” to a fluent guess. The pair says which answer the reviewer preferred for this prompt. A collection of such pairs can teach preferences, including accidental ones such as always favoring the longer answer.
+基础模型在预训练混合语料中学到了丰富的语言模式，它可能把一段车站公告续写得行云流水，却对“请用一句话返回发车站台”这类指令视而不见。**监督微调**（Supervised Fine-Tuning，SFT）专门向它提供期望行为的示范样例：每条样本可以把一条用户请求、一段公告原文与按理想风格写好的标准回复配成一对。底层训练机制依然是下一 Token 预测，只是数据换成了任务专用配比；在“仅对回复计损（Response-only）”配置中，提示词部分仍对模型可见，但只有回复部分的 Token 参与计算损失。
 
-In one form of **reinforcement learning from human feedback** (RLHF), a reward model learns to score answers from human comparisons. The language model produces candidate replies, gets scores, and is updated to favor replies with higher expected reward. **Proximal policy optimization** (PPO) is one way to control those policy updates. A policy here is simply the model's rule for choosing tokens. A model can learn to please the scorer without solving the task, so also test correctness on independent examples.
+先分清两种截然不同的业务需求。如果今天的发车站台会在中午临时变更，正确做法是在请求时动态检索最新时刻表并将其放进提示词上下文；如果模型反复在回答末尾喋喋不休附加多余段落，则可以通过示范样本教它遵循简洁的输出格式。**继续预训练**（Continued Pretraining）解决的则是第三种需求：哪怕手头没有成对的指令与问答示范，也可以用大量领域纯文本（如设备维护报告）继续做下一 Token 预测训练，让模型熟悉领域术语与表达。不过继续预训练后务必复测旧有通用能力，因为过度偏向新域可能导致原有能力退化。
 
-![Two signals for changing a response policy](reference/diagrams/lesson-10.svg)
+![两类不同的适配数据](reference/diagrams/lesson-09.svg)
 
-**Direct preference optimization** (DPO) uses chosen and rejected answers directly in the training objective. In the standard method, a fixed reference model supplies a baseline for how likely those answers were. This allows training from recorded pairs without running the separate reward-model scoring loop described above. The quality and coverage of the pairs still matter.
+全量微调会更新模型的全部或绝大部分权重。而**低秩适配**（Low-Rank Adaptation，LoRA）会冻结基础模型权重，仅在选定网络层旁路训练体积很小的增量参数，称为**适配器**（Adapters）——它们以受限的低秩形式为对应层的输出施加定向修正。你可以把基础模型想象成全站通用的标准播报系统，而把适配器理解为针对各层响应方式学出来的微调装置，它远比在每条提示词前硬塞一句固定模板灵活。在推理服务中，多个业务适配器可以共享同一份基础模型显存，但系统必须严格确保每次请求绑定了正确的基础模型版本与对应的适配器。
 
-In **distillation**, a student model learns to imitate a teacher. It can learn from generated answers or from the teacher's relative probabilities for possible outputs. Several plausible next tokens can provide more information than a single winning answer. A smaller student may cost less to serve, but a teacher's errors can transfer as well. If the student reproduces fluent station names but confuses platform numbers, a fluency check alone would miss the failure.
+遇到格式规范类问题时，通常还有一种成本更低的优先实验方案：直接在本次请求中附上两条“问题 + 理想回答”示范，再提出第三个真实问题。这就是**少样本提示**（Few-Shot Prompting），也是上下文学习（In-Context Learning）的一种形式。代价是这些示范每次都要占用提示词长度，且一旦换成一个不带示例的新请求，模型眼前就没有参考样板了。微调相当于提前支付一次训练成本，把期望的行为习惯固化进参数里，使其能直接泛化到全新的简短提示词中。
 
 ### Practice
 
-A training file contains two replies per prompt and a reviewer's choice. Another contains a teacher's next-token probabilities. What can the second teach that the first does not record?
+车站每隔几分钟就会动态调整一次站台分配，但模型目前已经能严格遵守规定的回复格式。系统的哪一部分最需要接入这些不断更新的信息？
 
-**Answer.** It describes how the teacher distributes probability among alternatives at a position. The first file supplies a preference between two complete replies.
+**参考答案：** 应当在每次请求到达时实时检索最新的站台分配并放入提示词上下文。如果试图靠反复重新训练模型来记住每分钟都在变的事实，会把高频动态信息死死绑在缓慢的训练与发布周期上。
 
 ### Mental model
 
-A demonstration shows what to say, a preference ranks replies, and distillation gives a student behavior to imitate.
+随时变化的外部事实放进上下文；只有当你需要持久改变模型习得的行为模式时，才动用训练样本去更新参数。
 
-## 11. Choosing evidence that a model learned the task
+## 10. 从人类偏好与教师模型中学习
 
 ### Objective
 
-Distinguish better next-token prediction from better answers on a real task.
+区分示范样本、人类偏好与教师模型预测这三种训练反馈来源。
 
 ### How it works
 
-A training loss tells you how the model scored the tokens in the examples used for an update. To see whether that carries over, evaluate a fixed checkpoint on held-out data with weight updates disabled. **Perplexity** expresses how uncertain a language model was about the observed next tokens. Lower perplexity on the same text with the same tokenization and scoring procedure means it assigned better probabilities to those observed tokens overall. A different tokenizer changes what is being scored.
+很多时候，让人在两条现成回复之间挑出更好的一条，远比亲手从零写出完美范文容易得多。面对同一份时刻表与乘客提问，评审员明确更喜欢“根据今日公告，发车站台为 4 号”，而不是另一条语气流畅却凭空猜测的回答。这条偏好对（Preference Pair）记录了针对该提示词评审员的选择；汇总大量这类偏好对就能教会模型人类的偏好——当然，也要当心数据里夹带无意中引入的偏见，例如评审员潜意识里总偏爱字数更长的回答。
 
-For a station assistant, prediction quality is only one question. A fluent but wrong platform is a failed answer. Make a small evaluation set with known answers, score the platform and time separately, and include ambiguous notices for which asking for clarification is appropriate. Separate common cases from rare station codes and recent schedule changes. This gives the average a meaning and exposes errors it could otherwise hide.
+在一种经典的**基于人类反馈的强化学习**（RLHF）流程中，先用人类偏好对训练一个奖励模型（Reward Model），让它学会给任意回答打分；随后语言模型生成候选回复、接收奖励模型打分，并据此更新参数以提高期望得分。**近端策略优化**（Proximal Policy Optimization，PPO）是约束这类策略更新幅度、防止模型一步改偏的常用算法——此处的“策略（Policy）”，无非就是模型在给定上下文下挑选下一个 Token 的概率规则。由于模型有可能学会“钻打分器的空子”却并未真正解决问题，因此务必在独立真实样本上同步核验回答正确性。
 
-![A test that can reveal an important mistake](reference/diagrams/lesson-11.svg)
+![改变回复策略的两种反馈信号](reference/diagrams/lesson-10.svg)
 
-Suppose two candidate models read the same 20 invented notices. Both answer 18 correctly. One misses two familiar station names. The other misses both notices that say a platform is closed. Equal totals hide different consequences. Examine those examples and decide which errors matter for the service. These numbers illustrate how to read a result. To choose a real model, use representative data, fixed generation settings and enough examples to cover important variations. Repeatedly choosing models on the final test set turns it into development data.
+**直接偏好优化**（Direct Preference Optimization，DPO）则把“优选回复”与“劣选回复”直接写进训练损失目标中。在标准 DPO 实现里，还会引入一个固定的参考模型作为基准，度量这两条回复原本有多容易被生成。这使得团队能够直接利用离线记录好的偏好对训练策略，无需像上述流程那样额外维护一套独立的奖励模型在线打分循环；不过偏好对本身的质量与场景覆盖面依然决定上限。
 
-A **baseline** is the result you can already achieve, perhaps with a smaller general model or a timetable lookup. Compare a specialized model, an adapted model and a hosted model on the same passenger questions. A business customer may require every platform code to be machine-readable. A consumer may care most about hearing the answer before the train arrives. That changes the test even when both see the same model.
-
-An intelligence benchmark samples tasks. A benchmark such as Massive Multitask Language Understanding (MMLU) poses multiple-choice questions across subjects. Other tests ask for answers to multistep arithmetic problems. HumanEval checks small code completions against tests, and SWE-bench asks for changes that resolve issues in existing repositories. An embedding benchmark such as the Massive Text Embedding Benchmark (MTEB) tests retrieval and other representation tasks. Pairwise preferences can produce an Elo-style relative rating from wins and losses. None of these scores measures your queue time. If teams tune repeatedly to a public score, their score may rise while the underlying capability stands still. This is an example of Goodhart’s law. Keep fresh task cases and a separate performance test.
+在**蒸馏**（Distillation）中，体量较小的学生模型通过模仿强大的教师模型来习得能力。学生既可以学习教师生成的最终回答，也可以直接拟合教师在每个位置上对各个候选 Token 给出的相对概率分布。相比只告诉学生“唯一正确答案”，展示多个合理候选之间的概率轻重能传递丰富得多的信息。小巧的学生模型部署成本往往更低，但也要谨防把教师的错误习惯一并继承下来——如果学生学会了流畅报出站名，却把站台号张冠李戴，只测语言流畅度的检查就会彻底漏掉这一隐患。
 
 ### Practice
 
-Two teams report perplexity using different tokenizers on different languages. What evidence would make a selection more defensible for your station?
+一份训练文件为每条提示词记录了两条完整回复及评审员的偏好选择；另一份文件则记录了教师模型在每个位置上的下一 Token 概率分布。第二份文件能教给模型的、而第一份文件并未记录的信息是什么？
 
-**Answer.** Use the same held-out station task and comparable input conditions for both models. Check actual answer quality and failure categories. The two reported perplexities alone do not establish a winner.
+**参考答案：** 第二份文件细致刻画了教师模型在每一个具体位置上如何把概率分配给多个不同候选 Token；而第一份文件只给出了两条完整回复之间的整体优劣排序。
 
 ### Mental model
 
-Evaluate what the model was trained to predict and what its users need it to get right. Those questions can have different answers.
+示范样本直接展示“应该怎么说”，偏好对为多条回复排出高低，而蒸馏则向学生提供可供效仿的教师行为与分布。
 
-## 12. Prefill turns a prompt into reusable state
+## 11. 选择合适的证据来验证模型是否学会了任务
 
 ### Objective
 
-Explain what prefill computes for a specific prompt and identify where the first output token comes from.
+区分更准确的下一 Token 预测与真实任务中更可靠的回答。
 
 ### How it works
 
-Follow “Gate opens at” again. Our toy tokenizer produces IDs 14, 6 and 31. At this point the server has three integers. It has not yet worked out which times might follow “at.” **Prefill** is the first model computation over the supplied prompt. It does more than place the three IDs in rows of a table.
+训练损失只说明模型在刚刚用于更新权重的那批样本上表现如何。要想知道这种能力能否迁移到新情况，必须关闭权重更新，拿固定检查点在留出数据上做评估。**困惑度**（Perplexity）衡量语言模型面对真实观测到的下一 Token 时有多“吃惊”：在完全相同的文本、相同的分词器与相同的计分口径下，困惑度越低，代表模型整体上给真实观测 Token 分配了更高的概率。一旦换了分词器，切分粒度随之改变，两个困惑度数字便不再具有直接可比性。
 
-First, the embedding lookup gives each position its starting numbers. In the first transformer layer, the model derives a key and a value for each position as well as a query. At “at,” attention can use keys and values from “Gate,” “opens” and “at.” At “Gate,” it can use only “Gate.” Since all input positions are already known, the device can work on many of them together within a layer. The causal mask still prevents looking ahead. The next layer receives the updated descriptions and computes its own keys and values. This repeats through the stack.
+对于车站问答助手而言，语言预测指标只是众多维度中的一个：报得再流畅、站台号却错了，照样是一次彻底失败的回答。应当构建一套自带标准答案的小型任务评估集，把“站台号是否正确”与“发车时间是否正确”拆开单独计分，并刻意收录一批措辞含糊、理应主动反问澄清的公告。此外，还应把高频常见案例与罕见站点代码、临时时刻表变更分桶统计——只有这样，总平均分才有实际意义，关键盲区才不会被淹没。
 
-![One prompt, two useful results from prefill](reference/diagrams/lesson-12.svg)
+![能够暴露关键错误的测试设计](reference/diagrams/lesson-11.svg)
 
-The model can retain the keys and values in a **key-value cache** (KV cache). Picture a separate set of numerical records for each attention layer. The record at a position describes what that layer can reuse about the position later. The token IDs identify pieces of text, while these records contain computed features. Higher layers can include information gathered from earlier positions. The cache does not contain the future answer.
+假设两个候选模型阅读了相同的 20 条虚构公告，各自都答对了 18 条。表面看准确率同样是 90%，但细看错题：第一个模型漏错了两个常见大站名称，第二个模型却把仅有的两条“某站台临时关闭”公告全都答错了。相同的总分背后隐藏着截然不同的业务风险！务必逐条审视错例，判断哪类失误对真实服务最致命。上述小数字只是为了说明解读方法；真实选型需要覆盖关键场景的代表性数据集、严格固定的生成参数以及足够的样本量。还要警惕：如果你一遍遍拿最终测试集来挑选最优版本，测试集实质上就已经沦为了开发验证集。
 
-The final description at “at” goes through an output layer that assigns scores, called **logits**, to possible next tokens. Suppose “noon” is selected. The first output token can now be returned. In this simple trace, the cache covers “Gate opens at.” The newly selected “noon” will be processed as input on the next model step if generation continues.
+**基线**（Baseline）代表你现有手段已经能达到的水平，比如一个较小的通用模型，甚至是一套确定性的时刻表查表规则。将专用微调模型、适配模型与云端托管大模型放在同一批乘客真实问题上同台对比。不同使用方对成功的定义也可能截然不同：企业级 B 端客户可能要求每个站台代码都严格符合机器可解析格式，而赶车的 C 端乘客最在乎的则是在列车进站前听清答案——哪怕面对的是同一款模型，评测标准也随之改变。
 
-#### The same attention at three different moments
-
-Keep one example in view. At the position for “at,” the causal rule is identical in all three cases. The difference is which tokens are already known and what the program does with the prediction.
-
-- **Training.** The example is “Gate opens at noon.” The data supplies “opens,” “at” and “noon” as targets. Many positions can run through a layer together. The position for “at” must predict “noon” without seeing it. Loss, a backward pass and an optimizer step use those predictions to change trainable weights. Training can retain intermediate results for the backward pass or recompute them. An ordinary teacher-forced batch needs no persistent generation cache.
-- **Prefill.** Consider the three-token prompt that ends with “at” again. All three input positions are known. They can run together under the same mask, still moving through the layers in order. Each attention layer saves keys and values for those three positions. The last position scores the first reply token. There is no target answer, backward pass or weight update in this request.
-- **Decode.** The selected token is “noon” in this example. Only now is the next input known. Its query reads the saved keys and uses the corresponding values, including its own newly computed entry. Earlier queries have already done their job. Saving them would not help this new query. The step scores the following token, and the request can grow while the weights stay fixed.
+公开智能基准本质上是对特定任务集合的抽样：例如大规模多任务语言理解（MMLU）涵盖多学科多项选择题；部分基准测试多步数学推理；HumanEval 借助单元测试检验简短代码补全；SWE-bench 考察在真实代码仓库中修复实际 Issue 的能力；大规模文本嵌入基准（MTEB）则专门检验检索与其他表示任务；人类两两偏好对还可折算成 Elo 风格的相对竞技评分。然而，这些榜单分数没有一项能反映你线上服务器的排队延迟。如果团队一味盯着某个公开榜单刷分，往往会出现分数节节攀升、真实业务能力却原地踏步的怪象——这正是**古德哈特定律**（Goodhart’s Law）的写照。请始终保留新鲜独立的真实任务评测集，并把服务性能压测与之分开执行。
 
 ### Practice
 
-Freeze the trace just after “noon” was selected. Has the model already put a cache record for “noon” in every layer? What would you find there for “at”?
+两支团队分别在两种不同语言、采用不同分词器的语料上汇报了各自的困惑度。要为你的车站服务做出站得住脚的选型决策，还需要补充什么证据？
 
-**Answer.** The ordinary one-token path has only selected “noon.” Its cache entries are computed when it is processed next. For “at,” each attention layer has already produced its own key and value during prefill.
+**参考答案：** 必须让两款模型在完全相同的留出车站真实任务集与一致的输入条件下同台竞技，直接核查最终回答准确率以及按业务风险分类的错误明细。两份口径不同的困惑度报告完全不足以判定胜负。
 
 ### Mental model
 
-Prefill reads all the known input, computes the state later tokens can reuse, and produces the scores used to choose the first reply token.
+把“模型被训练去预测什么”和“真实用户需要它做对什么”分开评估——这两个问题的答案常常并不一致。
 
-## 13. Decode grows one sequence
+## 12. Prefill 将提示词转化为可复用的状态
 
 ### Objective
 
-Trace the next two model steps without losing track of which token is being read and which is being selected.
+说明 Prefill 阶段针对特定提示词究竟计算了什么，并指明首个输出 Token 从何而来。
 
 ### How it works
 
-After prefill, imagine the server has emitted “noon.” **Decode** continues a single sequence by taking the token just selected and running it through the model at the next position. At each layer, “noon” supplies a new query, key and value. Its query can consult the saved keys and values for “Gate opens at” and its own key and value. The cache grows to include “noon.” The output scores at this new position can now select a following token, perhaps a period.
+让我们再次跟踪“Gate opens at”。我们的微型分词器将其转成三个整数 ID：`14`、`6`、`31`。此刻服务器手里只有三个编号，还完全不知道“at”后面可能接什么时间。**Prefill**（预填充）是模型对整段已知提示词执行的首轮计算，它所做的工作远不止把三个 ID 查表放进矩阵。
 
-Repeat the distinction aloud. The step that *reads* “noon” can *select* the period. A later step that reads the period might select an end-of-sequence token. Generation can stop when the model selects an end marker, a configured stop condition is met, or an output limit is reached. In a basic autoregressive model, each next position depends on which token was actually selected at the preceding one.
+首先，嵌入查表为三个位置各自取回初始特征向量。进入第一层 Transformer 后，模型为每个位置同时算出查询（Query）、键（Key）与值（Value）。在“at”这一位置，注意力可以综合利用“Gate”、“opens”和“at”三个位置的键与值；在“Gate”位置，则只能看“Gate”自己。因为全部提示词位置此刻均已就绪，GPU 可以在单层内把这些位置打包在一起高度并行计算，同时由因果掩码保证靠前位置不会偷看靠后位置。下一层接收更新后的表示，再算出属于自己的新键与新值，如此逐层向上推进。
 
-![What goes in and what comes out at each step](reference/diagrams/lesson-13.svg)
+![同一提示词经 Prefill 产出的两项有用结果](reference/diagrams/lesson-12.svg)
 
-Without a cache the model could process the full growing text again at each step. For causal attention the earlier positions cannot see the newly appended token, so their previously computed keys and values remain valid when the model and position settings stay the same. Reusing them saves repeated work. The new position still has to read relevant cached values and pass through all the layers.
+模型可以把每一层算出的键与值保存进**键值缓存**（KV Cache）中。你可以把 KV Cache 想象成每个注意力层各自维护的一本数值台账：每个位置对应的记录，保存了该层可供后续步骤直接复用的特征信息。请务必分清：Token ID 只是文本片段的编号，而 KV Cache 里存放的是经过层层计算提炼出的特征向量——越往高层，记录中就融入了越多来自前文位置的综合上下文。当然，此时缓存里还绝不会包含尚未生成的未来回答。
 
-When a service **streams**, it returns pieces of the answer as they become available. A network message may contain part of the displayed text or several tokens, depending on buffering and text decoding. Streaming can make an answer feel more responsive without reducing the work needed to finish it.
+顶层输出中位于末尾“at”处的最终表示，会送入输出投影层，为词表里所有可能的下一个 Token 算出未归一化分数，即**Logits**。假设依据这些分数选出了“noon”，首个输出 Token 便可以即刻返回给用户。在这个简明流程里，此时 KV Cache 恰好覆盖了“Gate opens at”三个位置；至于刚刚选出的“noon”，只有在生成继续推进时，才会作为下一个模型推理步的新输入被送入网络。
 
-To display the result, the server **detokenizes** the selected IDs using the matching tokenizer. One ID might contribute a space and part of a word. Some byte sequences need another piece before a complete character can be displayed. A stream event can therefore contain several tokens. Across the whole trip, the passenger supplied text, the model received IDs and looked up embeddings, prefill supplied the first selection, and decode supplied later selections. The passenger sees the text assembled from those selections.
+#### 同一套注意力，在三个不同时刻的运作方式
+
+始终把同一句示例留在眼前：在“at”这个位置上，因果掩码规则在以下三种场景中丝毫不差；真正的区别在于哪些 Token 已经提前知晓，以及程序打算拿预测结果做什么。
+
+- **训练（Training）。** 完整样本“Gate opens at noon”已在手边，数据直接把“opens”、“at”和“noon”作为监督目标。整条序列的所有位置可以在每一层中一次性并行计算，同时“at”位置必须在看不到“noon”的前提下预测出它。随后损失函数、反向传播与优化器步进利用这些预测去修改可训练权重。训练期间会为了反向传播临时保留或按需重算中间激活，但常规教师强制批次并不需要维护面向后续生成的持久 KV Cache。
+- **Prefill（预填充）。** 回到以“at”结尾的三词元提示词。全部三个输入位置均已明确，因此同样可以在相同因果掩码下逐层并行推进。每个注意力层都为这三个位置存下对应的键和值；最终位置产出用于挑选首个回复 Token 的分数。整个请求既没有标准答案目标，也不执行反向传播，更不会修改任何权重。
+- **Decode（解码）。** 上一步刚刚选出了“noon”——直到这一刻，下一个输入才尘埃落定。模型以“noon”为输入算出它的 Query、Key 和 Value；它的 Query 会去读取缓存里已存好的历史 Key，并按匹配权重汇聚对应 Value（连同它刚算出的自身条目一起）。至于更早位置的 Query 早已完成了历史使命，保存它们对这个新 Query 毫无帮助。本步据此产出再下一个 Token 的分数；随着请求一步步长出新词，权重始终保持不动。
 
 ### Practice
 
-If the user asks for a much longer answer to the identical prompt, which part of the ordinary request must repeat more often?
+把时间定格在刚刚选出“noon”的那一瞬间：此时模型是否已经在每一层都为“noon”写入了 KV Cache 记录？而在缓存里针对“at”又已经存了什么？
 
-**Answer.** Decode must run for more generated positions. With the same prompt and no change in cache conditions, that alone does not lengthen the original prompt computation.
+**参考答案：** 在常规单 Token 路径下，此时系统仅仅选出了“noon”，它的 KV Cache 条目要等到下一步把“noon”作为输入送入模型时才会被计算并写入。而对于“at”，每一个注意力层在刚刚结束的 Prefill 阶段中就已经算好并存下了属于它的键（Key）和值（Value）。
 
 ### Mental model
 
-Each decode step reads the token chosen last time, extends the stored context and scores what could follow.
+Prefill 一次性通读全部已知输入，沉淀出可供后续步骤复用的 KV 状态，并顺带产出用于挑选第一个回复 Token 的预测分数。
 
-## 14. What makes a long context expensive?
+## 13. Decode 如何逐步延伸序列
 
 ### Objective
 
-Explain why longer prompts cost more and distinguish faster attention from changes to visibility or stored state.
+追踪紧随其后的两个模型推理步，准确区分每一步正在读取哪个 Token、又正在选出哪个 Token。
 
 ### How it works
 
-Consider a request with a page of text and one with a whole timetable archive. With full causal attention, later positions can draw on all earlier positions. During prefill, adding pages creates more positions to process and more pairs of positions that can interact. During decode, one new position has more past keys and values to consult. The KV cache stores keys and values for retained positions across attention layers. Several active long requests therefore compete for device memory even when they share the same model weights.
+接续 Prefill 阶段，假设服务器已经吐出了首个 Token“noon”。**Decode**（解码）通过将刚刚选出的这个 Token 送回模型作为下一个位置的输入，把单条序列继续往前推进。在每一个注意力层，“noon”都会生成新的 Query、Key 和 Value；它的 Query 既查阅缓存在册的“Gate opens at”的键和值，也纳入自己的键和值，随后 KV Cache 扩展并正式纳入“noon”。这个新位置在顶层产出的分数，便用于挑选下一个 Token——比如一个句号“.”。
 
-There are different ways to address the cost. **FlashAttention** changes how attention is computed. It works on tiles small enough to reuse in fast on-chip memory and combines partial results. This avoids writing a large intermediate table of attention scores out to slower device memory. For the same full-attention problem it still considers the allowed positions. It does not make the distant timetable entries invisible.
+不妨把这一区分大声念一遍：**读取**“noon”的那一步，**选出**了句号；紧接着**读取**句号的那一步，才可能**选出**序列结束标记（End-of-Sequence Token）。当模型选出结束标记、命中预设停止词条件，或触及最大输出长度上限时，生成便宣告终止。在基础自回归模型中，每下一步究竟送入什么输入，严格取决于上一步实际选出了哪个 Token。
 
-![Two different changes to attention](reference/diagrams/lesson-14.svg)
+![每一步的输入与输出](reference/diagrams/lesson-13.svg)
 
-**Sliding-window attention** changes the pattern of access. Each position directly sees only a bounded recent span within such a layer. Stacking layers can carry information farther, and some architectures mix local and global layers. Whether an old fact can still affect a later answer depends on that design. Dropping the oldest cache entries arbitrarily in a model trained for full attention can change its answers.
+假如没有 KV Cache，模型每吐出一个新词，就不得不把迄今为止越来越长的整段文本从头再算一遍。幸运的是，在因果注意力规则下，排在前面的旧位置根本看不见末尾新追加的 Token；只要模型权重与位置配置不变，它们之前算好的键和值就永远有效。直接复用缓存省去了海量重复计算，新位置只需读取相关的历史缓存并独自穿过所有网络层即可。
 
-Another design shares stored features. In **multi-head attention** each query head conventionally has its own key and value head. **Grouped-query attention** (GQA) lets several query heads share a key and value head. **Multi-query attention** (MQA) shares one key and value head among all query heads in the layer. Fewer distinct keys and values per position reduce cache size. The model architecture determines which sharing pattern is appropriate.
+当服务启用**流式输出**（Streaming）时，服务器不必等到整篇回答全部写完，只要有可用片段就会立刻陆续发回客户端。受缓冲策略与字符解码规则影响，单条网络推送消息里可能包含一段可读文字，也可能打包了多个 Token。流式输出能显著改善用户的交互响应体感，但并不会减少完成整条回答所需的总计算量。
 
-#### Four ways to handle distant information
-
-A station name at the start of a long notice may matter at the end. RoPE gives queries and keys information about distance. Another position scheme, Attention with Linear Biases (ALiBi), adjusts attention scores according to distance. A different position rule can help a model handle longer inputs, but extending a runtime limit alone does not establish accuracy at that distance.
-
-A model can also change *which* positions interact. Longformer lets ordinary positions read a local window while selected global positions connect across the document. Reformer uses similarity-based buckets to reduce the search for relevant positions. Its reversible layers address a separate training cost by reconstructing intermediate activations during the backward pass. These are architecture choices that require a compatible model.
-
-A third option changes *what is saved*. In multi-head latent attention (MLA), the model learns to store a shorter list of numbers per past token. The attention calculation uses it to obtain the key and value contributions it needs. Sharing KV heads, compressing their representation and moving full-size records to a different memory tier have different consequences for a long request. A fourth option changes the sequence mechanism itself. A selective state-space model such as Mamba updates a compact running state according to the input. Its state summarizes past input instead of keeping an ordinary attention entry for each earlier position.
+为了把结果呈现在屏幕上，服务器必须用与输入端完全匹配的分词器对选出的 Token ID 执行**反分词**（Detokenization）。单个 ID 可能对应“一个空格加半个单词”，某些多字节字符甚至要等下一个 ID 到齐才能拼出完整汉字，这也正是单个流事件往往包含多个 Token 的原因。回望这一趟完整旅程：乘客输入可见文本 → 分词器转成 Token ID → 嵌入查表得到初始向量 → Prefill 沉淀缓存并选出首个 Token → Decode 接力选出后续所有 Token → 反分词重新组装为可读文本流回乘客眼前。
 
 ### Practice
 
-A vendor says its attention kernel, the device program that carries out the calculation, uses less temporary memory while every allowed earlier position still contributes. Another model drops direct access to positions outside a recent span. Which mechanism matches each?
+如果面对完全相同的提示词，用户要求模型生成一段长得多的回答，常规推理流程中的哪一部分需要更频繁地重复执行？
 
-**Answer.** Tiling can reduce intermediate storage for full attention. A sliding window changes which positions are directly available in that layer.
+**参考答案：** Decode（解码）阶段需要针对每一个新生成的 Token 位置重复运行更多次。在提示词不变且缓存条件相同的前提下，这本身并不会拉长最初一次 Prefill 的计算量。
 
 ### Mental model
 
-Long context costs depend on which positions interact, how the work moves through memory and how much state each position leaves behind.
+每一个 Decode 步都只做三件事：读取上一步选出的 Token、将它的状态追加进上下文缓存，并为接下来可能出现的下一个 Token 打分。
 
-## 15. Where cached prompt state lives
+## 14. 长上下文为什么昂贵？
 
 ### Objective
 
-Decide when two requests can share prompt work and when the saved work is more expensive to move than to recompute.
+解释更长的提示词为何会带来更高开销，并区分更快的注意力计算实现与改变可见范围或缓存状态的机制。
 
 ### How it works
 
-Suppose one passenger asks “Station rules. Can I take a bike?” and another asks “Station rules. Are dogs allowed?” In both prompts the model begins with the same token sequence for the rules. With a compatible model, adapter, positions and other input settings, the keys and values for that exact prefix can be the same. **Prefix caching** keeps eligible blocks after one request so a later request can reuse that computation. The different question still needs its own prefill, and each answer still needs generation. Similar wording or identical text in the middle of different contexts is insufficient.
+对比两条请求：一条只有一页纸长，另一条则附带了整座车站的历史时刻表档案。在全因果注意力（Full Causal Attention）机制下，靠后的位置可以关注前面所有历史位置。在 Prefill 阶段，每多塞进几页文本，不仅待处理位置变多了，两两交互的位置配对数更呈平方级攀升。在 Decode 阶段，每生成一个新位置，都必须从头扫描一遍越来越庞大的历史键与值。同时，KV Cache 必须在所有注意力层为每个保留位置存下键与值——因此，哪怕多条长请求共享同一份模型权重，它们各自不断膨胀的缓存依然会激烈争抢宝贵的设备显存。
 
-Consider how the cache is stored. Reserving one large contiguous region per request wastes capacity if answers finish early. **PagedAttention** is an attention implementation that reads keys and values from pages. A **paged cache** divides cache storage into fixed-size blocks. A small table maps consecutive pieces of a request's logical history to physical blocks that can be scattered in device memory. A request can grow by acquiring another free block. In systems that reuse only complete prefix blocks, a match ending halfway through a block may leave some common tokens to recompute.
+针对长上下文开销，工程界有几条本质截然不同的优化路径。**FlashAttention** 改变的是注意力的**计算执行方式**：它将矩阵切分成足以装进高速片上内存（SRAM）的小块，在线合并局部结果，从而彻底避免了把硕大的中间注意力分数矩阵写回较慢的高带宽显存（HBM）。请看清本质：面对同一道全注意力计算题，FlashAttention 依然让每个位置看到了全部允许访问的前文，它并没有把遥远的时刻表条目藏起来。
 
-![A shared beginning with two different endings](reference/diagrams/lesson-15.svg)
+![对注意力机制的两种不同改动](reference/diagrams/lesson-14.svg)
 
-A cache is finite. **Eviction** frees a block for other work. **Offload** moves eligible state to a slower tier such as host memory, from which it can later be restored. A router can favor a worker that already has the right prefix. A long queue at that worker, or a slow transfer from another tier, can outweigh the saved prefill time. Include access boundaries in the reuse policy when serving different customers, and measure warm and cold requests separately.
+**滑动窗口注意力**（Sliding-Window Attention）改变的则是**访问可见范围**：在这类网络层中，每个位置只能直接看到紧邻自己之前的固定近期窗口。虽然多层堆叠可以让远端信息像接力棒一样逐步向后传递（不少架构也会交替混排局部窗口层与全局注意力层），但一段久远的事实最终能否影响当前回答，完全取决于模型的具体架构设计。对于原本按全注意力训练的模型，推理时随意粗暴丢弃最早的 KV Cache 条目，很可能会直接破坏回答质量。
 
-On a busy worker, the freshest blocks may stay in GPU memory. Reusable blocks can spill to CPU memory, then to solid-state storage if the engine supports it. Each tier buys space at the price of a restore. Suppose an exact prefix saves 40 milliseconds of prefill, but fetching it would take 60 milliseconds while the GPU is free. Recomputing it would be faster in this example. A cache-aware router weighs locality against the queue and can also favor a worker that has the requested adapter loaded.
+第三类架构优化着眼于**共享缓存特征**。在传统**多头注意力**（Multi-Head Attention，MHA）中，每个查询头都独享自己专属的键头和值头；**分组查询注意力**（Grouped-Query Attention，GQA）让若干个查询头共同分享同一组键头和值头；**多查询注意力**（Multi-Query Attention，MQA）则更进一步，让整层所有查询头共享唯一一组键头和值头。每个位置需要留存的独立键值越少，KV Cache 体积就越小——当然，具体采用哪种共享比例由模型自身架构预先决定。
 
-What if a common timetable appears *after* a different passenger question? Its keys and values can depend on that question. An experimental method such as CacheBlend reuses segments and selectively recomputes some token states to account for the new neighbors. That is an approximation with its own answer-quality test. Exact prefix sharing needs no such repair.
+#### 处理远距离信息的四条技术路线
+
+一篇长公告开头提到的站名，到了结尾可能依然关键。RoPE 通过旋转让 Query 和 Key 携带相对距离信息；另一种位置方案——线性偏置注意力（ALiBi）——则直接根据位置距离给注意力分数施加线性偏置。更换位置规则或外推策略或许能让模型接受更长的输入，但仅仅把运行时的长度上限调大，绝不自动代表模型在那个距离上仍能准确回忆事实。
+
+模型也可以改变**究竟让哪些位置产生交互**。Longformer 让普通位置只看局部滑动窗口，同时安排少数全局位置纵览整篇文档；Reformer 则借助局部敏感哈希相似度分桶缩小匹配搜索范围（它同时提出的可逆层则面向另一项训练开销——在反向传播中按需重建中间激活以节省显存）。这些都属于架构层面的抉择，必须使用对应架构训练出来的模型。
+
+第三条路线改变的是**究竟往缓存里存什么**。在多头潜在注意力（Multi-Head Latent Attention，MLA）中，模型学习把每个历史 Token 压缩成一串更短的潜在特征向量存入缓存，需要计算注意力时再即时还原出多个头所需的键与值信息。共享 KV 头、压缩键值潜在表示，以及把全尺寸缓存搬迁到较慢内存层级，对长请求的延迟与显存影响截然不同。第四条路线则干脆换掉了序列建模机制本身：像 Mamba 这样的选择性状态空间模型（Selective State-Space Model）依据当前输入不断更新一个紧凑的定长循环隐状态，用压缩摘要代替为每个历史 Token 保留独立注意力条目的做法。
 
 ### Practice
 
-A new ticket number appears before the long station rules in every prompt. Why might a prefix cache save little even if the rules are always identical?
+一家供应商宣称，它的注意力内核（在设备上执行计算的底层程序）大幅降低了临时显存占用，同时保证每个允许访问的历史位置仍照常参与计算；另一款模型则直接截断了超出近期窗口之外的历史直接访问权限。这两种做法分别对应哪类机制？
 
-**Answer.** The first differing tokens interrupt the matching beginning. The later rules occur in a different preceding context, so their cached states cannot simply be substituted.
+**参考答案：** 前者对应基于分块计算（Tiling，如 FlashAttention）的底层算法优化，它只省去全注意力的庞大中间显存读写；后者对应滑动窗口注意力，直接改变了该层中每个位置所能看到的上下文范围。
 
 ### Mental model
 
-Paging locates the blocks. Prefix matching decides which computed blocks can be reused. Routing and eviction determine whether reuse is worth the wait.
+长上下文的真实成本由三个维度共同决定：哪些位置彼此交互、计算数据如何在存储层级间搬运，以及每个历史位置在缓存里留下了多大体积的状态。
 
-## 16. Choosing a token from the scores
+## 15. 缓存的提示词状态存放在哪里
 
 ### Objective
 
-Predict how a decoding rule can change an answer when the prompt and weights are fixed.
+判断两个请求何时可以共享提示词计算结果，以及何时搬运已保存状态的开销反而高于重新计算。
 
 ### How it works
 
-After “Gate opens at”, imagine the model ranks “noon,” “dawn” and “six” highly. These are illustrative candidates. A **greedy** rule takes the highest-scoring token at every step. **Sampling** uses the scores to form a probability distribution and draws a token from it. The conversion from scores to probabilities is often called **softmax**. A lower positive **temperature** concentrates more of the probability on high-scoring choices. A higher temperature spreads it out. This changes how often alternatives are drawn. It does not add knowledge of the timetable.
+假设一位乘客发来请求：“车站规章全文。我可以带自行车进站吗？”，另一位乘客发来请求：“车站规章全文。允许携带宠物狗吗？”两条提示词都以一字不差的同一段“车站规章”Token 序列开头。只要模型权重、适配器、位置配置及其他输入设置全部一致，这段完全相同前缀在各层算出来的键与值也必定一模一样。**前缀缓存**（Prefix Caching）会在第一条请求结束后保留符合条件的缓存块，让后续命中同一前缀的请求直接跳过这段重复 Prefill；当然，末尾各自不同的新问题依然需要单独跑 Prefill，各自的回答也照常独立生成。需要注意的是，措辞仅仅相似、或者相同文本夹杂在不同前文中间，都无法直接套用精确前缀复用。
 
-**Top-k** sampling keeps a fixed number of the highest-scoring candidates. **Top-p**, or nucleus sampling, keeps the smallest leading set whose combined probability reaches a chosen threshold, then samples from the retained set after adjusting its probabilities. With top-p the set can be small when one token dominates and larger when several are plausible. **Beam search** keeps several promising partial sequences alive and compares their continuations over steps. That costs more work and optimizes a sequence score that may still favor a poor answer.
+再来看看缓存本身在显存里是如何摆放的。如果提前为每条请求划出一整块连续的大内存，一旦请求提前结束，剩余空间就会白白浪费。**PagedAttention**（分页注意力）是一种能直接从离散内存页读取 KV 数据的注意力实现。**分页缓存**（Paged Cache）把显存缓存切分成大小固定的块（Block），通过一张轻量页表把请求逻辑上连续的历史 Token 映射到物理上可以分散各处的显存块。请求每长出新内容，动态申请一个空闲块挂上去即可。而在那些仅按完整块做前缀匹配的引擎里，如果共享前缀刚好在某个块中途分岔，那半个块里的公共 Token 可能仍需重算。
 
-![Two filters on the same ranked candidates](reference/diagrams/lesson-16.svg)
+![相同开头与两种不同后续](reference/diagrams/lesson-15.svg)
 
-**Constrained generation** removes candidates that cannot continue a permitted pattern. Suppose the application requires a record with fields for station and platform. A grammar or supported JSON schema (a description of the allowed structure of a JavaScript Object Notation record) can limit choices as each piece is generated. The result may have exactly the right structure and still give the wrong platform. Validate both the structure and the value against the timetable.
+显存缓存容量终究有限。**缓存驱逐**（Eviction）会淘汰闲置块以腾出空间服务新请求；**卸载**（Offload）则会把符合条件的状态迁出到主机内存（CPU RAM）等较慢存储层级，日后需要时再迁回。缓存感知路由器可以刻意把请求导向已经热缓存了该前缀的工作节点，但千万别盲目迷信命中率——如果目标节点已经排起长队，或者从慢速存储层级迁回缓存的耗时太长，省下来的 Prefill 时间可能还抵不上多出来的等待。多租户服务中还必须在复用策略里严格嵌入访问权限隔离边界，并坚持将冷启动请求与热缓存请求分开统计对比。
 
-A **logit bias** raises or lowers selected token scores before choosing a token. It can encourage a station name, but gives no assurance that the name is correct. **Function calling**, also known as a **tool call**, gives the application another option. The model might produce a structured request for a timetable lookup with a station and date. The application checks the arguments, performs an allowed lookup, and returns the result as input to another model call. An **agent** can repeat this cycle to complete a task. Measure the wait for the whole chain. Three fast model calls separated by two slow lookups can still miss a passenger’s deadline.
+在一台繁忙的工作节点上，最热的缓存块通常留在 GPU 显存中；具备复用价值的较冷块如果引擎支持，可以先溢出至主机 CPU 内存，甚至进一步落盘到高速固态硬盘（SSD）。每一级扩展存储都是用“重新加载的搬运时间”换取“更大容量”。举个例子：假设复用某段精确前缀能省下 40 毫秒的 Prefill 计算，但如果此时 GPU 正好空闲、而从外部拉回缓存块反倒要花 60 毫秒，那么直接重算其实更快！优秀的缓存感知路由器懂得在“缓存局部性”与“队列拥堵度”之间做权衡，同时也能优先把请求送往已经加载了目标适配器的节点。
+
+那如果同一份车站时刻表出现在两位乘客不同问题的**后面**呢？由于因果注意力让时刻表的每个位置都依赖前文，它算出来的键和值会随前面问题的不同而改变。像 CacheBlend 这样的实验性技术尝试复用这些后置文本片段，并选择性重算部分关键 Token 的状态以修补新邻域带来的偏差——但那是一种近似方法，必须经过严格的回答质量评测；而精确前缀共享则完全不需要这种近似修补。
 
 ### Practice
 
-The service always returns a valid station record but sometimes invents a platform number. Which check is missing?
+应用程序在每条提示词的最开头都插入了一个唯一的车票编号，后面才紧跟着冗长且固定不变的车站规章。为什么即便规章一字不差，前缀缓存依然几乎省不下任何计算？
 
-**Answer.** Compare the platform field with authoritative evidence for the given station and time. A wrong number can still fit the required format.
+**参考答案：** 排在最开头、互不相同的车票编号第一时间就打断了公共前缀匹配。后面的车站规章处于截然不同的前文上下文之中，其因果注意力计算出的键值状态无法直接拿来互换复用。
 
 ### Mental model
 
-The model scores possibilities. The selection rule controls variation and permitted form. A factual check requires evidence about the world.
+分页机制决定了缓存块如何在物理内存中灵活存放；前缀匹配决定了哪些算好的块可以安全复用；而路由与驱逐策略共同决定了“去复用它”究竟划不划算。
 
-## 17. When guessing ahead saves work
+## 16. 如何从分数中选出下一个 Token
 
 ### Objective
 
-Trace a proposed sequence through verification and identify a workload where speculation can lose time.
+预测在提示词与权重固定不变的情况下，不同解码规则如何改变最终生成的回答。
 
 ### How it works
 
-Ordinary decode needs a costly target-model step for each new position. **Speculative decoding** asks a cheaper proposer to draft a few tokens, then lets the target model check several proposed positions in one pass. This is possible because the draft supplies candidate inputs for positions that would otherwise be unknown. Only the part that passes the verification rule can advance the sequence as proposed.
+接在“Gate opens at”之后，假设模型给“noon”（正午）、“dawn”（黎明）和“six”（六点）都打了高分（这里仅作示意）。**贪心解码**（Greedy Decoding）每一步都死板地挑出得分最高的那个 Token。**采样**（Sampling）则先将原始分数转化为概率分布——这一变换通常称为 **Softmax**——再按概率随机抽取下一个 Token。调低正数**温度**（Temperature）会把更多概率集中到最高分候选上；调高温度则让分布变平缓、增加备选词被抽中的机会。需要牢记：调节温度只会改变备选词被抽中的频率，绝不会凭空给模型增添关于真实时刻表的新知识。
 
-Imagine using greedy selection and drafting “noon on Sunday.” The target agrees with “noon” and would choose “today” in place of “on.” Keep “noon,” use the target's correction and discard “Sunday.” Its preceding context has changed. With sampling, an exact algorithm uses an acceptance rule and a correction distribution designed to preserve the target distribution. Matching a greedy top choice is only the teaching example. Other acceptance policies can trade quality for speed.
+**Top-k** 采样每次固定只保留得分最高的前 k 个候选。**Top-p**（又称核采样，Nucleus Sampling）则按概率从高到低逐个纳入候选，直到累计概率刚达到设定阈值，随后重新归一化并仅在这个保留集合内采样。Top-p 的精妙之处在于自适应：当某一个词遥遥领先时候选池会自动收窄，而当多个词势均力敌时候选池又会自然放宽。**束搜索**（Beam Search）则会同时维持若干条最有希望的部分候选序列，跨越多个步骤比较整段续写的综合得分——代价是付出成倍计算量，而且优化整句联合对数概率并不总能保证选出更符合任务要求的答案。
 
-![A mismatch ends the usable draft prefix](reference/diagrams/lesson-17.svg)
+![作用于同一组排序候选的两种过滤规则](reference/diagrams/lesson-16.svg)
 
-A small draft model is one option. An **n-gram** proposer can find the latest group of tokens in earlier text and suggest what followed it before. Lookahead decoding can build and check candidate continuations through parallel guesses. **Medusa** adds prediction heads that propose a tree of possible continuations. The target can check branches together while each position sees only its own ancestors. **EAGLE** uses learned intermediate model features to help draft continuations. EAGLE-2 uses confidence to grow more promising branches. EAGLE-3 combines features from several layers and trains the drafter to handle its own earlier predictions. These approaches differ in training, memory needs and verification policy. A cache for the original prompt and a proposer address different costs.
+**受约束生成**（Constrained Generation）会在每一步直接屏蔽掉不符合语法规则的候选 Token。例如，业务要求必须返回包含 `station` 和 `platform` 两个字段的记录；借助形式文法或受支持的 JSON Schema（用于声明 JSON 记录合法结构的规范），运行时在逐词生成时就能把输出严格锁在合法结构之内。不过，一条格式完全合规的 JSON 依然可能填着编造出来的错误站台号——你必须同时校验输出的结构合法性与业务事实准确性。
 
-Consider copying repeated timetable boilerplate versus writing a novel explanation of a delay. A cheap proposer may predict long stretches of the boilerplate correctly. If the target rejects early on most novel sentences, draft computation, verification and extra memory can outweigh saved steps. Measure accepted tokens per verification and end-to-end timing under representative concurrency.
+**Logit 偏置**（Logit Bias）允许在选词前人工调高或调低特定 Token 的原始分数；它或许能提高某个站名出现的概率，但丝毫无法担保这个站名符合事实。**函数调用**（Function Calling）——又称**工具调用**（Tool Call）——为应用开辟了另一条路：模型输出一条结构化请求（例如带上站名和日期去查询时刻表接口），应用程序校验参数合法性、执行受控的真实查询，再把查询结果放回提示词启动下一轮模型调用。**智能体**（Agent）能够多轮循环这一过程以完成复杂任务。评估这类系统时请务必测量整条链路的端到端耗时：哪怕三次模型调用飞快，只要中间夹着两次缓慢的外部数据库查询，整体依然可能错过乘客的发车窗口。
 
 ### Practice
 
-A team doubles its draft length but keeps only the first draft token on most steps. Why might responses take longer?
+在线服务每次都能稳定返回格式完全合法的车站 JSON 记录，但偶尔会凭空捏造站台编号。这套系统缺失了哪一项校验？
 
-**Answer.** It spent work proposing and checking later positions that rarely survived. Acceptance, proposer cost and the target's batch capacity all affect the result.
+**参考答案：** 缺失了针对该车站与对应时间的权威事实核验（将生成的站台字段与真实时刻表数据源比对）。格式合法的受约束生成，绝不阻止模型在合法字段里填入错误数值。
 
 ### Mental model
 
-Drafting creates opportunities to verify several positions together. Only useful verified progress can repay the cost of guessing.
+模型负责给所有可能选项打分，解码选择规则控制输出的多样性与合法格式，而事实正确性终究需要依赖真实世界的权威证据来核验。
 
-## 18. When moving numbers takes longer than using them
+## 17. 提前猜测在什么情况下能节省计算
 
 ### Objective
 
-Distinguish a shortage of storage, a slow transfer and a shortage of arithmetic capacity.
+追踪候选草稿序列的验证过程，并识别出投机解码反而可能耗费更多时间的工作负载。
 
 ### How it works
 
-A model's numbers have to fit somewhere, travel to the units that use them and pass through those units. These are three different constraints. **Capacity** is the amount of storage available. **Bandwidth** is how much data a path can carry in a given time. **Compute throughput** is how much arithmetic the device can carry out in that time. A device can have ample space and still spend most of a step waiting for data.
+在常规 Decode 流程中，每多生成一个位置就必须让昂贵的目标大模型独自跑完一整步。**投机解码**（Speculative Decoding）则另辟蹊径：先让一个开销低得多的提议器（Proposer）一口气草拟出几个后续 Token，再交给目标大模型在**单次前向传播**中把这几个候选位置一并核验。之所以能并行核验，是因为草稿提前填好了原本未知的后续输入位置；不过最终只有通过校验规则的那一段前缀能被采纳，用来一次性把序列向前推进多步。
 
-Picture one passenger at a ticket window. If the clerk fetches an entire timetable for one question, the walk to the shelf takes longer than looking up the entry. If many passengers ask while the timetable is open, the clerk can do more useful work per trip. On a GPU, high-bandwidth memory (HBM) stores large amounts of data near the processor. Much smaller on-chip storage, including static random-access memory (SRAM), can feed nearby arithmetic units quickly. Reusing numbers there reduces repeated trips to larger memory.
+以贪心解码为例，假设草稿提议了“noon on Sunday”。目标模型并行算完一看：第一个词同意选“noon”，但第二个词目标模型自己会选“today”而非“on”。于是系统保留“noon”，在冲突处采用目标模型选出的“today”，并把后面的“Sunday”直接丢弃——因为它的前文已经变了。在启用随机采样时，严谨的无损投机解码会配合特定的接受概率规则与修正分布，从而在数学上严格保持输出分布与目标大模型单独采样完全一致；上面按贪心完全匹配的例子仅用于帮助直观理解，而部分宽松的接受策略则会以牺牲少量一致性来换取更高速度。
 
-![Two different measurements on the same device](reference/diagrams/lesson-18.svg)
+![一次不匹配会终止可用的草稿前缀](reference/diagrams/lesson-17.svg)
 
-During prefill, many known positions can use the same weights, often giving the device plenty of arithmetic. During single-request decode, a dense model may read a large share of its weights for each new token, making memory bandwidth important. Longer histories add cache reads. Larger batches reuse weights across more sequences. The actual limit depends on shapes, hardware and the implementation. A device's advertised peak arithmetic rate cannot tell you which limit applies.
+用一个小尺寸草稿模型（Draft Model）只是众多提议方式之一。**N-gram** 提议器无需额外模型，直接在前文里检索刚刚出现的连续词元片段，把历史上紧跟其后的词猜作续写；前瞻解码（Lookahead Decoding）通过并行猜测构造并同步校验候选片段；**Medusa** 在目标模型顶部加装若干轻量预测头，一次性提议出一棵候选续写树，由目标模型借特殊树状掩码同步验证多个分支（每个节点仅可见自身祖先）；**EAGLE** 则直接读取目标模型学到的中间隐层特征辅助起草续写，其后续版本 EAGLE-2 进一步利用置信度动态扩展更有希望的树分支，EAGLE-3 更融合多层特征并训练草稿器适应自身前序预测误差。这些方法在额外训练成本、显存占用与校验策略上各有所长。此外请记住：前缀缓存优化的是原始提示词的重复计算，而投机解码优化的是生成阶段单步串行依赖，两者针对的是完全不同的开销。
 
-A central processing unit (CPU) can also run a model. A discrete accelerator has its own device memory and communicates with the host over a link such as PCI Express (PCIe). Some laptops and phones share physical memory between CPU and accelerator. Shared memory changes where copies are needed, while memory capacity, bandwidth, power and supported operations still constrain the model. On supported NVIDIA devices, Multi-Instance GPU (MIG) can partition compute and memory resources among smaller workloads. Each instance then has a smaller budget for the model and its requests.
-
-#### Following one tile of numbers
-
-A vector is a list of numbers. A matrix is a grid. For one new token, a layer can multiply its weight matrix by a single vector. Put many known prompt positions or independent requests into rows and the operation becomes a matrix multiply that reuses the same weights. The GPU has enough independent work to process many rows and columns in parallel. General matrix multiplication (GEMM) computes many weighted combinations at once. On an NVIDIA GPU, a **thread** handles a small part of this work. Groups of 32 threads called warps execute on a **streaming multiprocessor** (SM). General arithmetic units, often called CUDA cores, handle many individual operations. Tensor Cores handle supported matrix tiles, and special function units (SFUs) handle certain functions such as approximate reciprocals or exponentials. Matching the shape and number format to the available units matters.
-
-Imagine fetching a tile of weights once and using it for several rows. Private registers hold immediate operands. Shared memory lets cooperating threads reuse a tile, and hardware caches keep recently read data near the compute units. L1 is local to an SM and L2 serves the wider device. Some designs also have local instruction caches called L0. Reuse can avoid another trip to device memory (often called VRAM). Capacity tells you whether the whole job fits. **Arithmetic intensity** asks how much useful arithmetic you do for each byte moved at the memory boundary you are studying.
-
-A **roofline model** compares that amount of reuse with the device’s balance of arithmetic speed and memory bandwidth. If the math units finish a tile before the next one arrives, the operation can be memory-bandwidth-bound. Reducing traffic can help. If tiles are always ready and the units are saturated, it is compute-bound and faster arithmetic can help. Floating-point operations per second (FLOPS) is a rate for a specified precision. An advertised sparse peak may assume a particular pattern of zeros. For example, a supported two-out-of-four sparse layout leaves only two stored weights in each group of four. The kernel can skip the missing contributions. A dense model using a different precision cannot claim that peak. Small jobs can also be limited by launch delays below either ceiling.
-
-#### What fits beside the weights?
-
-Use decimal gigabytes throughout this example. There are eight bits in a byte, so sixteen-bit floating-point (FP16) weights use two bytes each. Eight billion such parameters occupy about 16 GB for weights alone. Eight-bit floating-point (FP8) codes occupy about 8 GB before scales and other metadata. On suitable hardware, those saved bytes may leave room for more active histories. Test timing and answer quality before accepting the conversion. On an illustrative 80 GB GPU, a different model with 60 GB of resident weights leaves 20 GB. Suppose activations, kernel workspace, temporary buffers, communication buffers and runtime reserves together occupy 6 GB during the busiest step. That leaves at most 14 GB for cache blocks under those assumptions.
-
-![How an 80 GB worker divides its memory](reference/diagrams/memory-budget.svg)
-
-One passenger with a long history can occupy as many blocks as several short conversations. At a hypothetical 2 GB of private blocks per active request, seven would fill the 14 GB. If each request grows to 3 GB, only four such requests fit with whole-request accounting. Shared prefixes, the model’s KV heads, block rounding and engine reservations change the numbers. A scheduler can use free blocks and expected growth to decide which request to admit. A pool can be reserved at startup even while most blocks are unused. Measure occupancy inside the pool as well as allocated GPU memory. If there is no space for the next allocation, the runtime can report an **out-of-memory** (OOM) error.
-
-#### Reading the hardware label
-
-An **instance** is a provisioned machine with some combination of host processors, RAM, accelerators, storage and links. A multi-GPU node has multiple physical devices. MIG partitions one supported physical GPU into smaller isolated devices. A small transcription workload might fit a partition. A single large model might instead need several whole GPUs exchanging results.
-
-Ampere (A100), Ada Lovelace (L4 or L40S), Hopper (H100 or H200) and Blackwell (B200, with B300 in Blackwell Ultra) identify NVIDIA architecture families and products. Look up a specific device’s available memory, bandwidth, supported arithmetic and links. H200 adds memory capacity and bandwidth within the Hopper family. Blackwell adds support for lower-precision block-scaled matrix work. A Grace Hopper (GH200) or Grace Blackwell (GB200) superchip pairs a host CPU with a GPU or GPUs. Vera and Rubin likewise name the CPU and GPU roles in NVIDIA’s Vera Rubin platform. A roadmap name such as Feynman gives you no measured latency for an application.
-
-A PCIe card and an SXM module are different physical options. SXM systems can offer different power and interconnect configurations. NVLink carries data between supported devices. NVSwitch connects multiple NVLink endpoints into a fabric. An NVL72 system connects 72 GPUs in one such domain. To split a layer, verify the links between the exact devices you will use.
-
-Outside this family, an AMD Instinct GPU or a purpose-built chip such as Google’s tensor processing unit (TPU) or AWS Inferentia needs its own supported software. Dedicated dataflow and wafer-scale accelerators make still different choices about where arithmetic and memory sit. On a desktop, phone or browser, the tighter limits are often available memory, energy and supported operations. Keeping the model on the device can also remove a network round trip. Compare a complete request on the intended runtime.
+比较两种典型文案任务：抄录高度模板化的车站公告套话，与撰写一段前所未见的突发晚点原因说明。面对重复套话，轻量草稿器往往能连续猜中一大段；面对高度新颖、难以预测的句子，目标模型几乎次次在开头就驳回草稿——此时起草计算、额外并行校验与附加显存开销加起来反而得不偿失。务必在贴近真实的并发负载下，同时测量“每次校验平均接受 Token 数”与“端到端真实耗时”。
 
 ### Practice
 
-A model loads easily but produces one token slowly, and the device spends much of that step reading weights. Would a larger memory capacity alone fix the measured wait? Now suppose only 4 GB of the worker’s cache budget is still free. Can it admit two requests that each need another 3 GB of private blocks at the same time?
+某团队把投机草稿长度直接翻了一倍，但绝大多数步骤最终只采纳了第一个草稿 Token。为什么线上响应时间反而变得更长了？
 
-**Answer.** Extra capacity helps a model fit. A bandwidth-limited step needs fewer bytes moved, better reuse or a faster path. Check that diagnosis at the intended batch size. The two requests need 6 GB together, so the worker could admit one and queue the other. Changing admission protects capacity but does not by itself speed up a weight read.
+**参考答案：** 系统为后面那些几乎每次都被丢弃的草稿位置白白付出了起草算力和目标模型并行校验开销。投机解码最终是赚还是亏，取决于实际接受率、提议器自身耗时以及目标模型在当前并发批次下是否还有富余算力。
 
 ### Mental model
 
-Capacity answers “can it fit?” Bandwidth answers “how fast can it move?” Arithmetic capacity matters when the numbers arrive quickly enough to keep the device busy.
+草稿起草创造了“一次前向校验多个位置”的机会，但唯有真正通过校验的有效推进步数，才能赚回提前猜测所付出的额外代价。
 
-## 19. Quantization begins with a coarser set of values
+## 18. 当搬运数字比使用数字更耗时
 
 ### Objective
 
-Describe how rounding can reduce the space used to store a weight and why the original number cannot always be recovered.
+区分存储容量不足、数据搬运带宽受限与算术计算能力不足这三种不同瓶颈。
 
 ### How it works
 
-**Quantization** represents numbers using a smaller set of allowed values. Imagine that a station map prints walking distances only in ten-meter increments. A measured distance of 43 meters might appear as 40, and 47 as 50. The map needs fewer distinct labels over a fixed range. A reader can recover the printed distance, but the label cannot tell them whether 40 originally meant 39 or 43. A model has no meters inside it. The analogy is about choosing representative values.
+模型里的海量数字必须先找地方存下、再搬运到计算单元，最后完成算术运算——这对应三条彼此独立的硬约束。**容量**（Capacity）决定总存储空间够不够装；**带宽**（Bandwidth）决定数据通路在单位时间内能搬运多少字节；**计算吞吐量**（Compute Throughput）决定计算单元在单位时间内能执行多少次算术运算。一张显存绰绰有余的 GPU，完全可能在每一步推理中把绝大部分时间都花在苦等数据搬运上。
 
-Consider a small group of weights. The conversion assigns each weight a code for a nearby allowed value. A **scale** connects the stored code to a value the layer can use. Imagine that each step in a simple, zero-centered code stands for one tenth. Code 4 then represents 0.4, so an original weight of 0.43 could be stored as code 4. With a different scale the same code would mean a different value. Some integer schemes also store a **zero point**, the code representing a real value of zero. **Dequantization** interprets a code using that information to obtain an approximate weight for computation. Less storage per code can reduce memory traffic as well as the size of the model file. Scales, other model components and temporary buffers still take space.
+不妨想象售票窗口的一幕：如果每次只来一位乘客问路，售票员就得专程跑到书架抱回一整本厚厚的时刻表，那么“来回跑书架”花的时间远大于“翻查一行字”；如果同一刻窗前排着十位乘客，售票员把时刻表摊开在桌上连查十次，每次往返书架摊销的有效工作量就高得多。在 GPU 内部，**高带宽显存**（HBM）就像紧挨计算芯片的大书架，容量大、带宽高；而芯片上紧贴算术核心的极小高速存储——包括**静态随机存取存储器**（SRAM）——就像桌面本身。把数据尽量留在片上高速存储中反复复用，就能大幅减少往返 HBM 的昂贵搬运。
 
-![Reading a rounded value](reference/diagrams/lesson-19.svg)
+![同一设备上的两种不同度量视角](reference/diagrams/lesson-18.svg)
 
-A bit is one binary digit. Four bits can encode 16 distinct patterns. A four-bit weight format must make those patterns count. If the allowed span is very wide, nearby small weights may fall on the same representative value. If the span is narrow, extreme values fall outside it and may be **clipped** to the nearest endpoint. **Symmetric** integer schemes typically use a range centered on zero. **Asymmetric** schemes can shift the range to fit values concentrated on one side. Neither choice can preserve every input.
+在 Prefill 阶段，众多已知提示词位置可以复用同一份刚读上来的权重矩阵，往往能把算术单元喂得很饱。而在单请求 Decode 阶段，稠密模型每生成一个新 Token 几乎都要把全部权重从显存搬运一遍，显存带宽因此迅速成为首要瓶颈；上下文越长，还要额外搬运越多 KV Cache；增大并发批次则能让同一份权重在多条序列之间摊销搬运成本。具体卡在哪一条瓶颈，取决于矩阵形状、硬件规格与算子实现——单看芯片规格书上宣传的峰值算力，根本猜不出你的线上请求究竟受限于什么。
+
+中央处理器（CPU）同样可以运行模型。独立加速器自带专用显存，通过 PCIe 等总线与宿主机通信；而许多笔记本电脑和手机采用统一物理内存，由 CPU 与加速器共享。共享内存虽免去跨总线拷贝，但内存容量、总带宽、功耗热预算与支持算子依然框死了性能边界。在受支持的 NVIDIA GPU 上，**多实例 GPU**（MIG）可将单张物理卡在硬件层面切分为多个相互隔离的小实例，每个实例也就只拥有各自配额内的显存与算力预算。
+
+#### 追踪一小块数字在 GPU 内的旅程
+
+向量是一维数字列表，矩阵是二维数字网格。只处理单个新 Token 时，线性层执行的是权重矩阵乘以单个向量（GEMV）；一旦把许多提示词位置或并行请求排成多行，运算就升级为矩阵乘以矩阵（GEMM），让同一份权重在众多行间充分复用，充分调动 GPU 的大规模并行能力。在 NVIDIA GPU 上，单个**线程**（Thread）负责极小一份计算，每 32 个线程组成一个**线程束**（Warp），由**流式多处理器**（SM）统一调度。通用计算单元（常称 CUDA Core）处理常规标量算术，**张量核心**（Tensor Core）专为受支持的矩阵分块乘加提供超高吞吐，**特殊函数单元**（SFU）则加速近似倒数、指数等超越函数。矩阵维度与数据格式能否严丝合缝对准目标硬件单元，会带来天壤之别的性能差距。
+
+想象把一小块权重（Tile）一次读进芯片后，连续服务多行输入数据：线程私有寄存器存放当前立刻参与运算的操作数；共享内存（Shared Memory）让协作线程组共同复用这一小块数据；多级硬件缓存（靠近单个 SM 的 L1，面向全卡共享的 L2，部分架构还有局部指令缓存 L0）则留住近期频繁访问的数据，减少再次远赴设备显存（常称 VRAM）取数的开销。显存容量回答“装不装得下”，而**算术强度**（Arithmetic Intensity）则衡量在所关注的内存边界上，每搬运一字节数据究竟完成了多少次有效算术运算。
+
+**屋顶线模型**（Roofline Model）把算子的算术强度与硬件的“算力天花板”及“带宽天花板”放在同一坐标系下比对：如果计算单元早早算完当前数据块、被迫停下来等下一块数据送达，任务就处于**显存带宽受限**（Memory-Bandwidth-Bound）区间，此时减少数据搬运量才是正道；如果数据块源源不断、计算单元一刻不停全速运转，任务就处于**计算受限**（Compute-Bound）区间，更快的算力单元才能见效。FLOPS（每秒浮点运算次数）始终绑定特定的数值精度与假设条件——例如厂商宣传的“稀疏峰值算力”通常假定权重满足特定 2:4 结构化稀疏模式（每 4 个权重中固定只有 2 个非零，内核可跳过零值）；换作常规稠密模型或其他精度，根本无法触及那个纸面峰值。此外，体量极小的内核甚至两道天花板都碰不到，就被频繁的内核启动发射延迟拖慢了脚步。
+
+#### 除了模型权重，显存里还住着谁？
+
+下面统一按十进制吉字节（1 GB = 10⁹ 字节）估算。1 字节等于 8 比特，因此每个 16 位浮点（FP16）权重占 2 字节；80 亿（8B）参数的纯权重约占 16 GB，换成 8 位浮点（FP8）在计入缩放因子和元数据前约占 8 GB。在兼容硬件上，省出来的显存或许能腾给更多并发长对话——但依然要先实测延迟和任务准确率，再决定是否接受精度转换。现在看一张 80 GB 显存的示意 GPU：若常驻模型权重占去 60 GB，只剩 20 GB 空间；假设在最繁忙一步中，中间激活、内核工作区、临时缓冲区、通信缓冲区及运行时预留总共再吃掉 6 GB，那么留给 KV Cache 块的真实上限就只剩 14 GB。
+
+![一张 80 GB 显存的工作节点如何划分显存](reference/diagrams/memory-budget.svg)
+
+一位有着超长对话历史的乘客，一个人就可能占用相当于好几条短对话的缓存块。假设每条活跃请求的私有 KV 块需要 2 GB，那 14 GB 最多只能同时容纳 7 条；一旦单条请求增长到 3 GB，按整条请求独占核算就只装得下 4 条。公共前缀复用、模型自身的 KV 头数量、显存块对齐损耗以及引擎预留策略，都会改写这一数字。调度器正是依据空闲块余额与预期增长量决定是否准入下一条请求。另外请注意：推理引擎往往在启动时就预先向 GPU 申请整块显存池，即便此时大部分块还空着，操作系统显存表也会显示接近占满——因此监控时必须深入查看引擎缓存池内部的真实占用率。一旦剩余显存再也满足不了下一次分配请求，运行时就会抛出**显存溢出**（OOM）错误。
+
+#### 读懂硬件规格标签
+
+**计算实例**（Instance）是指按需配置好主机 CPU、内存、加速器、本地存储与网络互联的完整机器单位。单个多卡节点（Node）内置多张物理 GPU；而 MIG 则反其道而行之，把一张物理卡切分成多个硬件隔离的小卡。轻量语音转录也许一张 MIG 分区就游刃有余，而超大参数模型则需要整节点甚至跨节点的多张整卡联手协作。
+
+Ampere（A100）、Ada Lovelace（L4 / L40S）、Hopper（H100 / H200）与 Blackwell（B200 及 Blackwell Ultra 中的 B300）代表 NVIDIA 不同的微架构家族与具体产品。做选型时务必落实到具体型号的可用显存容量、显存带宽、原生支持的精度算子以及卡间互联：例如同属 Hopper 家族，H200 相比 H100 显著提升了显存容量与带宽；Blackwell 则新增了更低精度的分块缩放矩阵原生算力支持。Grace Hopper（GH200）或 Grace Blackwell（GB200）超级芯片将定制主机 CPU 与单张或多张 GPU 紧密耦合；Vera 与 Rubin 同样分别命名了 NVIDIA Vera Rubin 平台中的 CPU 与 GPU 角色。但请始终保持工程清醒：像 Feynman 这样仍停留在远期路线图上的代号，无法为今天的线上应用提供任何实测延迟数据。
+
+PCIe 插卡与 SXM 模组代表不同的物理形态；SXM 整机通常可提供更高的功耗上限与更强的卡间互联配置。**NVLink** 负责受支持 GPU 之间的超高带宽直连通信，**NVSwitch** 将多条 NVLink 通道汇聚成全互联交换网络，而 NVL72 系统更是把 72 张 GPU 纳入同一个高带宽互联域。只要你的方案打算跨卡切分单层计算，务必核实你实际租用机器里各张卡之间的真实物理链路拓扑。
+
+在 NVIDIA 生态之外，AMD Instinct GPU，以及 Google 张量处理单元（TPU）、AWS Inferentia 等专用 AI 芯片，都需要搭配各自适配的软件栈与编译器；而专用数据流架构或晶圆级芯片则在计算与存储的空间布局上做出了截然不同的设计取舍。至于把模型搬到个人电脑、手机或浏览器里运行时，最紧绷的往往变成可用内存、功耗发热和算子兼容性——不过本地推理也顺带省掉了网络往返延迟。无论目标平台是什么，请永远在真实的最终运行时上端到端实测完整请求。
 
 ### Practice
 
-Two nearby weights receive the same code and use the same scale. After conversion, can the model file tell you which one was originally larger?
+某模型能够轻松加载进显存，但单步生成 Token 却很慢，剖析发现设备把每一步的大部分时间都花在读取权重上。单纯换一张显存容量更大的卡能解决这个等待问题吗？接着再假设当前工作节点的 KV 缓存预算只剩下 4 GB 空闲空间，它能否同时准入两条各自还需要额外 3 GB 私有缓存块的请求？
 
-**Answer.** Those two pieces of stored information now describe the same value. Recovering the original ordering would require additional information. The important engineering question is whether that lost distinction affects the task.
+**参考答案：** 更大的显存容量只能帮助模型装得下；面对显存带宽受限的单步瓶颈，需要通过减少每步搬运字节数、提高权重跨请求复用（如增大有效批次）或改用更高显存带宽的硬件来改善，且必须在目标并发批次下复核诊断。至于第二问，两条请求合计需要 6 GB，超过了 4 GB 的剩余预算，因此工作节点最多只能先准入一条、让另一条排队等待——收紧准入控制能守住显存不 OOM，但本身并不能加快权重读取速度。
 
 ### Mental model
 
-Quantization spends fewer codes on the values a model uses. The scale gives the codes meaning, and rounding or clipping can erase useful distinctions.
+容量回答“装不装得下”，带宽回答“搬得够不够快”，只有当数据来得及源源不断送达计算核心时，算术算力天花板才会真正成为主角。
 
-## 20. Choosing what gets rounded and at what scale
+## 19. 量化始于一组更粗糙的可表示数值
 
 ### Objective
 
-Separate the quantization target from the group of numbers that shares a scale.
+说明舍入如何减少存储权重所需的空间，以及为何原始数值并不总能完整还原。
 
 ### How it works
 
-Three collections of numbers play different roles. **Weights** hold learned parameters and stay fixed during ordinary serving. **Activations** are intermediate values that depend on the current input. The **key-value cache** holds attention state for a growing sequence. A weight-only scheme reduces weight storage and traffic. Quantizing activations changes how intermediate work is represented. Quantizing the cache can increase the number of long histories that fit while adding conversion work and possible attention error. A smaller model download says little about the cache cost of a long conversation.
+**量化**（Quantization）的本质，是用一组规模更小、更粗糙的离散允许值来近似表示原本精细的数字。不妨打个比方：假设一张车站导览图只按每 10 米一档来标注步行距离。实地测出的 43 米会被标作 40 米，47 米会被标作 50 米。在固定距离范围内，地图需要印刷的不同刻度标签少得多。读者看到标签能知道大概距离，却永远无法仅凭“40”反推出当初实测究竟是 39 米还是 43 米。模型内部自然没有米尺，这个类比讲的是用有限代表值替代连续实数的核心原理。
 
-Suppose most weights in a layer lie in a narrow band, except for one much larger number, an **outlier**. One scale for the entire array of numbers, called a **tensor**, must either accommodate that outlier or clip it. Accommodating it can leave few useful levels for the ordinary weights. Give several smaller groups their own scales and the outlier can affect just its group. Per-channel scaling uses separate scales along a meaningful dimension such as output features. Groupwise scaling divides weights into smaller blocks. More scales cost space and complicate the work a kernel performs.
+把镜头拉近到一小撮模型权重：量化转换把每个原始权重映射到离它最近的离散编码上。**缩放因子**（Scale）负责把紧凑存储的编码还原回网络层能够参与计算的真实量级。举个极简的零中心对称编码例子：假设每一步长代表 0.1，那么编码 `4` 就对应 `0.4`，原本的权重 `0.43` 就会被存作编码 `4`。换一个缩放因子，同一个编码 `4` 就代表完全不同的实数值。部分整数方案还会额外存一个**零点**（Zero Point）——即用来代表真实实数 0 的那个整数编码。**反量化**（Dequantization）则是利用编码、缩放因子（及零点）恢复出近似权重以供计算。每个编码占用比特越少，不仅磁盘上的模型文件越苗条，推理时从显存搬运权重的字节流量也随之大减；不过缩放因子、未量化的敏感组件及临时缓冲区仍会占去一定空间。
 
-![One outlier under two scaling choices](reference/diagrams/lesson-20.svg)
+![读取一个经过舍入的数值](reference/diagrams/lesson-19.svg)
 
-**Calibration** runs representative inputs through the model to learn about the values encountered during use. Activation ranges from short English notices might be poor guides for long multilingual tables. Include the inputs that matter, especially infrequent costly mistakes. Static activation quantization uses parameters chosen ahead of serving. Dynamic approaches derive some parameters from values encountered at runtime, which can adapt to variation at the cost of more work. Some weight-only conversions can select scales from the weights without a calibration dataset.
+1 比特（Bit）就是一个二进制位；4 比特总共只能拼出 16 种不同的离散图案。4-bit 权重格式必须精打细算地用好这区区 16 个刻度：如果允许覆盖的数值区间拉得过宽，许多相近的小权重就会被迫挤进同一个刻度而丧失区分度；如果区间收得过窄，落到区间之外的极端数值就不得不被**截断**（Clipped）死按在端点处。**对称量化**（Symmetric Quantization）通常将表示范围以零为中心左右对称展开，而**非对称量化**（Asymmetric Quantization）则允许平移区间，以更贴合偏向零点一侧的数值分布。两种策略各有妥协，谁也无法毫无损耗地保住每一个原始数字。
 
 ### Practice
 
-A model fits, but long conversations fill memory as new tokens arrive. Which target would you inspect before changing the weight format a second time?
+两个相近的原始权重在量化后分到了同一个整数编码，并共享同一个缩放因子。转换完成后，仅凭量化后的模型文件还能分辨出当初哪一个权重更大吗？
 
-**Answer.** Inspect cache occupancy and the precision of cached keys and values. Lower cache precision may help that particular pressure. Check attention-sensitive tasks and token timing after conversion.
+**参考答案：** 不能。这两个已存储的编码如今指向完全相同的代表值，想还原当初的先后大小必须依赖额外信息。真正的工程问题不是“有没有信息损失”，而是“这部分丢失的细微区分到底会不会拖累实际任务表现”。
 
 ### Mental model
 
-The target tells you which bytes change. The scale group tells you which values must share a compromise. Calibration tells you what that compromise looks like on representative inputs.
+量化是用更少的离散编码去表达模型数值：缩放因子赋予编码以真实量级，而舍入与截断不可避免地会抹去一部分细微差别。
 
-## 21. How quantizers protect important information
+## 20. 选择对哪些数做舍入以及在什么粒度上缩放
 
 ### Objective
 
-Explain what a calibration-based method uses and when training with rounding in the loop is worth considering.
+区分量化对象（哪些数被量化）与共享同一缩放因子的数值分组粒度。
 
 ### How it works
 
-**Post-training quantization** (PTQ) converts a model after normal training. Start with the simplest baseline, rounding weights in each group to the nearest allowed values. The rounded weights can change a layer’s outputs. Whether that matters depends partly on the inputs that reach the layer. A small rounding error in a weight used by a very large activation can influence the output more than an equal error elsewhere.
+推理过程中流转着三类角色截然不同的数字集合：**权重**（Weights）存放训练学到的参数，在常规在线服务期间始终固定不变；**激活值**（Activations）是随每条具体输入实时算出的中间特征；**KV Cache** 则记录着不断变长的注意力历史状态。仅权重量化（Weight-only Quantization）只缩减权重存储和搬运流量；量化激活值则改变中间计算张量的表示精度；量化 KV Cache 能显著增加显存中可并存的长对话数量，但也引入了额外的编解码开销以及潜在的注意力精度损失。因此，仅仅看到模型下载体积缩水了一半，完全说明不了长对话的 KV 缓存占用有没有下降。
 
-Three named methods approach this problem differently. **Activation-aware Weight Quantization** (AWQ) observes activations during calibration and uses them to identify important weight channels. It rescales channels to protect their contribution when weights are rounded. **GPTQ** is a post-training weight quantizer. It quantizes portions of a layer in sequence and adjusts the weights still awaiting conversion to compensate for errors, guided by calibration inputs. **SmoothQuant** rescales corresponding activations and weights in opposite directions. Before rounding, the two changes preserve the layer's operation. The goal is to make extreme activations easier to represent when both weights and activations use low precision.
+设想一层里绝大多数权重都乖乖落在很窄的区间里，偏偏冒出一个幅值大得惊人的数字——即**离群值**（Outlier）。如果整张数值数组——即**张量**（Tensor）——只共用一个全局缩放因子，系统就会陷入两难：要么为了包住这个离群值把步长拉得极粗，导致其余海量普通权重挤在寥寥几个刻度上全糊成一团；要么直接粗暴截断离群值。解决办法是缩小共享缩放因子的分组粒度，让离群值只影响它自己所在的那一小撮数值：逐通道缩放（Per-channel Scaling）沿着输出特征等有语义的维度各配一个缩放因子；分组缩放（Groupwise Scaling）则进一步把权重切成更小的定长子块分别配缩放因子。当然，缩放因子越密，额外元数据占用的存储就越多，底层内核的计算调度也越复杂。
 
-![Two chances to account for rounding](reference/diagrams/lesson-21.svg)
+![两种缩放粒度下的单个离群值](reference/diagrams/lesson-20.svg)
 
-If conversion alone loses too much quality, **quantization-aware training** (QAT) lets the model adapt. During forward passes the training system simulates the effects of the intended rounding, often while retaining higher-precision trainable weights. The updates can compensate for the errors the model will encounter. The resulting model still needs conversion into the actual inference format. This requires training data and compute, so first check whether a simpler conversion meets the goal.
-
-Consider stations with rare three-letter codes. A converted model does well on general text but confuses two codes frequently. Try representative calibration material and inspect those errors separately. A higher-precision sensitive layer or QAT may be appropriate if a measured improvement justifies the cost. A method name alone cannot explain the failure. Keep the original checkpoint, input and scoring rule fixed while comparing.
-
-Another way to protect important features is to give them different arithmetic. LLM.int8() handles unusually large feature dimensions at higher precision while most of the matrix multiply uses eight-bit integers. A mixed-precision conversion can also leave a sensitive layer, such as the one producing final scores, at its original precision. Test the errors that drove the choice.
-
-**Pruning** removes selected weights, often by setting them to zero. SparseGPT chooses weights to remove from a trained model and adjusts surviving weights to limit the error on calibration inputs. Rounding a value to a shorter code and removing its contribution are different operations. A dense kernel may still multiply by every zero. Storage and speed benefits depend on the supported sparse layout and kernel.
+**校准**（Calibration）通过将一批具有代表性的输入样本跑过模型，来提前摸清真实推理中各层数值的分布规律。如果你的校准集全是简短的英文车站通知，拿它定出来的激活范围面对冗长的多语种时刻表时很可能失灵——务必在校验和校准中纳入真正关心的难例，特别是那些一旦出错代价高昂的稀缺场景。静态激活量化在上线前就提前把激活缩放参数定死；动态激活量化则在推理运行时现场依据当前输入数值推算参数，能更好地适应输入波动，代价是增加在线计算开销。至于部分仅权重量化方案，甚至无需校准数据集，单凭权重自身数值分布就能直接定出缩放因子。
 
 ### Practice
 
-A converter reports “activation-aware” and produces a weight-only model. Is that inconsistent?
+模型权重本身已经稳稳放进显存，但随着长对话不断生成新词，显存仍很快被吃光。在急着把权重再降一档位宽之前，你应该先排查哪一类量化对象？
 
-**Answer.** A method can observe activations to decide how to round weights while continuing to use higher-precision activations during serving. What informs the conversion and what gets stored are separate decisions.
+**参考答案：** 应当优先排查 KV Cache 的显存占用以及所存键与值的数值精度。降低 KV Cache 精度能够直接缓解长对话增长带来的显存压力；转换后同样务必复测依赖长距离注意力的任务准确率以及 Token 生成延迟。
 
 ### Mental model
 
-PTQ uses information available after training. QAT lets updates experience simulated rounding. Both need evaluation on the errors that matter to the intended use.
+“量化对象”决定了究竟哪部分字节变小了，“缩放分组粒度”决定了哪些数值被迫共享同一场精度妥协，而“校准”则揭示了这场妥协在真实业务输入上的实际表现。
 
-## 22. Matching low-precision formats to the device
+## 21. 量化器如何保护重要信息
 
 ### Objective
 
-Read a low-precision model description and specify what must be verified before selecting it.
+解释基于校准的量化方法利用了哪些信息，以及何时值得考虑在训练循环中引入模拟舍入。
 
 ### How it works
 
-A four-bit label tells you the number of bits in a code. Its interpretation depends on the format. **INT4** and **INT8** are integer formats commonly combined with a scale. In a floating-point format, the exponent bits help set the magnitude, and the fraction bits (often informally called the mantissa bits) refine a value within that range. The span from the smallest to the largest usable magnitude is its dynamic range. Within a given scale the spacing can grow for larger values. Two eight-bit floating-point (FP8) variants illustrate the trade. E4M3 devotes more bits to fine distinctions than E5M2, while E5M2 covers a wider range. Six-bit and four-bit floating-point formats make still tighter compromises. Support depends on the device and its software.
+**训练后量化**（Post-Training Quantization，PTQ）在模型常规训练结束后直接对参数执行精度转换。最朴素的基线做法叫做“最近邻舍入（Round-to-Nearest）”——把每组里的权重直接四舍五入到离它最近的离散刻度。但舍入后的权重会改变网络层的输出，而这种偏差究竟严不严重，一半取决于实际流进该层的激活有多大：如果某个权重乘上的是一个幅值极其庞大的输入激活，哪怕这个权重本身只有微小的舍入误差，也会被放大成显著的输出偏差。
 
-**Block scaling** lets a group share a scale. Microscaling formats such as MXFP8 and MXFP4 store a scale alongside each small group. For example, MXFP4 uses groups of 32 values with a power-of-two scale. NVIDIA's NVFP4 uses groups of 16 values with an FP8 local scale and an additional scale for the tensor. The smaller groups and finer scale choices can represent local variation better at the cost of scale metadata. The formats have different layouts and require appropriate kernels. Four-bit NormalFloat (NF4) uses a different set of representative values designed for weights that cluster around a central value, with relatively few far from it.
+三种著名方法从不同角度化解这一难题。**激活感知权重量化**（AWQ）在校准阶段观察激活幅值，借此识别出对输出贡献最为关键的权重通道，并通过等效缩放保护这些关键通道免受粗糙舍入破坏。**GPTQ** 同样是一种训练后权重量化器，它按顺序逐块量化层内权重，并在校准样本的引导下动态微调尚未量化的其余权重，以此主动抵消前面已经引入的舍入误差。**SmoothQuant** 则在相互匹配的激活与权重之间做反向等价缩放——舍入前两者一乘一除刚好抵消、数学运算丝毫不变——目的是把激活中难以量化的尖锐离群峰平滑地“转嫁”给相对温和的权重，从而让“权重 + 激活”双双进入低精度计算变得更加平稳。
 
-![From a precision label to a defensible choice](reference/diagrams/lesson-22.svg)
+![应对舍入误差的两种时机](reference/diagrams/lesson-21.svg)
 
-**Quantized low-rank adaptation** (QLoRA) combines a quantized, frozen base model with trainable low-rank adapters. During adapter training the system can read the base weights in a compact format and perform arithmetic at higher precision. It saves base-weight memory while allowing the adapter to learn. It does not mean the entire training run, including gradients and optimizer state, uses four bits.
+如果单纯做训练后转换仍导致任务质量滑坡过多，就可以考虑**量化感知训练**（Quantization-Aware Training，QAT）：在前向传播中刻意插入模拟量化舍入的伪量化操作（同时通常保留高精度主权重以供细腻更新），让反向传播与权重更新亲身“体验”并学会补偿舍入误差。完成 QAT 后仍需将模型真正导出为目标推理格式。由于 QAT 需要动用训练数据与可观算力，工程上始终应先测试轻量的 PTQ 方案是否已能达标。
 
-On a laptop a compact model might be the only candidate that fits. On a server the same file might require unpacking or conversion on every step. Compare memory at load and during long requests, first-token time, output pace and task quality against a higher-precision baseline. Match the prompt mix and concurrency. The smallest download and the fastest acceptable service can be different choices.
+再看一个车站实景：某款转换后的量化模型在通用对话上对答如流，却频频把几个冷门的三字母站台代码搞混。别凭方法名字猜原因——先补充覆盖这些罕见代码的代表性校准样本，并把这类代码错误单列指标跟踪；若仍不理想，再评估是否把最敏感的个别层保留在更高精度，或投入 QAT 看实测收益是否值回成本。对比任何量化方案时，都必须死死锚定同一个原始检查点、同一批测试输入以及同一套评分标准。
 
-A **ternary** weight has three possible codes, for example negative, zero and positive with a scale. BitNet b1.58 trains with ternary weights. The name describes the information in a three-way choice. Packed files still need storage for codes and scales, and the runtime needs suitable operations. Simply rounding an arbitrary model to three values does not give it the behavior of one trained that way.
+保护关键特征的另一条思路是给不同维度分配不同精度算术：例如 **LLM.int8()** 让矩阵乘法的大部分计算跑在 8-bit 整数上，单把极少数幅值异常庞大的离群特征维度抽出来用更高精度单独处理；混合精度量化也可以干脆把最敏感的关键层（如最终产出词表 Logits 的输出头）原封不动留在原始精度。无论选哪种方案，最终都要回到当初发现问题的具体错误样本上验证疗效。
+
+顺带分清另一个常被混为一谈的压缩手段——**剪枝**（Pruning），即直接移除选定的权重或将其置零。例如 **SparseGPT** 能在训练后挑选要置零的权重，并利用校准输入微调幸存权重以压低误差。但请看清：把权重舍入成更窄的编码，与干脆删掉某些权重，是两码事。如果没有与之配套的稀疏数据布局和稀疏计算内核，普通稠密内核照样会老老实实把每一个零都乘一遍，既省不了多少空间，也换不来真实加速。
 
 ### Practice
 
-Two proposed models both store four-bit weights. One fits in memory yet decodes more slowly than a larger baseline. What evidence would explain that?
+某量化工具声称自己采用“激活感知（Activation-aware）”算法，但最终产出的却是一个“仅权重量化（Weight-only）”模型。这种说法自相矛盾吗？
 
-**Answer.** Identify the exact format, scales and kernel selected on that device. Look for unpacking or fallback work and measure timing at the same load. Compare accuracy too, since a quick but incorrect answer misses the goal.
+**参考答案：** 并不矛盾。一种算法完全可以在离线校准时观察激活分布来指导如何更聪明地舍入权重，而在真正上线推理时依然让激活保持较高精度。“用什么信息来指导转换”与“最终把哪部分张量存成低精度”，本来就是两个独立的决策。
 
 ### Mental model
 
-A bit width is only one property of a format. The representation, execution kernel and workload together determine the engineering result.
+PTQ 充分利用训练结束后手头已有的信息做最优补救；QAT 则让参数更新在训练中提前直面模拟舍入。两者最终都必须接受业务核心错误场景的实测检验。
 
-## 23. What runs when a model file is opened?
+## 22. 让低精度格式与硬件设备相匹配
 
 ### Objective
 
-Follow a checkpoint through a runtime and describe two ways the runtime can reduce overhead.
+读懂低精度模型的格式说明，并列出在选用该模型之前必须核实的关键项。
 
 ### How it works
 
-A model file supplies data. To turn it into a response, software also needs the model architecture, tokenizer, compatible configuration and implementations of the operations the architecture requests. **Safetensors** stores named arrays of numbers. **GGUF** is a model file format that can carry weights, model metadata and several quantized layouts. **Open Neural Network Exchange** (ONNX) represents a graph of operations and can include or reference tensors. These formats carry different information. A file extension alone cannot tell you which operations or number formats your device can execute efficiently.
+看到“4-bit”标签时，它仅仅告诉你每个编码占 4 个比特，具体怎么解读这 4 个比特完全取决于底层数值格式。**INT4** 与 **INT8** 属于整数格式，需要搭配缩放因子（及可选零点）赋予实际量级。而在浮点数格式中，指数位（Exponent Bits）决定数值量级范围，小数位（Fraction Bits，常俗称尾数位 Mantissa Bits）则负责在该量级内做精细刻画；从最小到最大可用量级的跨度称为**动态范围**（Dynamic Range），且浮点数在量级越大处相邻刻度间隔也越宽。8 位浮点（FP8）的两大常见变体清晰展示了这一权衡：E4M3 把更多比特留给尾数以换取更细腻的精度，E5M2 则多留一位给指数以换取更宽广的动态范围。下探到 6-bit 和 4-bit 浮点时，这种取舍变得更加极限，能否顺畅跑出高速完全取决于具体硬件架构与软件栈的支持。
 
-It helps to draw the calculation as a directed acyclic graph (DAG). Each node does work and each arrow tells you which result a later node needs. There is no cycle inside one forward pass. A generation loop can execute a forward graph again with a different token.
+**分块缩放**（Block Scaling）让极小一组连续数值共享一个缩放因子。微缩放格式（Microscaling）如 MXFP8 和 MXFP4 会紧挨着每一小块数据存放专属缩放因子——例如 MXFP4 以每 32 个数值为一块，共享一个 2 的整数次幂缩放因子；NVIDIA 推出的 NVFP4 则以每 16 个数值为一块，为每块配一个 FP8 局部缩放因子，同时再叠一个张量级全局缩放因子。更小的分组和更精细的缩放因子能更好地捕捉局部数值起伏，代价是增加缩放元数据开销；同时不同格式的内存排布截然不同，必须配对专属的高性能设备内核。此外，4 比特正态浮点（NormalFloat 4，NF4）则采用非均匀分布的代表值刻度，专为集中在零附近、两端稀疏的近似正态分布权重而设计。
 
-A framework expresses an operation such as multiplying a batch of input descriptions by learned weights. A **kernel** is a device program that executes work for an operation or part of it. A runtime chooses implementations for the model, device, shapes and precision. NVIDIA's cuBLAS supplies linear algebra routines, and cuDNN supplies optimized neural-network operations. A serving engine such as vLLM, SGLang or TensorRT-LLM coordinates model execution with work such as scheduling token steps and managing cached state. A service around the engine accepts requests and returns their outputs.
+![从精度标签走向站得住脚的工程决策](reference/diagrams/lesson-22.svg)
 
-![The path from saved numbers to execution](reference/diagrams/lesson-23.svg)
+**量化低秩适配**（QLoRA）将冻结的低精度量化基础权重与可训练的高精度低秩适配器结合起来：在适配器训练期间，系统以紧凑格式读取基础权重，但反量化后在更高精度下执行算术运算。这样既大幅省下了常驻基础权重的显存，又让适配器能正常学习更新——千万别误以为整场训练连同梯度和优化器状态全都在 4-bit 里运行。
 
-#### From a framework operation to a device program
+部署环境不同，最优解也会截然相反。在显存局促的个人笔记本上，极致压缩的紧凑模型或许是唯一能跑起来的候选；但放到高性能数据中心服务器上，同一份量化文件如果缺乏原生低精度内核支持，被迫在每一步先解包转换再算，速度反倒可能比不上原生支持的高精度版本。因此，务必把候选量化版与高精度基线放在完全相同的提示词配比与并发压力下，全面比对加载显存、长对话峰值显存、首 Token 延迟、流式输出速率与真实任务准确率。下载包体积最小的那个版本，未必是线上体验最好、成本最低的选择。
 
-CUDA is NVIDIA’s GPU programming platform. The CUDA **driver** talks to the hardware, while the CUDA runtime library helps applications allocate device memory and launch work. PyTorch represents the model in operations on tensors. Hugging Face Transformers supplies model architectures, tokenizers and generation utilities. Diffusers assembles components for iterative media generation. These libraries express different jobs and can use the same underlying GPU kernels.
-
-On NVIDIA hardware, cuBLAS provides basic linear algebra subprograms, including GEMM. A kernel author can use CUTLASS templates and CuTe layouts to arrange tiles across threads and memory. FlashInfer supplies kernels for inference operations such as attention. DeepGEMM specializes in particular matrix shapes and number formats. A runtime selects a compatible implementation. For example, XQA is a specialized decode attention kernel for supported shared-KV-head configurations. It implements an attention design the model already has. A kernel that excels with many prompt rows may waste most of a tile on one decode row.
-
-**Kernel fusion** combines compatible operations so an intermediate result can be used immediately. Imagine applying a bias and then an activation. Separate kernels may write the intermediate values to device memory and read them back. A fused operation can avoid that round trip. **Graph capture**, for example with CUDA graphs, records a supported sequence of GPU operations and lets the runtime replay it with less launch overhead. Shape changes may require new captures or a fallback path. Fusion changes how work is grouped. Replay reduces the repeated cost of submitting work.
-
-On an edge device, the runtime must also fit the tokenizer, model, cache and temporary buffers within local memory and energy limits. If a converted model fails on one device, inspect its supported operations and formats before interpreting the failure as a problem with the learned weights.
-
-#### From a checkpoint to a served reply
-
-A **compiler** can turn a graph of operations into a plan specialized for a device and a range of input shapes. For example, PyTorch’s torch.compile can capture and optimize parts of a model. ONNX Runtime can hand supported parts of an ONNX graph to TensorRT and use another execution provider for the rest. TensorRT can select implementations for an optimization profile that describes minimum, typical and maximum shapes. A plan tuned for short rows deserves a new test on long ones. Check the supported GPU, software version and any explicit compatibility mode before moving a serialized plan. Rebuilding may be necessary.
-
-Now follow one station request. **NVIDIA Triton Inference Server** receives it over the network and sends it to a configured backend. The TensorRT-LLM backend connects Triton to NVIDIA’s language-model runtime. In the current PyTorch execution path, TensorRT-LLM can load a supported checkpoint directly, schedule work against other active sequences, manage their KV blocks and launch suitable kernels. The server sends the output back to the client. Older TensorRT-LLM deployments built a serialized engine ahead of time. Check which release a deployment uses before interpreting the word *engine* as a file. vLLM and SGLang also provide language-model execution and serving interfaces. A separate Triton server is one deployment choice.
-
-On a laptop, llama.cpp can run supported GGUF models on CPU or supported accelerators. Ollama packages a local model-running workflow. WebLLM can run supported models inside a browser through WebGPU, and Core ML can run compatible models on Apple devices. If two deployments use the same weights but differ in speed, trace the tokenizer, runtime, backend, kernel choices and transfers before changing the model.
+再提一种更极端的表示：**三元权重**（Ternary Weights）只允许取三种离散编码（例如负、零、正，再配一个缩放因子）。BitNet b1.58 正是在训练阶段就直接使用三元权重（名称中的 1.58 源于三选一携带的信息量约为 log₂3 ≈ 1.58 比特）。即便打包存储，文件依然要存编码与缩放因子，运行时也需要专门算子支持；而且直接拿一个普通模型硬舍入成三个值，绝不会自动获得原生三元训练模型的表现。
 
 ### Practice
 
-An engine replays a recorded GPU launch sequence for each token. Has it memorized the reply to that prompt?
+两套候选方案都标榜“4-bit 权重量化”，其中一套顺利装进了显存，但实际解码速度却比体量更大的高精度基线还慢。你应该收集哪些证据来查明原因？
 
-**Answer.** Replay reuses an execution plan. The kernels still process the current inputs and weights and produce new values. A reply cache would store a result with a different reuse condition.
+**参考答案：** 查明它的确切底层格式、缩放元数据布局，以及运行时在当前设备上实际调度了哪一个算子内核；重点排查是否存在每步反复解包或退化回慢速通用回退路径（Fallback）的情况，并在同等并发负载下复测耗时，同时别忘了同步核对任务准确率——毕竟跑得再快、答错也毫无意义。
 
 ### Mental model
 
-Weights describe what was learned. The runtime chooses how to execute it, and the engine organizes that work across requests.
+位宽仅仅是数值格式的一张名片；最终的工程表现是由“底层编码格式 + 硬件与内核支持 + 真实业务负载”三者共同决定的。
 
-## 24. Sharing a worker among short and long requests
+## 23. 打开模型文件后，底层究竟运行了什么？
 
 ### Objective
 
-Predict how a scheduling decision changes the wait for a new request and the pace of an answer already streaming.
+追踪一个检查点如何经过运行时加载与执行，并说明运行时降低额外开销的两种方式。
 
 ### How it works
 
-Imagine one passenger asks for a platform number while another requests a summary of a long timetable. **Concurrency** counts requests in progress. A **batch** is the particular set of work the engine processes together in one operation or iteration. Some concurrent requests may be waiting in a queue. Loading more requests into the queue does not guarantee the device can handle a larger batch.
+硬盘上的模型文件归根结底只是一堆静态数据。要想把它变成活生生的问答回复，软件栈还必须备齐四样东西：网络架构定义、配套分词器、兼容的配置文件，以及目标硬件上针对该架构各个算子的具体执行实现。**Safetensors** 专注于安全简洁地存放具名张量数组；**GGUF** 既可存放权重与模型元数据，也能封装多种主流低精度量化布局；**开放神经网络交换格式**（ONNX）则直接表达整个算子计算图，并内嵌或引用对应张量。不同文件格式承载的信息层次截然不同——光看文件后缀名，根本无从判断你的 GPU 能不能高效跑起里面的算子与数值格式。
 
-A simple static batch starts several requests together and leaves their slots occupied until the group finishes. A two-token answer can leave an idle slot beside a long answer. **Continuous batching**, also called **in-flight batching**, revisits membership at iteration boundaries. A finished request leaves and a waiting one can enter while others keep generating. The scheduler must budget both the number of tokens it can process in an iteration and the memory needed for each active request's growing cache.
+把一次模型计算画成一张**有向无环图**（DAG）会非常有助于理解：每个节点代表一项具体运算，每条箭头标明后续节点依赖哪一份上游输出；在单次前向传播内部不存在回路，而外部生成循环则不断带着新选出的 Token 一遍遍重复驱动这张前向图。
 
-![A slot becomes useful again](reference/diagrams/lesson-24.svg)
+深度学习框架用高级代码描述运算（例如把一批输入表示乘以权重矩阵）；真正在 GPU 上干活的设备程序称为**内核**（Kernel）。运行时根据当前模型、硬件型号、张量形状与数值精度，挑选最合适的内核实现：NVIDIA 的 cuBLAS 提供高度优化的基础线性代数例程，cuDNN 提供优化后的深度学习神经网络算子。位于其上的**推理服务引擎**（如 vLLM、SGLang 或 TensorRT-LLM）则将底层模型计算与宏观服务调度统筹在一起，统一管理 Token 步进批次与 KV Cache 生命周期；最外层的网络服务壳则负责收发外部请求与返回流式结果。
 
-For a service that returns one result per input, such as an embedding encoder, **dynamic batching** can hold a new input briefly to gather others for a single forward pass. That adds a small wait to share the work. In generation, the engine has an extra decision after *every* iteration. If A finishes, B still needs ten tokens and C is waiting, C can take A’s place while B continues. Keep batch size, admitted sequences, queued requests and occupied KV blocks as separate measurements.
+![从保存的数字到硬件执行的路径](reference/diagrams/lesson-23.svg)
 
-A very long prompt creates another problem. Processing it all at once may pause users waiting for the next token of an ongoing stream. **Chunked prefill** cuts that prompt's work into smaller portions that can be interleaved with other work. The later chunks still need state from earlier chunks and the prompt still needs to be read. Smaller chunks can protect streaming pace but may delay completion of the long prefill or reduce device efficiency.
+#### 从框架算子直抵设备程序
 
-**Admission control** limits which requests enter active execution. A request can wait, be rejected according to policy or be interrupted and resumed, potentially with recomputation, when capacity runs short. Length limits and bounded queues can protect existing sessions. To evaluate a policy, test both the person sending the long prompt and the person waiting for the next word of an earlier answer.
+CUDA 是 NVIDIA 的 GPU 并行计算平台：CUDA **驱动程序**（Driver）直接与底层硬件对话，而 CUDA 运行时库协助应用程序管理显存分配与发射计算任务。PyTorch 用张量运算表达模型逻辑；Hugging Face Transformers 封装了各类标准模型架构、分词器与生成工具；Diffusers 则负责组装多步迭代的图像/视频扩散流水线。这些上层库各司其职，底层却往往会落到同一套高性能 GPU 内核上。
+
+在 NVIDIA 硬件上，cuBLAS 负责核心基础线性代数（包括通用矩阵乘法 GEMM）；内核工程师可借助 CUTLASS 模板库与 CuTe 布局库，精细编排矩阵分块如何映射到 GPU 线程与多级存储；FlashInfer 专门提供面向推理场景的注意力等核心内核；DeepGEMM 则针对特定矩阵形状与低精度格式深度定制矩阵乘内核。推理运行时会按当前形态择优派单：例如 XQA 就是专为受支持的共享 KV 头（GQA/MQA）配置定制的 Decode 注意力内核——它并不是发明了一种新注意力架构，而是把模型既有的架构跑得极快。请注意，一个在 Prefill 多行并行时如鱼得水的内核，面对 Decode 孤零零的一行输入时，很可能白白浪费掉整块矩阵计算单元的大半算力。
+
+运行时有两种立竿见影的降本减耗利器。第一种是**算子融合**（Kernel Fusion），把相邻且兼容的操作合并进同一个设备内核，让中间结果留在高速寄存器或片上内存中立刻被下一操作消耗——例如先加偏置再过激活函数，若拆成两个独立内核，前者必须把中间结果写回显存、后者再重新读出来，融合之后这一趟显存往返彻底省掉了。第二种是**图捕获**（Graph Capture）（例如 CUDA Graphs），把一整串兼容的 GPU 内核发射序列提前录制下来，之后只需一次极轻量的重放调用即可驱动整段执行，大幅削减 CPU 反复下发细碎指令的发射开销（若输入形状超出已录制范围，通常需新建捕获或走回退路径）。简言之，融合改变的是“工作怎么打包”，图捕获削减的是“反复提交工作的调度税”。
+
+若目标换作手机、边缘盒子等端侧设备，运行时还必须在严苛的本地内存与功耗天花板内同时塞下分词器、权重、缓存和临时缓冲区。如果同一个转换后的模型在某台设备上报错失败，别急着怪罪模型训练权重有问题——先查它用到的算子与格式到底是不是该设备运行时所支持的。
+
+#### 从磁盘检查点到线上回复
+
+**编译器**（Compiler）可以针对特定设备与预期输入形状区间，把整张计算图提前优化成专用执行计划。例如 PyTorch 的 `torch.compile` 能捕获并编译加速模型子图；ONNX Runtime 能把 ONNX 图中受支持的部分交给 TensorRT 执行提供程序，其余部分回退给其他后端；TensorRT 允许通过**优化配置档案**（Optimization Profile）声明最小、典型与最大输入形状，据此甄选最优内核——但也正因如此，一套针对短序列调优好的编译计划，换到超长文本上必须重新测试。跨机器搬运预先序列化好的推理引擎文件前，务必核对 GPU 型号、驱动/软件版本以及是否开启了显式兼容模式，必要时必须重新编译构建。
+
+现在跟着一条真实的车站请求走完服务全链路：**NVIDIA Triton Inference Server** 从网络接收请求并分发给配置的后端；TensorRT-LLM 后端把 Triton 接入 NVIDIA 的大语言模型推理运行时。在当前的 PyTorch 执行路径中，TensorRT-LLM 可直接加载受支持的检查点，把当前请求与其他活跃序列统筹排程、统一管理 KV 缓存块并调度合适内核，最终由服务器把结果发回客户端。（较早版本的 TensorRT-LLM 部署常需提前离线构建序列化的引擎文件，因此在听到“引擎”一词时，请先确认对应版本，勿将其一概等同于离线文件。）同样，vLLM 与 SGLang 本身也直接提供完整的模型执行与在线服务接口，是否在外层再套一层独立 Triton 服务取决于整体架构选型。
+
+在个人笔记本或浏览器场景下，llama.cpp 能在 CPU 或受支持加速器上直接运行 GGUF 模型；Ollama 将本地模型运行体验打包成易用工作流；WebLLM 借助 WebGPU 让模型直接跑在浏览器标签页中；Core ML 则面向 Apple 生态硬件执行兼容模型。因此，只要看到两套使用**完全相同权重**的部署跑出截然不同的吞吐与延迟，先别急着换模型——沿着“分词器 → 运行时 → 后端 → 内核选择 → 数据搬运”这条链路逐段排查，真相几乎都藏在里面。
 
 ### Practice
 
-Under load, already-streaming replies pause every time a large document arrives. Which scheduling change would you test first, and what cost would you watch?
+某推理引擎在生成每个新 Token 时都反复重放一段事先录制好的 GPU 内核发射序列（CUDA Graph）。这是否意味着引擎把这条提示词的回答给“背下来”了？
 
-**Answer.** Try processing the long prefill in chunks while reserving work for active decodes. Compare gaps in existing streams and time to first token for the long document under the same arrivals.
+**参考答案：** 不是。图重放复用的仅仅是底层算子的执行调度计划；每次重放时，内核依然会老老实实读取当前最新的输入张量与权重，算出全新的输出数值。把回答本身存下来复用，属于条件截然不同的“结果缓存（Reply Cache）”。
 
 ### Mental model
 
-A scheduler decides who gets the next turn on the device. Batching lets several requests use the same loaded weights in one operation. Token budgets and admission rules determine how people experience the wait.
+权重定义了模型学到的知识，运行时决定如何在目标硬件上高效算出它，而推理引擎则负责在众多并发请求之间井然有序地统筹安排这项计算。
 
-## 25. Placing a model and its requests across workers
+## 24. 在长短请求之间共享同一个工作节点
 
 ### Objective
 
-Choose between adding a replica, splitting a model and separating the two phases of a request.
+预测调度决策如何同时影响新请求的等待时间，以及正在流式输出的回答的生成节奏。
 
 ### How it works
 
-A **replica** is another serving copy capable of handling a request. If a complete worker can serve the model but its queue grows during rush hour, a router can send independent requests to more replicas. This can reduce queueing when there is enough capacity. It will not automatically shorten one token step for a passenger who already has a worker to themselves. Each replica needs its own resources, and a new one may start with no reusable prompt cache.
+设想一位乘客只问一句“下一班车在几号站台？”，而另一位乘客同时发来一份超长时刻表要求写详尽摘要。**并发度**（Concurrency）统计此刻正处于服务处理流程中的总请求数；**批次**（Batch）则特指引擎在当前单次操作或单轮迭代里真正送进 GPU 一起计算的那一小撮工作。许多并发请求其实只是安静地排在队列里——往队列里塞进更多并发请求，绝不自动意味着设备能扛下更大的实时计算批次。
 
-If the model does not fit on one device, the devices may instead cooperate on a single request. Recall the training splits. Tensor parallelism exchanges partial results inside layers. Pipeline parallelism passes intermediate descriptions between groups of layers. Expert parallelism routes tokens to selected experts. These transfers also occur during inference. Splitting one small request across slow links can add more waiting than it removes. A **replica** can itself be a group of cooperating GPUs.
+最原始的**静态批处理**（Static Batching）把几条请求捆绑在一起同时启动，并且死等整批里最慢的那条生成完才一起释放槽位。只要其中一条回答只吐出两个 Token 就结束了，它占着的执行槽位就会在漫长的剩余时间里白白空转。**连续批处理**（Continuous Batching）——亦称**动态连续批处理**（In-flight Batching）——在每一轮迭代的边界重新盘点活跃成员：刚写完的请求立刻退场腾位，排队中的新请求顺势补入，其余尚未写完的长回答则毫不间断地继续往下生成。在此过程中，调度器必须同时守住两道预算红线：一是单轮迭代能算多少 Token 的算力预算，二是每条活跃请求不断变长的 KV Cache 所需的显存预算。
 
-![Two layouts for the same serving model](reference/diagrams/lesson-25.svg)
+![空闲槽位重新投入使用](reference/diagrams/lesson-24.svg)
 
-Inside a server, GPUs may communicate over PCIe or a dedicated link such as NVIDIA NVLink. Across servers, the fabric might use Ethernet or InfiniBand. The actual topology, link bandwidth, message size and synchronization points matter. A local cache read, a transfer to another GPU and a transfer across a network have different costs. Choose a split after identifying which data crosses which links and how often.
+对于每次输入只产出一份结果的模型（如文本嵌入编码器），**动态批处理**（Dynamic Batching）通常会故意把刚到的新请求短暂扣留几毫秒，凑齐一批再一口气前向算完，用极短的额外等待换取权重读取摊销。而在自回归文本生成中，推理引擎在**每一次迭代之后**都要重新做决定：假如 A 刚刚写完、B 还有十个 Token 要生成、C 正在门口排队，引擎立刻把 C 接进 A 空出来的槽位，与 B 携手跑下一轮。工程观测中，请务必把“单步批次大小”、“已准入活跃序列数”、“排队请求数”与“已占用 KV 块数”这四个指标分开记录。
 
-**Disaggregated serving** gives prefill and decode separate worker pools. A prefill worker processes the prompt, then the system transfers or exposes its key-value state to a decode worker. A system such as NVIDIA Dynamo can orchestrate routing and the handoff. This allows the pools to scale independently or use different hardware. For example, NVIDIA described Rubin CPX as a design for compute-intensive context processing. A deployment decision still needs measurements of prefill, decode and the transfer between them on the available hardware. In a quiet station with short prompts, doing both phases on one worker may avoid an expensive handoff. Under heavy document traffic, a prefill pool may protect decode workers from long interruptions. Check transfer time and the queue at *both* pools before deciding.
+超长提示词带来了另一个棘手问题：如果引擎闷头一口气把整篇长提示词的 Prefill 全部算完，所有正在流式吐字的其他用户就会瞬间感到画面卡顿停摆。**分块预填充**（Chunked Prefill）将超长提示词切分成若干小块，在块与块之间灵活穿插正在进行的 Decode 步骤。后续提示词块依然依赖前面算出的 KV 状态，整篇提示词最终也一样要全部读完；把块切得更小能有效护住在线用户的流式顺滑度，代价则是可能略微拉长那条超长提示词自身的完成耗时，或小幅折损单块计算效率。
 
-Suppose a model needs two four-GPU servers. Tensor parallelism (TP) across the four fast-linked GPUs on each server splits the same layer’s matrix work. It can reduce one step’s compute time, but needs frequent exchanges. Pipeline parallelism (PP) across the servers puts earlier layers on the first server and later layers on the second. Intermediate activations cross that boundary as the request advances. Multiple requests can fill the stages. One short request alone leaves stages idle. This combination keeps the frequent exchanges within the fast group. A different network can favor a different split. In training, backward work also travels back through the stages. A serving request only needs the forward route through the layers.
-
-Expert parallelism (EP) offers another choice for a routed model. One batch can use several experts on different GPUs at once. Tokens headed for a popular expert can leave other workers idle, and dispatching very few tokens may cost more than their computation. Measure expert load and transfers alongside tokens completed.
-
-NVIDIA Dynamo can connect a planner that adjusts worker capacity, a router that considers worker load and cache locality, and workers that execute model steps. A key-value block manager (KVBM) tracks where blocks live. The NVIDIA Inference Xfer Library (NIXL) can move them between workers. Follow one block from producer to consumer. Adding prefill workers helps a prefill queue, but can make a saturated transfer link or decode queue worse. Scaling the two phases independently is useful only when the handoff and the new balance justify it.
+**准入控制**（Admission Control）负责把守活跃执行区的大门：当资源吃紧时，请求可以被留置排队、按策略拒绝对接，甚至在显存告警时被临时抢占暂停（之后恢复时可能需要重新计算部分缓存）。合理设置输入输出长度上限与有界队列深度，才能保护已接入会话不至于集体雪崩。评判任何一套调度策略时，请务必同时站到两个人的立场上去测：发来超长文档的那位用户，以及正盯着屏幕等待下一字出现的早先用户。
 
 ### Practice
 
-A long delay appears between prompt processing on one server and the first decode step on another. Which new part of this layout deserves its own trace?
+在高负载下，每当有一份超长文档请求抵达，其他所有正在流式输出的回复就会齐刷刷卡顿一下。你应当优先测试哪项调度改动，同时必须盯紧哪项潜在代价？
 
-**Answer.** Trace the cache handoff and the decode queue separately. If the transfer or wait dominates, adding prefill capacity alone may increase pressure on the slow stage.
+**参考答案：** 优先测试启用分块预填充（Chunked Prefill），把长提示词拆块并与活跃 Decode 迭代穿插调度。测试时务必在完全相同的请求到达流下，同时对比既有流式回复的 Token 间延迟（ITL）抖动是否消除，以及那份长文档自身的首 Token 延迟（TTFT）增加了多少。
 
 ### Mental model
 
-Replicas spread independent requests. Model parallelism divides work within a request. Phase separation moves the request itself from prompt processing to generation.
+调度器决定下一轮谁能站上 GPU 的跑道；批处理让多条请求分摊同一次权重加载；而 Token 预算与准入规则，最终决定了每位真实用户的等待体验。
 
-## 26. Measuring the wait a reader experiences
+## 25. 跨工作节点部署模型与调度请求
 
 ### Objective
 
-Read a request timeline and a workload heat map to choose which part of a serving system to measure or change.
+在增加服务副本、切分模型权重与分离请求的 Prefill/Decode 两阶段之间做出选择。
 
 ### How it works
 
-Suppose a client sends a request at the start of a second. It sees its first output token 800 milliseconds later, its second at 850 milliseconds and its third at 900 milliseconds. In this synthetic trace each arrival contains one token. **Time to first token** (TTFT) is the client wait to that first token, here 800 milliseconds. The **inter-token latency** (ITL) is the gap between successive token arrivals, here 50 milliseconds for each observed gap. **End-to-end latency**, or time to completion, covers the entire request through the chosen completion boundary. A final completion message may arrive after the last token.
+**副本**（Replica）是一份能够独立走完一条完整推理请求的模型服务实例。如果单节点装得下模型，只是高峰期排队越来越长，前端路由器就可以把彼此独立的请求分流到更多副本上。只要总容量充裕，增加副本能有效削峰降排队；但如果一位乘客本来就已经独占了一整台空闲工作节点，多加几个副本并不会凭空让他单步吐字变快。此外，每个副本都需要独占一份硬件资源，且刚上线的新副本手里还没有热好的前缀缓存。
 
-![One invented client trace](reference/diagrams/lesson-26.svg)
+当单个模型大到单张设备根本装不下、或单请求延迟要求极苛刻时，就需要多张设备携手伺候同一条请求。回想训练篇学过的并行切分：张量并行在层内高频交换部分结果，流水线并行在连续层段间接力传递中间激活，专家并行按路由把 Token 分发给异卡专家——这些跨卡通信在推理阶段同样存在。如果硬把一条小请求拆跨在慢速网络链路上，额外引入的同步等待甚至可能比省下来的计算时间还长。注意：由多张协同 GPU 组成的一个完整逻辑服务单元，本身也可以整体作为一个**副本**进行水平扩展。
 
-A long first wait can include network transit, queueing, tokenization, prefill, first-token selection and buffering. It is not a direct timer around a GPU operation. A client’s **time to first byte** (TTFB) can end at the response headers. TTFT ends at the first output token. If one network chunk holds four tokens, its arrival does not reveal the three internal gaps. Specify whether the tool averages across tokens, chunks or requests. For a one-token response there is no inter-token gap to measure.
+![同一在线服务模型的两种部署布局](reference/diagrams/lesson-25.svg)
 
-**Throughput** reports work completed per unit of time, such as output tokens per second across the whole service. One busy server can produce many tokens per second while individual users wait in a queue. **Goodput** counts useful work that also meets stated criteria, for example correct replies within a service-level objective (SLO). Define the population and boundaries. A **percentile** describes an ordered set of observations. The median, or p50, describes the middle. At p95 about 95 percent are at or below the reported value. A slow p99 exposes waits near the high end. Small samples make extreme percentiles unstable.
+在单台服务器内部，GPU 之间可能通过 PCIe 或高带宽专用的 NVIDIA NVLink 互联；跨服务器节点则通常走高速以太网或 InfiniBand。物理拓扑、实测链路带宽、单次消息体积以及同步屏障频率，共同决定了跨卡代价。读本地显存、走机内 NVLink 传给邻卡、以及跨机房走网络传给另一台节点，三者的延迟与吞吐完全不在一个量级。选定并行切分方案前，先画清楚哪些数据要跨过哪条链路、每一步要跨多少次。
 
-A trace follows the stages of one request. A load test supplies many requests under a defined arrival pattern. Compare the same prompt and output lengths, arrival rate, streaming policy, cache warmth, hardware and model revision. Separate cold starts from warmed runs and repeat trials. An average over short prompts cannot answer how long the longest documents wait.
+**分离式推理**（Disaggregated Serving，俗称 PD 分离）将 Prefill 与 Decode 分别放进两个独立的工作节点池：Prefill 节点池专攻算力密集的提示词处理，算完后把生成的 KV Cache 状态高效移交或暴露给 Decode 节点池接手逐词生成。像 NVIDIA Dynamo 这样的编排系统可以统筹请求路由与跨池状态交接。这样做不仅能让两个阶段按各自负载独立扩缩容，还能为两阶段各自选配最对口的硬件——例如 NVIDIA 提出的 Rubin CPX 便是专门瞄准超长上下文计算密集型处理的专用设计。但切忌盲目跟风：在客流清淡、提示词极短的小站，把两阶段合并在同一张卡上跑反而免去了跨池移交开销；而在长文档频发的高峰大站，把 Prefill 单独拎出去就能彻底避免长文档拖垮 Decode 用户的流式体验。做决策前，请务必把 Prefill 池队列、KV 移交耗时与 Decode 池队列这三段账全部算清楚。
 
-#### Reading the shape of a hundred requests
+设想一个大模型需要跨两台各配 4 张 GPU 的服务器来部署。一个典型组合是：在每台服务器内部高速直连的 4 张卡之间做**张量并行**（TP），将最频繁的层内同步留在机内高速互联上，缩短单步计算时间；而在两台服务器之间做**流水线并行**（PP），把前半部分网络层放在第一台、后半部分放在第二台，只需在跨机边界传递中间激活。并发请求充足时，多个请求能填满流水线各段；若只有孤零零一条短请求，不同阶段便会出现等待空闲。与训练不同，推理请求只需单向走完前向通路，无需反向回传梯度。当然，换一套跨机网络拓扑，最优并行切分组合也可能随之改变。
 
-**Input sequence length** (ISL) counts formatted prompt tokens, including role markers. **Output sequence length** (OSL) counts the tokens actually generated under a stated counting convention. An output limit is a ceiling. A reply allowed 500 tokens may stop at 12. Keep the two observed lengths paired *per request*. A published context window tells you what might fit under supported settings. It tells you nothing about how often passengers use it.
+对于 MoE 路由模型，**专家并行**（EP）是又一有力选项：同一批次里的不同 Token 可以同时激活分布在不同 GPU 上的多个专家。但隐患同样明显——一旦某个热门专家吸走了绝大多数 Token，其他卡就会被迫干等；而在低并发下零星派发几个 Token，通信打包开销甚至高于计算本身。务必同时监控各专家负载均衡度、跨卡通信耗时与有效输出吞吐。
 
-![Input and output lengths for 100 station requests](reference/diagrams/workload-shapes.svg)
-
-Read the heat map as counts in four bins. The columns are short or long input, the rows are short or long output, and darker cells contain more requests. For this invented shift, short inputs have about 500 tokens and long ones about 20,000. Short outputs have about 100 tokens and long ones about 4,000. Each counted request appears in exactly one cell.
-
-- **Short input, short output — 60 requests.** A platform lookup does little model work. Queueing, network or launch overhead can dominate the first wait.
-- **Long input, short output — 25 requests.** Summarizing a thick timetable in one sentence means a large prefill, a large initial cache and a brief decode. Compare prefill time and cache occupancy for these requests.
-- **Short input, long output — 10 requests.** Drafting a route guide from a short instruction keeps a decode slot busy. As decode processes each new position, its keys and values enter the ordinary full-attention cache. Watch inter-token gaps and how long blocks stay occupied.
-- **Long input, long output — 5 requests.** Rewriting a long timetable combines an expensive prefill with a long-lived, growing cache. A few such requests can occupy much of a worker while dozens of short ones finish.
-
-Knowing that 30 inputs were long and 15 outputs were long would not tell you that five requests were long on *both* axes. Keep a joint length distribution and capture arrival times, including bursts and jitter (variation in spacing). Compare estimated demand with actual cache blocks, active sequences, token batch size, memory high-water mark, TTFT, inter-token gaps and aggregate output tokens per second. A 90-percent busy GPU alone cannot distinguish a full cache from a slow transfer or a saturated compute unit.
-
-#### Choosing and testing a configuration
-
-First compare traces from a busy shift and a quiet one. The two 50-millisecond gaps in the earlier trace correspond to a pace of 20 output tokens per second (TPS) for that reader while the stream is flowing. This *perceived TPS* excludes the initial wait. A whole-service counter can be much higher when many replies stream at once.
-
-Suppose daytime lookups favor short queues, while overnight document jobs can fill large batches. One option is a conservative common configuration. Another is a pair of workload-specific configurations, sometimes called *seasonal engines*. One might reserve small iteration budgets for the live queue and allow larger prompt chunks overnight. Route by the job’s declared needs and observed input length. The final OSL is unknown at admission, so use measured distributions, explicit output caps and a route for unexpected lengths. Splitting traffic can strand capacity or cool a useful prefix cache.
-
-Replay the same paired lengths and arrival times against each candidate, including a burst at shift change. A fixed-concurrency test starts replacement work as requests finish. A fixed-arrival test keeps sending at its chosen rate even if the queue grows. Record task quality, tail TTFT and ITL, acceptable completions and cost. Keep the common configuration if specialization merely moves the wait to another group.
-
-A benchmark tells you *whether* a workload met its target. A **profiler** locates work inside the run. PyTorch Profiler can connect a model operation to CPU and device activity. Nsight Systems shows when launches, transfers and kernels overlap or leave a gap. Nsight Compute examines a particular kernel’s throughput, memory traffic and occupancy. Verify a proposed kernel improvement again with ordinary uninstrumented requests, since profiling changes timing.
+以 NVIDIA Dynamo 架构为例，它把动态调整池容量的规划器（Planner）、兼顾负载与缓存局部性的智能路由器（Router）以及执行模型推理的工作节点串联起来；其中键值块管理器（KVBM）全程追踪每个 KV 块身在何处，NVIDIA 推理传输库（NIXL）则负责在节点间高速搬运这些块。请沿着单个缓存块从“生产者”到“消费者”的完整路径做诊断：单纯往 Prefill 池猛加机器固然能清掉 Prefill 排队，但若下游 KV 传输链路早已打满、或 Decode 池本来就人满为患，盲目扩容上游只会把下游彻底压垮。PD 分离独立扩缩容只有在移交成本与新平衡点整体划算时才成立。
 
 ### Practice
 
-At the next shift, long-input, short-output jobs replace 20 of the short lookups. The median TTFT improves, yet p95 rises and more passengers cancel. Which measurements would help you decide whether to change prefill scheduling?
+在分离式推理集群中，从第一台服务器完成 Prefill 到第二台服务器开始执行首个 Decode 步之间出现了一段明显的长延迟。这种新架构下哪一段独有环节最值得单独打点追踪？
 
-**Answer.** The long-input, short-output cell now holds 45 requests. Compare arrivals, queue time, prefill time and cache blocks within each length bin. Track token gaps for streams already running. Include cancellations in the outcome counts. Try a different prompt chunk budget against the same arrivals and keep it only if more passengers get acceptable answers within their targets.
+**参考答案：** 应当分别单独追踪跨节点的 KV Cache 交接传输耗时，以及 Decode 节点池入口处的排队等待耗时。如果瓶颈出在这两段，盲目增加 Prefill 节点不仅帮不上忙，反而会进一步加剧慢速环节的积压。
 
 ### Mental model
 
-Measure the wait before the first useful content, the pace of the stream and the number of acceptable completions. Each reveals a different failure.
+多副本负责把独立请求水平摊开；模型并行负责把单条请求内部的计算拆分协作；而 PD 分离则是把同一条请求的“阅读提示词”与“生成回答”两段旅程交给不同专长的工作池接力完成。
 
-## 27. Keeping a service responsive through change
+## 26. 度量读者实际感受到的等待时间
 
 ### Objective
 
-Plan a traffic increase or model rollout while accounting for startup, failure and the cost of useful responses.
+读懂单次请求时间线与工作负载长度热力图，从而选择应当测量或调整推理服务中的哪一环节。
 
 ### How it works
 
-#### What has to start?
+假设客户端在整点 0 毫秒发出一条请求，800 毫秒时屏幕上蹦出第一个输出 Token，850 毫秒收到第二个，900 毫秒收到第三个（本示意追踪中每次网络推送恰好包含一个 Token）。**首 Token 延迟**（TTFT）是客户端苦等第一个内容 Token 现身的时间，此处为 800 毫秒；**Token 间延迟**（ITL）是相邻两次输出 Token 抵达的时间间隔，此处观测到的两段间隔均为 50 毫秒；**端到端延迟**（End-to-End Latency）——又称完成耗时——则覆盖从请求发起直至约定结束边界的全部时间（注意：最终的流结束确认消息往往在最后一个文字 Token 之后才到达）。
 
-A **container image** packages the model-serving program and its user-space dependencies. A Dockerfile is the recipe used to build an image. Starting a container runs that prepared image. Weights can be included or fetched separately from versioned storage. Pinning the base image, libraries and checkpoint makes a second replica easier to reproduce. A container still needs compatible host hardware, drivers and access to the weights. An NVIDIA NIM inference microservice packages supported model-serving software and hardware-specific profiles. Pick a supported profile and qualify its outputs and timings with your traffic.
+![一段虚构的客户端请求时间线](reference/diagrams/lesson-26.svg)
 
-A cold start can include waiting for a GPU node, pulling image layers, fetching weights, warming kernels and passing readiness checks. Preloading a common image or keeping a worker warm saves different parts of that wait. A Kubernetes deployment asks for a desired number of replicas. The scheduler must place each pod, a deployable group of containers, on a node with the requested resources. A job-admission queue may decide when a batch job gets GPU quota. The engine inside a running pod makes the later decision about which passenger gets the next token step.
+看似漫长的 TTFT 里其实打包了一大堆东西：网络往返、入口排队、分词、Prefill 计算、首个 Token 采样以及服务端输出缓冲——它绝不等同于一次纯粹的 GPU 算子计时。同时要分清客户端的**首字节时间**（TTFB）与 TTFT：HTTP 响应头一到，TTFB 计时就停了，但那时真正生成的内容可能还没影儿。再者，如果服务端把 4 个 Token 打包成同一个网络块推送回来，客户端根本观测不到这 4 个词内部的 3 段真实间隔；汇总报表时必须说清楚统计口径究竟是按 Token、按网络块还是按请求求平均——另外，只吐出一个 Token 的回答根本不存在 ITL。
 
-A worker joins the ready pool once it can serve a real request. **Autoscaling** changes capacity as demand changes. Scaling all the way to zero saves idle capacity, but the next arrival may wait for a **cold start**. A warm spare costs money during quiet periods. Queue age, arrival rate, active tokens and memory pressure can explain a rush-hour delay better than average processor utilization alone.
+**吞吐量**（Throughput）报告整套系统在单位时间内完成了多少总工作量（如全服务每秒输出总 Token 数）。一台满负荷狂飙的服务器完全可以刷出极高的总吞吐，同时让排队里的每位真实用户等到抓狂。因此工程上更推崇**有效吞吐量**（Goodput）——只统计那些**同时满足任务质量要求且未突破服务级别目标（SLO）时延红线**的有效完成量！谈及延迟分布，别只看均值，要看**百分位数**（Percentile）：中位数（p50）刻画居中体验，p95 代表约 95% 的请求快于该值，而高分位 p99 专门揪出长尾慢请求体验；不过样本量太小时，极端高分位数字本身会剧烈抖动失真。
 
-A short **autoscaling window** notices bursts quickly but can start and stop capacity repeatedly. A longer window smooths noise but can react too late. For a train arrival at 08:00, a known surge can justify starting a replica early. Measure how many active requests each worker handles *within* the latency target, then account for headroom while new workers start. An embedding encoder, a language model and a speech synthesizer may each need a different replica count. Paying for three extra copies of the whole pipeline will not resolve a queue in just its slowest component efficiently.
+单次请求追踪（Trace）用来解剖一条请求在各阶段的耗时拆解，压力测试（Load Test）则用来在既定到达模式下向服务灌入海量请求。横向对比两套配置时，必须严格对齐提示词与输出长度分布、请求到达率、流式策略、缓存冷热程度、硬件规格与模型版本，把冷启动阶段与热稳态分开统计并做多次重复实验。拿一堆短提示词测出的平均分，绝对回答不了长文档请求到底要等多久。
 
-#### What does the client wait for?
+#### 读懂一百条请求的二维长度分布
 
-The client contract matters too. **Server-sent events** (SSE) can deliver text updates over a response stream. A **WebSocket** lets both ends send messages over an open connection. **gRPC** (a remote procedure call framework) can support one-way or two-way streams. The person asking which platform to board needs an answer quickly. An overnight job that summarizes notices can prioritize total completions. A client cancellation should release work when the server can safely stop it. Retrying a partially streamed answer as though nothing was sent can duplicate text for the reader.
+**输入序列长度**（ISL）统计经对话模板格式化后的完整输入 Token 数（包含角色标记）；**输出序列长度**（OSL）统计按约定口径实际生成的 Token 数。切记，`max_tokens` 只是一个硬天花板——上限设为 500 的请求完全可能写到第 12 个词就自然收尾。分析线上流量时，务必把每条请求的 ISL 与 OSL **成对绑定保留**。厂商标称的上下文窗口上限只说明“配置允许装多大”，丝毫反映不出乘客平时究竟发多长的问题、要多长的回答。
 
-A software development kit (SDK) can wrap Hypertext Transfer Protocol (HTTP) requests so client code can call a method and consume a stream. Reusing an open network connection avoids setup work even if every model input is unique. For an asynchronous overnight job, the service can return a job ID immediately, enqueue the work, and let the client poll that ID or receive a **webhook**, a callback when the result is ready. A timeout sets a limit on waiting. Bounded retries with backoff spread repeat attempts over time. Give a retried job a stable identity so a lost acknowledgment does not create a second billable job. Measure networking and client-side parsing as well as the worker.
+![100 条车站请求的输入与输出长度分布](reference/diagrams/workload-shapes.svg)
 
-#### What happens during a rollout?
+把上面这张热力图读作四个分箱里的请求计数：列代表短输入或长输入，行代表短输出或长输出，单元格颜色越深代表落入该类的请求越多。在这个虚构班次中，短输入约 500 Token、长输入约 20,000 Token；短输出约 100 Token、长输出约 4,000 Token；每一条请求不重不漏地恰好落进一个格子里：
 
-A **canary** sends a small portion of traffic to a new revision and compares it with the current one. A **blue-green deployment** keeps two environments so traffic can switch between them. Keep model, tokenizer, template, precision, adapter and runtime revisions identifiable. A readiness check can send a synthetic prompt and verify a useful answer. Restrict who can send requests, keep one customer's state isolated from others and collect timings or token counts without logging private prompts by default.
+- **短输入、短输出 —— 60 条请求。** 简单的站台号查询本身模型计算量极轻，入口排队、网络往返或内核发射开销往往在首字等待里占大头。
+- **长输入、短输出 —— 25 条请求。** 把一整本厚时刻表总结成一句话，特征是沉重的 Prefill、庞大的初始 KV Cache 占用，以及极短的 Decode。重点盯紧这类请求的 Prefill 耗时与瞬间显存峰值。
+- **短输入、长输出 —— 10 条请求。** 根据一句简短指令撰写详尽换乘攻略，会长时间霸占一个 Decode 槽位；随着每个新词生成，常规全注意力缓存持续膨胀。重点关注 ITL 顺滑度与显存块长期占用时长。
+- **长输入、长输出 —— 5 条请求。** 改写整篇长时刻表集齐了昂贵 Prefill 与长寿膨胀 KV Cache 双重压力；区区几条这样的请求就能吃掉工作节点大半资源，把几十条轻快短查询挡在门外。
 
-![A safe way to introduce a new revision](reference/diagrams/lesson-27.svg)
+如果报表只孤立地告诉你“一共 30 条长输入、15 条长输出”，你根本看不出其中有 5 条竟然是**双向皆长**的重量级请求！务必保留联合长度分布，并完整记录请求到达时间戳（包含突发波峰与到达间隔的**抖动 Jitter**）。把推算需求和真实观测到的 KV 块占用、活跃序列数、Token 批次大小、显存高水位、TTFT、ITL 以及聚合输出 TPS 放在一起交叉印证——光看仪表盘上“GPU 利用率 90%”，你根本分不清系统此刻是显存缓存爆满了、内存带宽卡死了，还是计算单元真干饱和了。
 
-With **shadow traffic**, a copy also goes to a candidate, but passengers receive only the established service’s reply. Compare the shadow’s correctness and timing without duplicating downstream actions. Mirroring costs real capacity and needs the same data permissions as the original request. A rolling deployment gradually replaces replicas. Budget for old and new workers to overlap, keep old streams draining, and admit traffic only to ready workers. Pin and roll back the complete working revision, including its tokenizer.
+#### 选择与验证服务配置
 
-#### Can another location take over?
+先对比高峰班次与低谷班次的追踪数据。回到前面那条每 50 毫秒吐一个词的时间线：在流式输出已经跑起来之后，用户端感受到的输出速率是 20 Token/秒（TPS）。这种**用户感知单流 TPS**剔除了最初的 TTFT 等待，而整套服务在多用户并发时的全服务聚合 TPS 则会高出许多。
 
-If a region fails, a fallback needs enough capacity and a compatible deployed revision in a permitted location. Interruptible, sometimes called spot, workers can suit retryable offline jobs better than long live streams. Weigh redundant capacity, data transfer, idle time and retries when comparing cost per acceptable completed answer. A cheap worker that repeatedly loses long jobs can increase that cost.
+假设白天的实时乘客查询追求极短排队，而夜间的批量公告摘要则可以放心拉满大批量吞吐。一种方案是采用折中保守的统一配置；另一种方案是为不同潮汐特征部署经过验证的专用配置，有时称为**分时段引擎**（Seasonal Engines）——比如日间收紧单轮迭代 Token 预算保实时互动，夜间放宽 Prefill 分块与批大小冲吞吐。流量路由可结合任务声明类型与已观测到的输入长度来做；由于准入那一刻还不知道最终 OSL 会有多长，因此要借助历史实测分布、显式输出上限以及针对超长异常请求的兜底路由。不过切分流量池也有副作用：可能造成某池算力闲置割裂，或让原本集中命中的前缀缓存分散降温。
 
-In an **active-active** layout both regions normally serve passengers. After a failure the survivors need enough spare capacity. With **active-passive**, a standby begins serving after failover. Its readiness, capacity and start time determine the wait. A geographic router may prefer a nearby healthy region, then check which locations are permitted to process the data. Residency constraints can apply separately to processing, stored prompts, caches, backups and logs. Data sovereignty includes the jurisdiction governing that data. An empty GPU in an ineligible region does not increase usable capacity.
+测试任何候选配置时，请拿完全相同的“成对长度 + 真实到达时间戳”（务必包含换班突发高峰）原样回放。分清两种压测模式：**固定并发测试**在每条请求一结束立刻补发下一条；**固定到达率测试**则不管后端队列积压多深，都严格按设定速率持续发压，更能暴露真实过载雪崩。全程同步记录任务质量、尾延迟（Tail TTFT/ITL）、达标有效完成量与单位成本——如果所谓“专池优化”只是把等待从一群人头上挪到了另一群人头上，还不如保留简洁的统一配置。
 
-Across clouds, a **control plane** decides placement and routing. A **workload plane** is where a cluster actually runs the model. A broad cloud provider (a hyperscaler) and a specialist GPU cloud (sometimes called a neocloud) may offer different inventory and network layouts. On-demand capacity, reservations and interruptible workers suit different demand patterns. Buying a reservation or discount and securing a particular physical allocation can be separate arrangements. **Bin packing** means finding an eligible placement that leaves useful space for other jobs. Eight free GPUs scattered over separate slow links may be a poor substitute for eight in one connected group.
-
-A service-level objective (SLO) sets a measurable target. A service-level agreement (SLA) is a commitment with defined terms. Observe errors, stage times, queue age, cache occupancy, saturation and task quality by revision and region. An alert tied to slow or missing passenger answers tells the operator where to start tracing. For an invented shift, suppose compute, storage, network and idle capacity cost 120 currency units. If 600 answers meet the task and timing goals, that is 0.20 units per acceptable answer. Counting all attempts, including retries and failures, would hide part of the cost.
+基准压测告诉你系统**有没有**达标，而**性能剖析器**（Profiler）帮你精准揪出时间究竟花在了内部哪一行。PyTorch Profiler 可把模型算子与 CPU 及 GPU 活动关联起来；Nsight Systems 纵览全局时间线，清晰暴露内核启动、数据传输与计算是否重叠抑或留有大片空隙；Nsight Compute 则拿放大镜钻进单个内核内部，透视其算力吞吐、显存流量与硬件占用率。最后记住一条铁律：剖析插桩本身会改变运行时间，任何优化设想落地后，都必须在关闭剖析器的常规干净请求上重新验真。
 
 ### Practice
 
-A new revision answers quickly but silently drops the final field in a passenger notice. What should control expansion of the canary?
+下一个班次中，20 条原本的短查询被“长输入、短输出”任务顶替了。观测发现 TTFT 中位数（p50）竟然略有改善，但 p95 却大幅飙升，且中途取消请求的乘客明显变多。你应当查看哪些指标，才能决定是否要调整 Prefill 调度策略？
 
-**Answer.** Gate expansion on task correctness as well as service timings. A failing field check is reason to hold the rollout and return traffic to the known revision while investigating.
+**参考答案：** 此时热力图里“长输入、短输出”一格已激增至 45 条请求。应当按四个长度分箱分别拆分对比到达时间、排队耗时、Prefill 耗时与 KV 块占用，同时监测已有流式回复的 ITL 停顿，并把用户中途取消的请求计入失败结果口径。随后在完全相同的请求到达流上测试调整 Prefill 分块预算，只有当更多乘客在目标时延内拿到了合格回答，才保留这项改动。
 
 ### Mental model
 
-Plan for the wait while capacity starts, the evidence required to serve traffic and the path back when a revision fails.
+把“首字出现前的等待（TTFT）”、“正文流式吐字的节奏（ITL）”与“最终达标的有效完成量（Goodput）”拆开度量——它们各自揭示完全不同的一类系统故障。
 
-## 28. When the input is an image, a video or a search query
+## 27. 在流量与版本变化中保持服务响应灵敏
 
 ### Objective
 
-Distinguish an input representation used for generation from an embedding used for retrieval.
+规划流量增长应对与模型版本灰度发布方案，同时将冷启动耗时、节点故障与有效回答成本纳入考量。
 
 ### How it works
 
-A **vision-language model** (VLM) can answer a question about an image. In one common design, a vision encoder turns image patches into numerical features. A learned connector translates those features into representations the language model can use alongside its text input. Some architectures insert the features into the input sequence, while others let text positions attend to them through a separate mechanism. Image detail can increase encoder work or the number of visual positions. The displayed number of words in the prompt can therefore be a poor estimate of cost.
+#### 拉起一个新副本，到底要经历什么？
 
-Imagine asking “Which platform is on the yellow sign?” The language model needs visual evidence of the sign as well as the question. Reducing resolution can save work but make the tiny printed numeral illegible. A video adds time. A model may sample selected frames and encode those, so it can miss a brief platform change between sampled frames. A multimodal model may also accept audio or generate another modality if its architecture and training support that capability.
+**容器镜像**（Container Image）将模型服务程序及其用户态依赖整体打包，而 **Dockerfile** 则是构建这份镜像的自动化配方；启动容器即运行打包好的镜像。模型权重既可以打进镜像，也可以启动时从带版本号的对象存储单独拉取。牢牢锁定基础镜像、依赖库与检查点版本号，才能确保扩出来的第二个副本行为完全一致。不过容器并非万能胶囊——它依然强依赖宿主机上兼容的物理 GPU、驱动程序以及读取权重的网络权限。例如 **NVIDIA NIM** 推理微服务就预先打包了经过官方验证的推理引擎与面向特定硬件的优化配置档案，只需挑选匹配档案并在自己的真实流量上验收质量与延迟即可。
 
-![Two possible outputs from an encoder](reference/diagrams/lesson-28.svg)
+一次**冷启动**（Cold Start）里往往串联着好几段等待：向云平台申请 GPU 节点、拉取庞大的容器镜像层、下载几十 GB 模型权重、预热编译内核，直到通过服务就绪探针。提前把常用镜像预拉到本地磁盘，或者保留一台热备工作节点，分别削减的是这条链路上的不同环节。在 Kubernetes 中，Deployment 声明你期望的副本数，集群调度器负责把每个 **Pod**（一组共同部署的容器）安放到具备足够资源的节点上；集群层的作业准入队列决定批处理任务何时拿到 GPU 配额；而跑在 Pod 里面的推理引擎，才负责微秒级决定下一轮迭代把算力分给哪位乘客的 Token。
 
-#### What crosses from vision to language?
+只有当新节点真正能处理一条真实请求时，它才算正式加入就绪池。**自动扩缩容**（Autoscaling）随流量潮汐动态增减服务容量：缩容到零（Scale-to-Zero）虽然省掉了低谷期空转账单，但下一位敲门的乘客就得硬扛一整段冷启动延迟；保留热备副本虽体验丝滑，低谷期却持续花钱。相比单看平均 GPU 利用率，队列排队时长、实时到达率、活跃 Token 数以及 KV 显存压力，往往能准确得多地提前预警高峰拥堵。
 
-In cross-attention, queries come from one stream and read keys and values from another. For example, a decoder can use text positions to query visual features. BLIP-2 instead uses a small transformer with learned queries to draw useful information from a vision encoder for a language model. Visual instruction tuning trains on examples of questions or instructions about images and the desired replies. An **omni-modal** system can connect several input and output types, such as speech, images and text. Check which directions a particular model actually supports.
+**扩缩容观测窗口**（Autoscaling Window）的设定同样充满权衡：窗口太短能迅速察觉突发流量，却容易导致副本频繁震荡启停；窗口太长虽能滤掉毛刺噪声，真遇洪峰时却反应太慢。面对像“早 8 点列车集中进站”这种可预知的潮汐高峰，完全可以按日程提前预热拉起副本。做容量规划时，务必先实测单个工作节点**在严守延迟 SLO 前提下**究竟能同时扛住多少活跃请求，再为新副本启动期间预留足够余量。同时记住：嵌入编码器、大语言模型与语音合成器往往需要截然不同的副本配比——为整条流水线齐刷刷多买三份整套副本，远不如精准给最慢的那一环单独扩容划算。
 
-The desired output decides which model to use. CLIP trains image and text encoders on paired examples so compatible images and descriptions receive similar representations. It can rank candidate captions without generating a sentence. Segment Anything takes an image and a prompt such as a point or box and produces a **segmentation mask**, marking the selected pixels. Locating the yellow sign, reading its lettering and explaining what it means are three distinct tasks.
+#### 客户端究竟在等什么？
 
-A visual prompt also changes speculative decoding. SpecVLM gives a cheaper drafter a compact view of visual features and trains it to propose tokens that the target model can verify. For a small platform numeral, measure whether the drafter still proposes useful tokens and whether the final answers remain correct. Saving draft work only helps if verification accepts enough of the draft.
+通信协议的契约同样影响体验。**服务器推送事件**（SSE）基于标准 HTTP 响应流单向持续推送文本片段；**WebSocket** 允许客户端与服务端在长连接上随时双向收发消息；**gRPC** 则支持高效的单向及双向二进制流。站在站台急问车次的乘客渴求最低首字延迟，而夜间批量汇总公告的后台作业只在乎总吞吐与低成本。当客户端主动取消请求时，只要服务端能安全中止计算，就应立刻释放其占用的算力与 KV 块。还要格外小心流式重试：如果前端在回复已经吐出一半时无脑整条重试，用户屏幕上就会平白多出一截重复文字。
 
-#### Which passage should the model read?
+客户端常用**软件开发工具包**（SDK）封装 HTTP 请求细节以简化流式消费；哪怕每次提问的文字截然不同，复用底层已建立的网络连接依然能省下反复握手开销。对于耗时较长的异步夜间作业，服务应立刻返回一个作业 ID 将任务入队，随后让客户端轮询该 ID，或在完成时通过 **Webhook** 主动回调通知。合理设置超时上限与带退避（Backoff）的有界重试，能避免故障瞬间把重试风暴打回脆弱的后端；同时为每笔可重试作业赋予稳定唯一的幂等标识，防止一次丢失的确认回执引发重复计费的双份执行。最后，别漏掉对网络链路及客户端反序列化解析耗时的端到端测量。
 
-**Embeddings for retrieval** solve a different problem. A trained encoder can turn a query or passage into a list of numbers that describes it for comparison. **Pooling** combines position-level features into one representation, for instance by taking an appropriate average over actual tokens. One comparison called **cosine similarity** asks whether two representations point in similar directions. The scoring rule and pooling scheme must suit the trained encoder.
+#### 发布新版本时会发生什么？
 
-For a query about bicycle access, the service can retrieve nearby passages in that representation space, include selected passages in the prompt and then generate a response grounded in them. This is **retrieval-augmented generation** (RAG). Retrieval adds current evidence without updating the language model. A similar passage may concern the wrong station or date, so test retrieval relevance separately from the answer that follows.
+**金丝雀发布**（Canary，灰度发布）先将一小股真实流量切给新候选版本，与既有稳定基线同台比对；**蓝绿部署**（Blue-Green Deployment）则并排备好两套独立环境，验收通过后一键整体切流。无论哪种方式，务必把模型权重、分词器、对话模板、量化精度、适配器与推理运行时作为一个整体版本号严格标记，切忌散装拼凑。就绪探针可以发一条构造好的测试提示词，确认它确实能返回有意义的正常回答才放行流量。安全合规方面，需严格控制接口访问权限、彻底隔离不同租户的请求状态与缓存，并默认仅采集耗时与 Token 计数而不落盘记录用户的敏感原始提示词。
 
-An encoder such as BERT can use context on both sides of a word when making passage features. Sentence-BERT uses matching encoder networks to make sentence vectors that can be compared cheaply. Some retrieval systems use different prompts or encoders for the query and document sides. A **vector database** indexes precomputed passage vectors. Embed the passenger’s question, find nearby vectors and retrieve the associated text. A stale index can return an old timetable even if the language model follows its instructions perfectly.
+![安全引入新版本的方式](reference/diagrams/lesson-27.svg)
 
-Here, each passage usually needs one forward pass and a pooling step. There is no token-by-token answer or growing generation KV cache. Group similar lengths to spend less time padding and batch passages that fit the token budget. A serving engine such as Hugging Face Text Embeddings Inference (TEI) can batch this work. **Matryoshka representations** are trained so a prefix of a long embedding remains useful on its own. Storing fewer dimensions saves index space and comparison work. Test whether the shorter vectors still retrieve the correct platform notices. Arbitrarily truncating a different encoder’s vectors has no such training guarantee.
+采用**影子流量**（Shadow Traffic）时，线上真实请求的副本会被镜像复制一份发往候选新版本，但返给乘客的依然只是旧稳定版本的回复。这样能在零打扰用户的前提下验证新版的正确率与延迟——但务必牢记：别让影子副本去触发重复下单等外部副作用，而且镜像同样实打实消耗算力，且必须满足与原始请求同等严格的数据权限合规要求。**滚动部署**（Rolling Deployment）则逐批替换旧副本：务必为新旧节点并存期留足资源余量，确保旧节点上的流式回复优雅排空（Drain），且只向真正就绪的新节点放流。一旦回滚，必须连同分词器在内的完整工作版本一起原样回退。
+
+#### 当一个区域整体故障，另一处接得住吗？
+
+跨区域容灾不是空喊口号：接管的备用区域必须拥有充足硬件容量、一致的兼容服务版本，并且符合数据合规许可。价格低廉但可能随时被云厂商回收的可中断实例（Spot 实例），更适合可安全重试的离线批处理，而不适合承载漫长的实时流式对话。核算“每条达标有效回答的真实成本”时，要把冗余备灾、跨区流量费、低谷闲置以及失败重试全部摊进去——一台看似便宜却频频中断长作业的机器，算总账反而可能更贵。
+
+在**双活/多活**（Active-Active）布局中，多个区域平时都在同时服务乘客，任何一处宕机时幸存区域必须留有足够富余容量顶上；在**主备**（Active-Passive）布局中，备区平时待命，切换时的服务就绪度、容量与冷启动速度直接决定了业务中断窗口。地理路由通常会优先选择就近的健康区域，但前提是该区域在法律与合规上被允许处理这批数据——**数据驻留**（Data Residency）约束可能对在线推理计算、落盘提示词、KV 缓存、备份和日志分别提出不同要求，而**数据主权**（Data Sovereignty）则涵盖管辖这批数据的法律体系。请牢记：一个不满足合规区域要求的闲置 GPU，对你来说等于零可用容量。
+
+在多云或混合云架构中，**控制平面**（Control Plane）统筹全局编排与路由决策，**工作负载平面**（Workload Plane）才是实际运行 GPU 集群与模型推理的地方。综合性的超大规模云厂商（Hyperscaler）与专攻 AI 集群的新型智算云（Neocloud）在现货库存与高速互联规格上各有千秋；按需付费、长期预留与可中断实例分别契合不同波段的需求曲线——还要留意，购买计费折扣承诺与真正锁定某处物理机柜配额，在云合同里往往是两码事。集群调度中的**装箱调度**（Bin Packing）力求紧凑安放作业以减少资源碎片，但物理拓扑不容忽视：分散在八台不同机柜慢速链路上的八张零散空闲 GPU，绝不能等价替换同一个高速互联域里紧密相连的八卡整机。
+
+**服务级别目标**（SLO）是团队内部设立的可量化性能标尺，**服务级别协议**（SLA）则是面向客户带有正式契约责任的服务承诺。务必按版本号与部署区域多维监控错误率、各阶段耗时、队列等待时长、缓存占用率、资源饱和度以及真实任务质量；将告警直接锚定在“乘客回复变慢或失败”这类用户可感知的症状上，能让你第一时间精准切入排查。最后算一笔总账：假设某个虚构班次中，算力、存储、网络与低谷闲置总计花去 120 个货币单位，期间共有 600 条回答同时达成了任务准确率和时延 SLO，那么每条有效回答的真实成本就是 0.20 单位；如果把失败和重试的请求也混进分母里算平均，只会掩盖掉真实浪费。
 
 ### Practice
 
-A passenger asks about a sign visible for half a second. The system samples one frame every two seconds and gives the wrong answer. What would you inspect before tuning the language model?
+新上线的灰度版本响应飞快，但却悄无声息地漏掉了乘客通知里的最后一个字段。应当用什么门槛来决定是否继续扩大灰度比例？
 
-**Answer.** Inspect the actual frames supplied, their resolution and whether any shows the sign legibly. A text decoder cannot reliably recover evidence the input stage discarded.
+**参考答案：** 必须将任务正确性校验（包括关键字段完整性检查）与服务延迟指标一并设为灰度放量的硬门槛。一旦字段核验失败，就应立即暂停放量，把流量切回已知稳定版本后再排查根因。
 
 ### Mental model
 
-An encoder makes input usable for a downstream job. Preserving the evidence for that job matters more than the file type or the length of the text question.
+线上运维的本质在于提前规划好三件事：新容量启动期间的等待兜底、放行真实流量前必须拿到的验真证据，以及新版本一旦失常时毫不含糊的回退路径。
 
-## 29. From speech to text and from text to sound or pictures
+## 28. 当输入是图像、视频或检索查询时
 
 ### Objective
 
-Compare text generation with two different ways of producing continuous media.
+区分用于生成任务的输入特征表示与用于检索任务的向量嵌入（Embedding）。
 
 ### How it works
 
-#### Hearing the question and speaking the answer
+**视觉-语言模型**（VLM）能够看懂图片并回答相关问题。在一种主流架构中，先由视觉编码器（Vision Encoder）把切分好的图像块（Patch）转化为数值特征，再经由一个可学习的连接器（Connector）把这些特征翻译成语言模型能与文本并肩理解的表示形式。有些架构把视觉特征直接拼进输入 Token 序列，另一些则让文本位置通过独立机制去查询视觉特征。更高的图像分辨率往往会大幅推高视觉编码器算力，或让送入语言模型的视觉位置数量成倍暴增——因此，面对图文请求，光数用户问题里的文字字数根本估算不出真实开销。
 
-An **automatic speech recognition** (ASR) system turns audio into text. In an encoder-decoder design such as Whisper, the encoder reads a log-mel spectrogram and the decoder generates a transcription. This grid describes how much energy reaches each frequency band over short time intervals. The bands follow a hearing-related scale, and the log transform compresses the range of loudness values. A long recording may need to be processed in chunks. Overlap or carried context can help resolve words at a boundary, although duplicate words must be reconciled. A timestamp says when words occurred. **Speaker diarization** estimates which speaker was active when. Producing an accurate transcript with anonymous speakers does not establish their real identities.
+想象乘客拍了一张照片问道：“黄色指示牌上写的是几号站台？”语言模型不仅要读懂问题，更依赖视觉输入清晰捕捉牌面上的数字。一味压低图像分辨率固然能省算力，却可能把小小的站台编号糊成一团马赛克。升级到视频输入后，又多出了时间维度：许多视频理解模型只会按固定间隔抽帧编码，如果大屏上的站台变更通知恰好闪过在两个采样帧之间，模型就彻底看漏了。更广义的多模态模型还可能支持音频输入或其他模态输出，具体取决于其架构与训练方式。
 
-For a passenger speaking live, **voice activity detection** (VAD) estimates where speech starts and ends. Waiting longer before declaring silence can preserve the end of a sentence but delays the reply. For an hour of recorded announcements, independent chunks can be batched across the GPU or distributed across workers, then merged in timestamp order. Split near pauses and check for clipped words or speaker changes at boundaries. Larger batches can raise file throughput while making a single live chunk wait. Evaluate recognition errors as well as elapsed time.
+![编码器的两种可能产出](reference/diagrams/lesson-28.svg)
 
-**Text-to-speech** (TTS) goes the other way. For example, a speech model can predict a spectrogram, a representation of sound energy across frequencies over time. A **vocoder** turns that representation into audio samples. A streaming system tries to make the first playable audio available promptly and keep later chunks arriving before playback runs out. **Real-time factor** (RTF) compares processing duration with the audio duration. Generating ten seconds of speech in five seconds is faster than real time overall, yet a five-second initial wait would still feel slow in conversation.
+#### 信息如何从视觉跨越到语言？
 
-A voice assistant can connect ASR, a text model and TTS in a cascade. A transcription error then becomes input to the next stage. A direct **speech-to-speech** model can use audio features or discrete sound tokens to carry timing and tone that a transcript might drop. A **neural audio codec** learns to encode sound into compact codes and decode those codes into a waveform. SNAC, for example, uses codes at several time resolutions. Streaming synthesis can start playback once enough codes are decoded, but subsequent chunks must stay ahead of the listener. Evaluate time to first playable sound and gaps during playback separately.
+在**交叉注意力**（Cross-Attention）中，查询（Query）来自一条数据流，而键（Key）和值（Value）来自另一条数据流——例如解码器用文本位置作为 Query 去检索图像特征的 Key 与 Value。**BLIP-2** 则别出心裁地引入一个带有可学习查询向量的小型 Transformer，从冻结的视觉编码器中定向提炼语言模型最需要的信息。**视觉指令微调**（Visual Instruction Tuning）利用“图像 + 问题/指令 + 期望回答”成对数据教会模型按指令看图说话。而**全模态模型**（Omni-Modal Model）试图将语音、图像、文本等多种输入输出融为一体——选用前务必逐一核对具体哪几个转换方向经过了实际支持与验证。
 
-#### Generating an image from a prompt
+到底该选用哪类视觉模型，取决于你要的是什么输出。**CLIP** 用海量图文对联合训练图像编码器和文本编码器，让匹配的图像与文字落在相近的向量空间里，无需生成句子就能高速给候选说明排序。**Segment Anything**（SAM）接收一张图片加一个点击或框选提示，直接输出像素级的**分割掩码**（Segmentation Mask）标出目标区域。请分清：框出黄色指示牌在哪、读清上面的文字编号，以及结合上下文解释它的含义，这其实是三项截然不同的任务。
 
-For images, consider **latent diffusion**. In a common text-to-image design, a text encoder represents the prompt. Generation begins with a noisy **latent**, a compact numerical representation. A denoising model and a scheduler repeatedly refine that latent while using the text as guidance. A variational autoencoder (VAE) learns to encode an image in a smaller latent space and decode it back to pixels. The generator uses the decoder to turn its final latent into the picture. The repeated steps change the representation of the image as a whole. They do not append one word or one pixel to a sentence.
+视觉提示同样会改写投机解码的玩法。例如 **SpecVLM** 为轻量草稿模型提供压缩后的紧凑视觉特征，并专门训练它起草能让重型目标 VLM 验证通过的续写。遇到“辨认小字站台号”这类精细视觉任务时，务必实测轻量草稿器还能否准确起草关键数字、以及最终输出是否依然严谨正确——只有足够高的草稿接受率，才能让节省的草稿算力真正化为端到端提速。
 
-![What gets refined or extended?](reference/diagrams/lesson-29.svg)
+#### 模型究竟应该去读哪一段参考资料？
 
-A **U-Net** denoiser follows the image through progressively coarser features and back to fine detail, with connections across matching resolutions. A diffusion transformer (DiT) treats latent patches as a sequence and applies transformer blocks to them. In an SDXL base-and-refiner pipeline, the base can establish the composition and a second model can refine the remaining detail. A text encoder such as CLIP supplies conditioning. ControlNet adds a learned conditioning path for inputs such as edges or a pose. A node-based tool such as ComfyUI can expose the encoder, noise source, denoiser, scheduler and decoder as connected steps. Changing a connection or the input condition changes what the generator is asked to draw.
+**用于检索的向量嵌入**（Embeddings for Retrieval）解决的是另一类问题：经过专门训练的编码器把一段查询或一整篇公告压缩成一串定长数字向量，供系统快速做相似度比对。**池化**（Pooling）负责把各个 Token 位置的特征汇总成单一向量（例如对所有非填充有效 Token 取均值）。最常见的**余弦相似度**（Cosine Similarity）衡量两个向量在空间里是否指向相近方向；所用相似度公式与池化方式必须严格匹配该编码器训练时的设定。
 
-Suppose the prompt says “a blue ticket on a red bench.” **Classifier-free guidance** compares a prediction conditioned on the text with a prediction without that positive condition, then steers the update toward the prompt. Two predictions cost work even if they are batched into one launch. A pipeline may disable guidance late, once composition is established, to avoid the extra prediction. Test color, text alignment and fine detail with the same starting noise. There is no cutoff that works for every model and prompt.
+当乘客询问能否携带自行车进站时，系统先将问题编成向量，在表示空间中捞出最相近的几段车站规章原文，把它们拼进提示词再交由语言模型基于这些原文作答——这正是**检索增强生成**（RAG）。RAG 无需微调模型权重就能随时注入最新外部证据。不过向量相近的片段完全可能讲的是另一座车站或去年的旧规定，因此必须把“检索召回准不准”与“模型写得对不对”拆开独立评测。
 
-In text decode, one token often gives the GPU little work to do with each weight it fetches. An image denoiser can reuse its weights across many patches on every step. Its matrix operations may be compute-bound even with one image. Time the denoiser, text encoder and final image decoder separately to find which part limits the whole request.
+像 **BERT** 这样的双向编码器在提炼段落特征时能够同时顾及每个词左右两侧的完整上下文；Sentence-BERT 通过结构对齐的编码器产出便于直接廉价比对的句向量；也有部分检索系统为查询端和文档端分别设定不同提示词或双塔编码器。**向量数据库**（Vector Database）预先为海量文档片段向量建好索引，线上只需把乘客问题编码、搜出近邻向量并取回对应原文即可。记住：哪怕大语言模型百分百忠实遵守提示词指令，一旦向量数据库里的索引陈旧过时，整套系统照样会一本正经地报出作废的旧时刻表。
 
-There are several ways to reduce the repeated work. A **latent consistency model** is trained to reach a consistent clean prediction from different points along the denoising path, allowing a few large steps. In a generative adversarial network (GAN), a generator learns to make samples while a discriminator learns to tell them from real ones. Generating a new sample usually needs only the generator. Adversarial diffusion distillation combines a teacher’s guidance with a discriminator’s feedback to train a fast diffusion student. TeaCache estimates when neighboring denoising steps would make similar changes and reuses computation instead of evaluating every step fully. This is approximate. In contrast, a causal text model can reuse exact keys and values for a compatible unchanged prefix. Check detail and prompt fidelity before counting saved steps.
-
-#### Adding time to the picture
-
-Video diffusion also has to keep appearance and motion consistent across frames. More frames or greater resolution can increase memory pressure and the work of attention across space and time. Distillation can teach a model to produce an acceptable result in fewer denoising steps. Test visual fidelity and motion at the selected settings, since choosing fewer steps in an arbitrary model can harm the result.
-
-Inside a video model, spatial attention can connect patches within one frame and temporal attention can connect observations across frames. A train door that changes color halfway through a clip is a failure a still-image check could miss. A cascade can generate coarse frames, then refine spatial resolution or add intermediate frames. At the same duration, a higher frame rate means more pictures to model. A larger clip can require many more pairwise interactions within each denoising step. Optimized attention tiling saves memory traffic. A low-precision attention kernel such as SageAttention changes the arithmetic as well. Profile the actual steps and compare visual quality, including motion.
-
-When a clip’s latent positions exceed one device’s budget, context parallelism distributes them across devices. Ring attention circulates key and value blocks so positions can still draw on remote frames. Compute saved per device must pay for those exchanges. Unlike text decode, the latent for an existing frame changes after a denoising step. Treating its old keys and values as an exact cache for the next step would use stale information.
+检索编码的推理形态与文本生成大相径庭：每篇文档通常只需走完一次前向传播加一次池化，既没有逐词自回归解码，也没有不断膨胀的生成 KV Cache。因此工程优化的重点是把长度接近的文档归类减少填充，并在 Token 预算内高效打满批次——Hugging Face 的 Text Embeddings Inference（TEI）正是为此而生的专用服务引擎。此外，**套娃嵌入表示**（Matryoshka Representations）在训练时刻意让长向量的任意前段子前缀都具备独立的良好检索能力，允许工程团队按需截取更短维度以节省向量索引空间与比对算力（当然仍要实测截短后能否准确召回正确的站台公告）；而对未经此类训练的普通编码器随手截断维度，则没有任何质量保证。
 
 ### Practice
 
-A voice assistant reports excellent text tokens per second yet the passenger hears long silences. Which observations would tell you more? If the same application generates a video, can it reuse one frame’s attention records across denoising steps as exactly as a text decoder reuses a prompt?
+一段视频中某块站台指示牌只出现了半秒钟，而系统每两秒才抽取一帧，最终给出了错误回答。在考虑去微调语言模型之前，你应该先排查什么？
 
-**Answer.** Measure time to first playable audio, later chunk arrival times and playback interruptions. Trace transcription, text generation and speech synthesis separately to find the gap. In diffusion the frame’s latent changes at each step. Reusing old records is an approximation and needs a visual-quality check.
+**参考答案：** 先直接检查实际送入模型的视频抽帧序列、图像分辨率，以及其中究竟有没有任何一帧清晰拍到了这块指示牌。如果输入采集与编码前端就已经把关键视觉证据丢掉了，后端语言解码器再怎么微调也无法凭空还原。
 
 ### Mental model
 
-Choose the unit the user consumes. Text arrives in pieces, sound must play continuously, and diffusion refines a representation into a final visual result.
+编码器的职责是把原始模态转化为下游任务能消费的数值证据；保住解决任务真正需要的细节，远比纠结文件格式或文本问题长短重要得多。
 
-## 30. A decision from prompt to passenger
+## 29. 从语音到文本，以及从文本到声音或图像
 
 ### Objective
 
-Use a service trace and task results to choose one intervention, one comparison and a condition for reversing it.
+对比文本自回归生成与两种生成连续媒体的不同工作方式。
 
 ### How it works
 
-Two stations use the same model revision. At one, passengers type short questions. At the other, software attaches a long block of common rules before each question. After the morning rush begins, passengers at the second station wait for the first word. Once it appears, both stations stream at a similar pace. Here is how to reason from that observation without assuming the cause.
+#### 听清乘客提问，再用声音作答
 
-Start at the input. Compare the actual formatted tokens, including the start of each prompt and its length. At the service boundary separate queue time from prefill time. In this invented case the queue stays short, cache reuse is low, and workers repeatedly process the same long rules. Tracing the inputs reveals that a unique ticket number precedes the rules. The application can keep the shared instructions first and put the ticket number in a later, request-specific message that the model still sees. Keep the role boundaries intact. Compare the formatted token sequences to check that the prefix really is identical and the ticket information is still present. Correctly scoped prefix caching now has a chance to reuse completed blocks.
+**自动语音识别**（ASR）把口语音频转写为文字。在像 Whisper 这样的编码器-解码器架构中，编码器先读取音频的**对数梅尔频谱图**（Log-Mel Spectrogram），再由解码器自回归生成转写文本——频谱图刻画声音能量在各个短时间片与频率段上的分布，频率按契合人耳感知的梅尔刻度划分，取对数则把悬殊的响度跨度压缩进易处理的范围。处理超长录音时通常需要分片切片，通过相邻切片重叠或传递上下文来减少切缝处截断单词的风险，同时还需妥善去重合并。时间戳标明词句发生的起止时刻，而**说话人分离**（Speaker Diarization）负责判断不同时段分别是哪位匿名说话人在发言——注意，分清“说话人 A / B”并不等于自动识别出了他们的真实姓名。
 
-![One change and a way to disprove it](reference/diagrams/lesson-30.svg)
+面向实时开口说话的乘客，**语音活动检测**（VAD）负责判断人声何时开始、何时停顿结束。把判定静默的等待阈值拉长能防止过早打断乘客说完半句话，却会直接拖慢回复响应。若是离线转写一小时的广播录音，完全可以把切分好的独立音频片在 GPU 上拼批并行或分摊到多节点处理，最后按时间戳拼接——尽量在自然停顿处切分，并严查边界处有无吞字或换人错位。大批量处理虽然推高了整文件吞吐，却会让实时对话中的单个短语音块多等上几百毫秒；评测 ASR 时务必把识别字错率与真实耗时一并纳入考量。
 
-Compare the old and new prompt order with the same model, traffic, lengths and generation settings, under both cold and warm conditions. Check cache hits, stage times, tail waits and whether the model still interprets the ticket correctly. A lower total wait with no increase in shared-prefix reuse would weaken the proposed explanation. Faster wrong-platform answers fail the task even if reuse increases. Retain the prior configuration in case the quality check fails.
+**文本转语音**（TTS）则走相反方向：例如语音模型先根据文字预测出声学频谱图，再由**声码器**（Vocoder）把频谱图还原成可直接播放的音频采样波形。流式 TTS 的核心追求是两点：尽快吐出第一段可播放音频，并且让后续音频块始终赶在播放器播完前送达。**实时率**（Real-Time Factor，RTF）衡量生成耗时与产出音频播放时长之比——5 秒钟生成 10 秒语音（RTF = 0.5）总体固然快于实时，但如果在对话场景里让乘客足足干等 5 秒才听到第一个音节，交互体验依然糟糕透顶。
 
-Now change the story. A smaller quantized checkpoint fits twice as many active conversations in an illustrative capacity test. Timings meet the target, but it confuses station codes that the original model handled correctly. That points to another investigation. Compare original and converted models on identical prompts and settings. Check which tensors changed precision and whether calibration included rare codes. Neither a larger prompt cache nor a different queue policy repairs a verified error in a single model's output on an isolated input.
+传统语音助手往往把“ASR → 文本大语言模型 → TTS”串联成级联流水线，上一环的听写失误会直接带偏下一环。新兴的端到端**语音到语音**（Speech-to-Speech）模型则尝试直接操作声学特征或离散语音 Token，从而保留纯文字转写里极易丢失的语调、停顿与情绪。**神经音频编解码器**（Neural Audio Codec）通过神经网络把声音压缩为紧凑离散编码，并能反向重建清晰波形——例如 SNAC 在多个时间分辨率层级上共同编码音频。流式语音合成一旦解码出足够开头播放的编码即可发声，后续音频块必须稳稳跑在听众耳朵前面；因此务必把“首音延迟”与“播放中途卡顿断流”分开度量。
 
-Follow one reply from the station to the passenger. Formatted text becomes token IDs, then embedding vectors. The GPU runs causal attention over the prompt, saves keys and values and scores the first output token. Each ordinary decode step processes the last selection while other passengers can share the same batch. Detokenization turns selected IDs back into readable text, and the server streams it to the passenger. Training supplied the weights ahead of time. This trip consumes device memory and time and makes no optimizer update.
+#### 根据一句提示词画出图像
 
-Try one further change in the station’s traffic. On a festival evening, the same number of passengers arrive, but many ask for lengthy route explanations. A joint length heat map shows a move from short-input, short-output to short-input, long-output. If TTFT stays steady while cache occupancy and streaming gaps rise, a faster prefill engine is a weak first experiment. Compare active decode sequences, peak memory and acceptable replies per unit of cost at the same arrivals. Then test one lever, such as lower-precision KV storage. Require the model to retain the correct transfer station near the start of a long itinerary. The speed comparison and the memory-sensitive quality check belong to the same decision.
+谈到图像生成，主流核心是**潜在扩散**（Latent Diffusion）。在常见的文生图流水线中，先由文本编码器提取提示词条件特征；生成从一团纯随机噪声的**潜在表示**（Latent）起步，去噪网络与调度器（Scheduler）在文本条件的引导下反复迭代精炼这团紧凑潜在表示；而**变分自编码器**（VAE）预先学好了在高清像素图像与紧凑潜在空间之间来回切换的能力，最终由 VAE 解码器将精炼完毕的潜在表示还原成完整画面。看清本质区别：扩散模型的每一步都在整体修改整幅画的全局表示，而绝不是像文本模型那样逐字或逐像素往末尾拼接。
+
+![被逐步精炼还是被逐步延展？](reference/diagrams/lesson-29.svg)
+
+经典的 **U-Net** 去噪器先把图像特征逐级下采样到粗粒度全局语义，再逐级上采样还原精细纹理，并用跳跃连接打通同尺度细节；而**扩散 Transformer**（DiT）则把潜在图像切分成块序列，直接套用 Transformer 模块处理。在 SDXL 的“基础模型 + 精炼模型（Base-and-Refiner）”两段流水线中，基础模型先勾勒构图主体，精炼模型再细雕纹理质感。文本条件常由 CLIP 等编码器注入；**ControlNet** 则额外接入边缘线条图、人物姿态等空间控制信号。像 ComfyUI 这类节点式工作流工具，能把文本编码器、噪声源、去噪器、调度器与 VAE 解码器直观连成有向图——改动任何连线或输入条件，都会直接重塑画面生成意图。
+
+假设提示词写着“一张红色长椅上的蓝色车票”。**无分类器引导**（Classifier-Free Guidance，CFG）在每步去噪中同时做两次预测——一次带正向提示词条件，一次不带条件——再沿着拉开两者差距的方向推进一步，使画面更忠实贴合提示词。哪怕把这两次预测拼在同一个批次里一次发射，计算量照样翻倍；部分流水线会在构图定型后的最后几步关闭 CFG 以省算力，但这并无放之四海而皆准的切换点——务必固定同一组初始随机噪声，仔细对比色彩还原、文字贴合度与微细纹理。
+
+把硬件视角也带进来：文本自回归 Decode 每次只吐一个词，单张权重读上来往往喂不饱 GPU 算力；而图像去噪器在每一步都要让权重服务画面里的成百上千个图像块，哪怕单批只画一张图，它的矩阵乘法也常常早已进入**计算受限**状态。排查整条生图请求延迟时，请把文本编码器、多步去噪器与末尾 VAE 解码器分别打点计时，找准真正的大头。
+
+加速扩散迭代也有几条截然不同的技术路线：**潜在一致性模型**（LCM）经专门训练，能从去噪轨迹上的任意中间噪点一步直达一致清晰的预测结果，从而用极少步数出图；**生成对抗网络**（GAN）通过生成器与判别器博弈训练，推理时通常只跑单步生成器；**对抗扩散蒸馏**（ADD）则把教师扩散模型的引导与判别器的真实感反馈结合起来，炼出极速少步扩散学生；而 **TeaCache** 会在推理时估算相邻两步去噪的变化是否微乎其微，借此近似跳过并复用前一步计算。请留意这一本质差异：因果文本模型对不变前缀复用 KV Cache 在数学上是**精确等价**的，而扩散步间缓存复用本质上是**近似加速**，必须以严苛的细节与提示词忠实度肉眼/指标复检作为前提。
+
+#### 当画面加上时间维度：视频扩散
+
+视频扩散在画好每一帧的基础上，还必须维持跨帧的外观连贯性与自然物理运动。帧数翻倍或分辨率拉高，会急剧推升显存占用以及跨越空间与时间的注意力计算量。通过步数蒸馏可以教会视频模型用更少去噪步产出可接受画面，但随意硬砍普通未蒸馏模型的步数往往会直接毁掉画面质量与动态连贯性。
+
+在视频扩散模型内部，空间注意力串联单帧内的各个图像块，时间注意力则跨越不同帧建立联系——一扇在视频播到一半时莫名变色的车门，单靠静态单帧画质指标根本抓不出来。级联视频管线常常先生成低分辨率粗帧，再逐级做空间超分或时间插帧。同等播放时长下，更高帧率意味着要同时建模更多帧，单步去噪内的两两交互数呈爆炸式增长。分块注意力优化能节省显存搬运，而像 **SageAttention** 这样的低精度注意力内核则会进一步改变算术精度——切记边剖析实测步时、边严查动态画面质量。
+
+当一整段视频的潜在时空位置大到单张 GPU 装不下时，就需要动用上下文并行跨卡切分；**环形注意力**（Ring Attention）沿逻辑环路轮转 KV 块，让本地帧依然能参考远端帧，但每卡省下的计算必须覆盖跨卡通信代价。最后牢记一条常被误解的红线：在扩散模型里，同一帧的潜在表示在每经历一步去噪后都会发生实质变化——把它上一步算出的注意力键和值当成精确 KV Cache 照搬到下一步，用上的其实是已经过期的陈旧状态。
 
 ### Practice
 
-On a third route prompts are short and unique, the first token arrives promptly, later token gaps grow only under peak load, and factual accuracy is stable. What would you compare and what outcome would make you reject your idea?
+某语音助手的文本大语言模型环节报告了极其亮眼的每秒 Token 数（TPS），但乘客耳边却频频出现漫长的冷场沉默。你应该补充采集哪些观测指标？另外，如果同一应用还要生成视频，它能否像文本解码器精确复用提示词前缀那样，在相邻扩散去噪步之间直接精确复用同一帧的注意力 KV 记录？
 
-**Answer.** Compare active sequence counts, scheduler iterations and cache pressure at quiet and peak times. Test one change such as a bounded active batch at the same arrivals. Keep it only if tail token gaps and acceptable completions improve without moving an unacceptable delay into the queue. A matching prefix is absent, so the second station's prefix-caching change has little basis here.
+**参考答案：** 针对语音助手，应直接测量“首段可播放音频延迟”、“后续音频块到达间隔”以及“播放中断卡顿次数”，并把 ASR 转写、文本生成与 TTS 语音合成三段流水线分开打点追踪，揪出真正制造沉默的环节。针对视频扩散，答案是不能——因为每经过一步去噪，该帧的潜在表示本身都在改变，沿用上一步的注意力记录属于近似复用，必须配合专门的画面与运动质量检验。
 
 ### Mental model
 
-Use the symptom to locate a stage, propose a mechanism, and change one condition that mechanism predicts will matter. Judge the result using both task quality and the passenger's experience.
+以用户最终消费的真实单位来定义质量与延迟：文本是逐片流出的，声音必须连续不间断播放，而扩散模型则是在多步整体精炼后交出一份完整的视觉成品。
+
+## 30. 从提示词到乘客：做出一项完整的工程决策
+
+### Objective
+
+结合服务追踪数据与任务评估结果，选定一项干预措施、一组对照方案以及决定回滚的触发条件。
+
+### How it works
+
+两座车站在线上部署着完全相同版本的模型。第一座车站的乘客通常只发简短提问；第二座车站的应用软件则会在每条乘客问题之前附带一大段冗长的全站通用规章。早高峰一到，第二座车站的乘客明显要苦等很久才蹦出第一个字；可一旦第一个字露面，两座车站后续的流式吐字节奏却几乎一样流畅。下面演示如何在不盲目拍脑袋的前提下，沿着证据链一步步推理破案。
+
+先从源头输入查起：逐字比对两处实际送入模型的格式化 Token 序列，重点盯紧每条提示词的开头内容与总长度。同时在服务端边界把“排队耗时”与“Prefill 耗时”拆开测量。在这个虚构场景里，数据显示排队时间其实很短，但前缀缓存命中率低得可怜，工作节点正在一次次白白重算那同一段长规章。顺藤摸瓜检查原始输入序列，真相大白：应用程序把一条每单各不相同的唯一车票编号，硬生生插在了冗长规章的最前面！改造思路立竿见影：把所有请求完全共享的规章指令挪到最开头，把单次请求专属的车票编号放到后面紧邻乘客问题的消息里——既保证角色边界格式完好、模型依然能看清车票信息，又让精确前缀匹配真正具备命中条件。上线前先比对改动前后的格式化 Token 序列，确认开头确实逐位一致且车票字段毫发无损，此时带正确租户隔离边界的前缀缓存便有了大显身手的机会。
+
+![一次改动与一种证伪方法](reference/diagrams/lesson-30.svg)
+
+接下来设计严谨的对照实验：在完全相同的模型版本、真实到达流量、长度分布与生成参数下，同时在冷缓存与热缓存状态下对比旧顺序与新顺序。不仅核对总延迟，更要逐项验证缓存命中率、各阶段拆分耗时、尾延迟，以及模型是否依然能准确解读挪到后头的车票信息。请注意“证伪条件”的威力：如果总等待变短了，但共享前缀缓存命中率根本没涨，就说明你原本猜的因果机制并不成立；如果缓存命中飙升、回答飞快，却把车票或站台号答错了，这项改动照样算彻底失败。全过程保留旧配置随时待命，一旦质量检验亮红灯立刻无条件回滚。
+
+现在换一个完全不同的案发现场：一份体积小巧的量化检查点在容量测试中表现抢眼，单卡能同时塞下两倍并发对话，各项延迟也稳稳达标，可它偏偏频频把原始模型稳稳答对的冷门车站代码搞混。这指向另一条截然不同的排查主线：拿着完全相同的提示词与生成配置，让原始模型与量化模型正面对比，查清究竟哪些张量被压低了精度、离线校准集里到底有没有纳入这些罕见代码。看清根因边界——面对单个模型在孤立输入上已经被证实的事实性失误，你就算把前缀缓存扩得再大、或者把排队调度策略翻出花来，也一丝一毫修不好这个模型自身的错误。
+
+让我们借此最后一次全景回放一条回答从车站直达乘客眼前的完整生命周期：经模板格式化的可见文本先由分词器切为 Token ID，再查表变成初始嵌入向量；GPU 对整段提示词并行执行因果注意力 Prefill，在每一层沉淀可复用的 KV Cache，并依据末位输出分数选出首个回复 Token；随后的每一个常规 Decode 步读取上一步刚选出的词，与同批其他乘客的请求共享权重加载，逐步延展私有序列；反分词器将选出的 ID 流重新拼回可读文字，经网络流式推回乘客屏幕。早在上线之前，训练阶段就已经把知识凝结在了权重里；眼前这一整趟在线旅程，消耗的是设备显存、带宽与时间，但绝不会触发任何优化器权重更新。
+
+再来检验最后一道真实流量突变题：节日晚间，车站总客流人数跟平时差不多，但大批乘客不再问简短站台号，而是纷纷要求撰写长篇大论的详尽换乘路线攻略。联合长度热力图立刻显露出迁移轨迹——大批请求从“短输入、短输出”涌入了“短输入、长输出”象限。监测显示 TTFT 稳如泰山，但 KV Cache 占用率与流式输出卡顿（ITL）节节攀升。此刻去升级更快的 Prefill 引擎显然是抓错了药方！你应该在同一批到达流量下，对比活跃 Decode 序列数、峰值显存占用以及单位成本有效回答数，然后只动一个精准杠杆（例如开启低精度 KV Cache 压缩以腾出并发显存空间）；与此同时，专门设计一条紧盯长距离记忆的质量红线——强制检验模型在写到漫长攻略末尾时，是否依然牢记开头提到的正确换乘车站。速度收益的对比，与显存敏感型任务的质量底线，永远属于同一项不可分割的工程决策。
+
+### Practice
+
+在第三条车站线路上，每条提示词既短又互不相同，首个 Token 总是迅速返回，只有在客流最高峰时后续 Token 的生成间隔（ITL）才会拉长，且事实准确率始终稳定。面对这一现象，你应该对比哪些核心观测指标，又会在看到什么实验结果时果断否决你的改动设想？
+
+**参考答案：** 应当对比平峰与高峰时段的活跃并发序列数、调度器单轮迭代明细以及 KV Cache 显存压力，并在完全相同的请求到达流下测试单一变量改动（例如为活跃批次设定更合理的上限）。只有当高分位 Token 间延迟（ITL）与达标有效完成量双双改善、且没有把不可接受的长等待转嫁到入口排队中时，才保留该方案；否则果断否决。至于前面第二座车站用过的前缀缓存改造，因为本线路提示词既短又毫无公共前缀，在这里完全缺乏立论依据。
+
+### Mental model
+
+用观测到的症状精准锁定问题所处的阶段，提出可验证的底层机制假设，再只改变该机制预言会起作用的一个条件；最终永远同时拿“任务准确质量”与“乘客真实等待体验”这两把尺子共同裁决成败。

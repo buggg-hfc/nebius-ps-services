@@ -1,10 +1,10 @@
 <svg viewBox="0 0 1100 520" role="img" aria-labelledby="detail-fixed-work-one-rank-and-two-rank-critical-paths-timeline-title detail-fixed-work-one-rank-and-two-rank-critical-paths-timeline-desc">
-<title id="detail-fixed-work-one-rank-and-two-rank-critical-paths-timeline-title">Fixed-work one-rank and two-rank critical paths</title>
-<desc id="detail-fixed-work-one-rank-and-two-rank-critical-paths-timeline-desc">A one-rank baseline contains the complete compute interval. A two-rank fixed-global-work run shortens per-rank compute but adds an arrival wait for the early rank and collective communication. The non-overlapped collective is exposed communication, not an additional interval after the collective. Speedup is determined by the slowest rank's complete interval, not by shorter local compute alone.</desc>
+<title id="detail-fixed-work-one-rank-and-two-rank-critical-paths-timeline-title">固定工作量下单 Rank 与双 Rank 的关键路径对比</title>
+<desc id="detail-fixed-work-one-rank-and-two-rank-critical-paths-timeline-desc">单 Rank 基线包含完整的全局计算区间。固定全局工作量的双 Rank 运行缩短了单卡计算时间，但引入了较快 Rank 的到达等待与集合通信耗时。未重叠的集合通信即暴露通信，而非附加在集合通信之后的额外阶段。最终加速比由最慢 Rank 的完整耗时决定，而非单纯缩短的本地计算时长。</desc>
 <g font-weight="700">
-<text x="30" y="95">one rank</text>
-<text x="30" y="245">rank 0</text>
-<text x="30" y="345">rank 1</text>
+<text x="30" y="95">单 Rank</text>
+<text x="30" y="245">Rank 0</text>
+<text x="30" y="345">Rank 1</text>
 </g>
 <g stroke="#24343d" stroke-width="2">
 <line x1="145" y1="85" x2="1030" y2="85"/>
@@ -13,29 +13,29 @@
 </g>
 <g text-anchor="middle">
 <rect x="175" y="50" width="720" height="70" rx="9" fill="#e0f0e6" stroke="#206757"/>
-<text x="535" y="80" font-weight="700">complete fixed global work on one GPU</text>
-<text x="535" y="106" class="diagram-label">baseline end-to-end interval</text>
+<text x="535" y="80" font-weight="700">单卡上的完整固定全局计算量</text>
+<text x="535" y="106" class="diagram-label">基线端到端时间区间</text>
 <rect x="175" y="200" width="340" height="70" rx="9" fill="#e0f0e6" stroke="#206757"/>
-<text x="345" y="230" font-weight="700">rank 0 local compute</text>
-<text x="345" y="256" class="diagram-label">half of fixed global work</text>
+<text x="345" y="230" font-weight="700">Rank 0 本地计算</text>
+<text x="345" y="256" class="diagram-label">固定全局工作量的一半</text>
 <rect x="175" y="300" width="385" height="70" rx="9" fill="#e0f0e6" stroke="#206757"/>
-<text x="367" y="330" font-weight="700">rank 1 local compute</text>
-<text x="367" y="356" class="diagram-label">straggler example</text>
+<text x="367" y="330" font-weight="700">Rank 1 本地计算</text>
+<text x="367" y="356" class="diagram-label">慢节点（Straggler）示例</text>
 <rect x="560" y="200" width="245" height="70" rx="9" fill="#e0edfa" stroke="#245880"/>
-<text x="682" y="230" font-weight="700">collective</text>
-<text x="682" y="256" class="diagram-label">message size + fabric</text>
+<text x="682" y="230" font-weight="700">集合通信</text>
+<text x="682" y="256" class="diagram-label">消息尺寸 + 互联网络</text>
 <rect x="560" y="300" width="245" height="70" rx="9" fill="#e0edfa" stroke="#245880"/>
-<text x="682" y="330" font-weight="700">collective</text>
-<text x="682" y="356" class="diagram-label">all ranks participate</text>
+<text x="682" y="330" font-weight="700">集合通信</text>
+<text x="682" y="356" class="diagram-label">所有 Rank 共同参与</text>
 <rect x="515" y="200" width="45" height="70" fill="#f9e8eb" stroke="#923c49"/>
-<text x="537" y="188" class="diagram-small">arrival wait</text>
+<text x="537" y="188" class="diagram-small">到达等待</text>
 <line x1="805" y1="185" x2="805" y2="390" stroke="#923c49" stroke-width="3"/>
-<text x="909" y="288" class="diagram-label">step ends here</text>
-<text x="682" y="399" class="diagram-label">collective = exposed communication</text>
+<text x="909" y="288" class="diagram-label">本步在此结束</text>
+<text x="682" y="399" class="diagram-label">未重叠集合通信 = 暴露通信耗时</text>
 </g>
 <path d="M895 130 V150 H805 V185" fill="none" stroke="#52626b" stroke-width="2" stroke-dasharray="6 6"/>
-<text x="990" y="158" text-anchor="middle" class="diagram-label">compare full intervals</text>
+<text x="990" y="158" text-anchor="middle" class="diagram-label">对比完整区间</text>
 <rect x="160" y="420" width="800" height="62" rx="10" fill="#fff" stroke="#dbe5e1"/>
-<text x="560" y="447" text-anchor="middle" font-weight="700">Hold global work fixed for strong scaling</text>
-<text x="560" y="470" text-anchor="middle" class="diagram-label">speedup = one-rank interval ÷ slowest two-rank interval</text>
+<text x="560" y="447" text-anchor="middle" font-weight="700">强扩展对比必须保持全局工作量恒定</text>
+<text x="560" y="470" text-anchor="middle" class="diagram-label">加速比 = 单 Rank 耗时区间 ÷ 最慢双 Rank 耗时区间</text>
 </svg>

@@ -1,14 +1,14 @@
-# Lab 01: Find the CPU–GPU crossover for vector work
+# Lab 01: 找出向量计算的 CPU–GPU 性能拐点
 
-A GPU can execute arithmetic quickly while still losing an application comparison because transferring data and launching work take time. This lab evaluates the same expression, `x * y + x`, on the CPU, on tensors already stored in GPU memory, and on the GPU with input and output transfers included.
+GPU 虽然能极快地执行算术运算，但在完整应用对比中仍可能落败，因为数据传输与内核启动本身都需要时间。本实验在同一表达式 `x * y + x` 上，分别对比 CPU 执行、输入已常驻 GPU 显存的设备执行，以及包含输入输出传输在内的端到端 GPU 执行。
 
 ## Run
 
 ```bash
-# Normal execution
+# 正常运行
 sbatch slurm/01_cpu_gpu_crossover.sbatch --workload small
 
-# Optional profiling
+# 可选性能剖析
 sbatch slurm/01_cpu_gpu_crossover.sbatch --workload small --profiler all
 ```
 
@@ -19,4 +19,4 @@ sacct -j <JOB_ID> --format=JobID,State,ExitCode
 cat results/01_cpu_gpu_crossover/jobs/<JOB_ID>/result.json
 ```
 
-Placement decisions depend on data lifetime as well as arithmetic speed.
+计算放置决策不仅取决于算术吞吐速度，还同样取决于数据的驻留生命周期。

@@ -1,73 +1,38 @@
-# Evidence security and safe sharing
+# 证据安全与脱敏分享
 
-The course source is designed to be public, but runtime evidence is
-sensitive by default. Slurm output, PyTorch traces, Nsight reports, DCGM
-discovery, and serving benchmarks can contain infrastructure identifiers,
-filesystem paths, command lines, workload shapes, model names, or request
-content even when the course labs themselves use synthetic data.
+本课程源码按公开标准设计，但所有运行时产物默认均视为敏感信息。即便课程实验本身采用合成数据，Slurm 输出日志、PyTorch Trace、Nsight 报告、DCGM 设备发现输出以及推理压测记录中，仍可能夹杂基础设施标识符、文件系统路径、完整命令行、工作负载形状、模型名称或请求内容。
 
-## Collect privately
+## 私密采集与留存
 
-1. Use synthetic or explicitly public inputs. Do not profile customer prompts,
-   proprietary model inputs, credentials, or regulated data.
-2. Complete software preparation in the [Lab Guide](../../lab-guide.html#lab-preparation)
-   and review its completion summary. Follow the Lab Guide’s guidance for any failures or hardware skips before submitting.
-   Its private parent directories protect scheduler logs even when Slurm opens
-   them before the job body starts.
-3. Keep `results/`, original profiler reports, traces, and Slurm output in storage that
-   only the learner or approved course reviewers can read.
-4. Do not pass credentials on command lines or enable shell tracing. Remove
-   unrelated secret-bearing environment variables before profiling, following
-   the cluster owner's approved procedure.
-5. Never commit generated evidence. The course `.gitignore` reduces accidental
-   staging; it is not an access-control or redaction boundary.
+1. 务必使用合成数据或明确公开的输入，切勿对客户提示词、专有模型输入、访问凭据或受监管数据执行性能剖析。
+2. 按照[共享实验指南](../../lab-guide.html#lab-preparation)完成软件准备并核查完成摘要；若遇失败或硬件跳过提示，须先按指南处置再提交作业。其创建的私有父级目录能够在 Slurm 启动作业主体之前就保护好调度器输出日志。
+3. 将 `results/`、原始剖析器报告、Trace 文件与 Slurm 输出全部保存在仅限学习者本人或经批准课程评审人员可读的存储路径中。
+4. 切勿在命令行参数中传入敏感凭据，也不要开启 Shell 命令回显跟踪（如 `set -x`）。执行性能剖析前，请遵循集群管理员批准的规程清理无关的涉密环境变量。
+5. 切勿将生成的实验证据提交至代码仓库。课程自带的 `.gitignore` 只能降低误暂存风险，绝不构成访问控制或信息脱敏边界。
 
-## Shared viewer copies
+## 共享查看器副本说明
 
-A successful profiling stage automatically delivers a verified copy of its native
-reports to the installed Nsight viewer directory. These copies are readable by
-the existing shared viewer audience; the viewer does not provide per-user report
-isolation. Submit only workloads whose report contents are approved for that
-audience. Private originals, logs and other results remain in the job directory.
-Check `viewer_delivery` and use the exact viewer paths printed by the job;
-no manual copy or permission change is needed after `sbatch`.
+剖析阶段成功结束后，脚本会自动将一份经校验的原生报告副本投递到已安装的 Nsight 查看器目录中。这些副本对既有的共享查看器受众群体可见，且查看器本身不提供按用户隔离的报告访问控制。因此，仅可提交其报告内容获准向该受众展示的工作负载。私有原始产物、日志及其他结果文件仍保留在作业目录内。提交后可通过 `viewer_delivery` 字段及作业打印的精确查看器路径直接打开，无需在 `sbatch` 之后手动拷贝文件或修改权限。
 
-## Share summaries, not raw artifacts
+## 对外仅分享脱敏汇总，而非原始产物
 
-Before material leaves the approved environment, create a separate summary
-that excludes:
+在任何材料离开受批准环境之前，必须另行整理一份独立摘要，彻底剔除以下信息：
 
-- hostnames, node lists, job IDs, GPU UUIDs, serial numbers, and account or
-  project identifiers;
-- usernames, home directories, executable paths, internal endpoints, and
-  private repository paths;
-- environment-variable values, tokens, cookies, request headers, and command
-  lines containing credentials;
-- customer data, prompts, model names that are not public, raw traces, and raw
-  logs.
+- 主机名、节点列表、Slurm 作业 ID、GPU UUID、硬件序列号以及账户或项目标识符；
+- 用户名、家目录、可执行文件绝对路径、内网服务端点以及私有仓库路径；
+- 环境变量取值、访问令牌、Cookie、HTTP 请求头以及包含凭据的命令行；
+- 客户数据、业务提示词、未公开模型名称、原始 Trace 文件与原始日志。
 
-Report only the evidence needed for the learning decision: anonymized run ID,
-node count, GPU family, software versions, public workload definition,
-correctness result, aggregate timing, and a written interpretation of relevant
-profiler evidence. A reviewer should inspect the sanitized copy before it is
-shared. Redact by producing a new file; do not overwrite the private original.
+对外汇报时，仅保留支撑工程学习决策所必需的信息：匿名化运行 ID、节点数量、GPU 硬件家族、软件版本、公开工作负载定义、正确性校验结果、汇总计时统计，以及针对相关剖析证据的文字解读。对外发布前应由审阅人员核查脱敏副本。执行脱敏时必须生成新文件，切勿直接覆盖私有原始档案。
 
-## Course-specific safeguards
+## 课程内置安全护栏
 
-- Lab JSON uses the canonical `gpu-course-result/v1` schema and a random run ID
-  instead of a Slurm job ID.
-- New result files are created exclusively with owner-only permissions.
-- Profiler launchers create owner-only, randomly named result directories.
-- The tooling preflight suppresses hostnames, executable paths, GPU UUIDs, and
-  DCGM discovery output.
-- The normal course validator performs static validation and does not execute
-  Python labs or Slurm launchers.
-- The portable tree rejects Python bytecode and Ruff cache directories, and
-  every launcher disables Python bytecode creation before Python starts.
-- `requirements.txt` is a direct compatibility constraint. The prepared runtime
-  records the installed package and component identities; retain those receipts
-  with qualification evidence. Optional containers also have immutable image identities.
+- 实验输出 JSON 统一采用规范的 `gpu-course-result/v1` 模式，并使用随机生成的运行 ID 替代 Slurm 作业 ID。
+- 所有新建的结果文件默认仅赋予属主只读/读写权限（owner-only）。
+- 性能剖析启动脚本会创建属主独占且随机命名的结果子目录。
+- 工具预检脚本会自动屏蔽主机名、可执行文件路径、GPU UUID 与 DCGM 设备发现明细输出。
+- 常规课程校验器仅执行静态结构检查，不会运行 Python 实验代码或 Slurm 启动脚本。
+- 可移植代码目录明确拒绝包含 Python 字节码与 Ruff 缓存目录，且每个启动脚本都会在拉起 Python 之前禁用字节码生成。
+- `requirements.txt` 构成直接的依赖兼容性约束。准备好的运行时环境会记录已安装包与组件的精确版本标识，请将这些凭据随验收证据一并保留；若采用可选容器，同样具备不可变镜像标识。
 
-Live site policy remains authoritative. If a profiler or telemetry command is
-not approved, record a sanitized blocker and ask the cluster owner rather than
-weakening permissions.
+线上站点的安全策略始终具有最高权威性。如果某条剖析或遥测命令未获站点批准，请如实记录脱敏后的阻塞原因并联系集群管理员，切勿试图降低目录或系统权限。

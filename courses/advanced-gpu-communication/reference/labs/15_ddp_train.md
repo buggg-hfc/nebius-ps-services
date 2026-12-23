@@ -1,14 +1,14 @@
-# Lab 15: Train replicated models with DDP
+# Lab 15: 使用 DDP 训练参数复制模型
 
-DistributedDataParallel lets each GPU process different data while keeping replicated model updates coordinated. This lab trains the tiny language model with one rank on each H100 node.
+DistributedDataParallel（DDP）让每张 GPU 各自处理不同的数据分片，同时保持各完整模型副本的参数更新严格同步。本实验在两台 H100 节点上各启用 1 个 Rank，对精简语言模型执行 DDP 训练。
 
 ## Run
 
 ```bash
-# Normal execution
+# 常规执行
 sbatch slurm/15_ddp_train.sbatch --workload small
 
-# Optional profiling
+# 可选性能剖析
 sbatch slurm/15_ddp_train.sbatch --workload small --profiler all
 ```
 
@@ -19,4 +19,4 @@ sacct -j <JOB_ID> --format=JobID,State,ExitCode
 cat results/15_ddp_train/jobs/<JOB_ID>/result.json
 ```
 
-DDP coordinates replicas; it does not reduce persistent model-state ownership per rank.
+DDP 负责协调多个模型副本的梯度同步，但并不会削减单个 Rank 上常驻模型状态的显存占用。

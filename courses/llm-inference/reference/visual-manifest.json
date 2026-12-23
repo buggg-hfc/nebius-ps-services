@@ -2,7 +2,7 @@
   "diagrams": [
     {
       "path": "reference/diagrams/verify-every-model-artifact-before-loading.svg",
-      "title": "Verify every model artifact before loading",
+      "title": "加载模型前逐项验证所有模型产物",
       "lessons": [
         1
       ],
@@ -11,7 +11,7 @@
     },
     {
       "path": "reference/diagrams/autoregressive-inference-lifecycle.svg",
-      "title": "Autoregressive inference lifecycle",
+      "title": "自回归推理完整生命周期",
       "lessons": [
         1,
         2
@@ -21,7 +21,7 @@
     },
     {
       "path": "reference/diagrams/prefill-writes-the-kv-cache-decode-reads-and-appends-it.svg",
-      "title": "Prefill writes the KV cache; decode reads and appends it",
+      "title": "Prefill 写入 KV Cache，Decode 读取并追加",
       "lessons": [
         2,
         4
@@ -31,7 +31,7 @@
     },
     {
       "path": "reference/diagrams/inference-memory-by-lifecycle-phase.svg",
-      "title": "Inference memory by lifecycle phase",
+      "title": "按生命周期阶段拆解推理显存占用",
       "lessons": [
         4
       ],
@@ -40,7 +40,7 @@
     },
     {
       "path": "reference/diagrams/llm-request-latency-decomposition.svg",
-      "title": "LLM request latency decomposition",
+      "title": "大语言模型请求延迟分解",
       "lessons": [
         7
       ],
@@ -49,7 +49,7 @@
     },
     {
       "path": "reference/diagrams/continuous-batching-changes-membership-each-decode-step.svg",
-      "title": "Continuous batching changes membership at scheduler iterations",
+      "title": "连续批处理在每次调度迭代中动态调整批内请求",
       "lessons": [
         9
       ],
@@ -58,7 +58,7 @@
     },
     {
       "path": "reference/diagrams/paged-kv-blocks-before-release-and-after-reuse.svg",
-      "title": "Paged KV blocks before release and after reuse",
+      "title": "分页 KV 块在释放前与复用后的映射变化",
       "lessons": [
         8
       ],
@@ -67,7 +67,7 @@
     },
     {
       "path": "reference/diagrams/phase-specific-attention-and-cuda-graph-routing.svg",
-      "title": "Phase-specific attention and CUDA Graph routing",
+      "title": "分阶段注意力后端与 CUDA Graph 路由选择",
       "lessons": [
         11
       ],
@@ -76,7 +76,7 @@
     },
     {
       "path": "reference/diagrams/speculative-decoding-proposal-verification-recovery-and-bonus-paths.svg",
-      "title": "Speculative decoding proposal, verification, recovery, and bonus paths",
+      "title": "投机解码的候选提出、校验、恢复与奖励 Token 路径",
       "lessons": [
         13
       ],
@@ -85,7 +85,7 @@
     },
     {
       "path": "reference/diagrams/serving-replicas-versus-model-parallelism.svg",
-      "title": "Serving replicas versus model parallelism",
+      "title": "推理服务副本与模型并行架构对比",
       "lessons": [
         14
       ],
@@ -94,7 +94,7 @@
     },
     {
       "path": "reference/diagrams/two-node-serving-communication-by-parallelism-type.svg",
-      "title": "Two-node serving communication by parallelism type",
+      "title": "不同并行策略下的双节点推理通信模式",
       "lessons": [
         14
       ],
@@ -103,7 +103,7 @@
     },
     {
       "path": "reference/diagrams/disaggregated-prefill-decode-and-agentic-queues.svg",
-      "title": "Disaggregated prefill, decode, and agentic queues",
+      "title": "分离式 Prefill/Decode 与智能体工具调用队列",
       "lessons": [
         15
       ],
@@ -112,7 +112,7 @@
     },
     {
       "path": "reference/diagrams/kv-tier-retention.svg",
-      "title": "Retain only compatible reusable state",
+      "title": "仅保留兼容且可复用的 KV 状态",
       "lessons": [
         10
       ],

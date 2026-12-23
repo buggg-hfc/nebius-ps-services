@@ -1,14 +1,14 @@
-# Lab 33: Test KV-cache-aware request routing
+# Lab 33: 测试感知 KV Cache 的推理请求路由
 
-A key/value cache stores attention state for tokens already processed. When requests reuse prefixes, a router can send work to a worker holding useful cached blocks.
+KV Cache 留存了已处理历史 Token 的注意力计算状态。当多条请求共享公共前缀时，感知缓存的路由器可以将新请求优先发往已持有对应缓存块的工作节点。
 
 ## Run
 
 ```bash
-# Normal execution
+# 常规执行
 sbatch slurm/33_dynamo_routing.sbatch --workload small --router round-robin
 
-# Optional profiling
+# 可选性能剖析
 sbatch slurm/33_dynamo_routing.sbatch --workload small --router round-robin --profiler all
 ```
 
@@ -19,4 +19,4 @@ sacct -j <JOB_ID> --format=JobID,State,ExitCode
 cat results/33_dynamo_routing/jobs/<JOB_ID>/result.json
 ```
 
-Explain what changed, which observation supports the mechanism, and which alternative explanation remains.
+请结合结果清晰说明：究竟改变了哪项配置、哪条观测数据佐证了背后的机制，以及还有哪些尚未排除的备选解释。

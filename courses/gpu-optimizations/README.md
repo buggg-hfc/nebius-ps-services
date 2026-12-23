@@ -1,55 +1,39 @@
-# GPU Performance Optimization
+# GPU 性能优化
 
-[Read the course](index.html) · Estimated guided time: **44 hours**.
+[阅读完整课程](index.html) · 预计引导学习时长：**44 小时**。
 
-Learn to find a bottleneck, change one factor and decide whether the result
-justifies keeping the change. Take GPU Fundamentals first; use
-[GPU Performance Tools](../gpu-performance-tools/index.html) for profiler concepts
-and [PyTorch for GPU Performance Engineering](../pytorch-gpu-performance-engineering/index.html)
-for a tensor-reading refresher.
+系统学习如何定位性能瓶颈、每次仅调整单一因素，并依据实测证据判断改动是否值得保留。建议先完成《GPU 基础》；如需熟悉剖析工具概念可先阅读[《GPU 性能工具参考》](../gpu-performance-tools/index.html)，如需复习张量操作阅读直觉可参考[《PyTorch GPU 性能工程基础》](../pytorch-gpu-performance-engineering/index.html)。
 
-## Learning route
+## 学习路线
 
-Read measurement (Lessons 1–3), local optimization (4–10), communication and
-scaling (11–12), library-first decisions (13), then fabric concepts (14–16).
-Follow each lesson's lab links rather than numerical lab order.
+依次学习性能测量（第 1–3 课）、本地单卡优化（第 4–10 课）、跨卡通信与扩展（第 11–12 课）、库优先工程决策（第 13 课），最后深入互联网络概念（第 14–16 课）。请按照每节课文末的实验链接顺序推进，而非单纯按实验编号从小到大执行。
 
-- After Lesson 3, state a bottleneck hypothesis and a disconfirming observation.
-- After Lesson 10, distinguish workload idle time from scheduler delay.
-- Use Lab 19 for a complete input-transfer pipeline and Lab 20 for output
-  transfer and consumption; verify every output and include the final drain.
-- Complete the local capstone before extending the investigation to a fabric.
+- 完成第 3 课后，能够明确陈述一条瓶颈假设以及一条可将其证伪的对照观测。
+- 完成第 10 课后，能够区分工作负载自身导致的算力空闲与底层调度尾效应延迟。
+- 通过 Lab 19 演练完整的输入传输流水线，通过 Lab 20 演练输出传输与消费路径；务必核验每一份输出并将最终排空（Drain）纳入计时。
+- 请先完成本地综合实验，再将性能排查延伸至多机多卡互联网络。
 
-## Before the first lab
+## 运行首个实验之前
 
-Use one full, non-MIG H100 per local lab; a qualified advanced cluster can
-supply one-GPU allocations. Follow the [Lab Guide](../lab-guide.html#lab-preparation)
-to synchronize sources and prepare the available lab software. Check the setup
-summary for failures or hardware skips, then review
-[Versions and environment](VERSIONS.md) and the
-[readiness checks](reference/cluster-smoke-test.md), then run:
+每个本地实验均需独占一张完整的非 MIG H100 GPU；已验收的进阶多卡集群同样支持分配单卡作业。请遵循[共享实验指南](../lab-guide.html#lab-preparation)同步源码并准备可用的实验软件。核对安装摘要中是否存在失败项或硬件跳过项，随后查阅[版本与环境说明](VERSIONS.md)及[集群就绪检查](reference/cluster-smoke-test.md)，确认无误后运行：
 
 ```bash
 sbatch slurm/01_timing_basics.sbatch --workload small
 ```
 
-Distributed transport, scaling and profiling practice belongs to
-[Advanced Labs](../advanced-gpu-communication/index.html), which qualifies
-the two-worker, sixteen-H100 fabric before those experiments.
+分布式传输、扩展性与跨 Rank 剖析实验归属于[《高级通信实验》](../advanced-gpu-communication/index.html)，后者会在开展这些实验前先行验收双节点十六卡 H100 互联环境。
 
-## Completion
+## 结课标准
 
-Complete the profiler-backed capstone with a baseline, one controlled change,
-correctness checks, independent repeated measurements and a scoped keep/reject
-decision. Diagnostic captures explain behavior; use unprofiled runs for timing.
+完成带有性能剖析证据支撑的综合实验，涵盖冻结基线、单一受控改动、正确性校验、独立重复测量以及边界清晰的保留/回退决策。诊断抓取仅用于解释行为成因，最终验收计时必须来自独立的未剖析运行。
 
-Use [Where to Go Next](NEXT-STEPS.md) for optional reading after the core route.
+完成核心学习路线后，可阅读[后续学习方向](NEXT-STEPS.md)进行可选拓展阅读。
 
-## Reference guides
+## 参考指南
 
-- [Versions and environment](VERSIONS.md): runtime identities and qualification limits.
-- [Readiness checks](reference/cluster-smoke-test.md): checks before interpreting results.
-- [Lab mechanisms and evidence](reference/lab-mechanisms.md): worked interpretation and scope.
-- [Benchmark worksheet](reference/benchmark-record.md): compare equivalent work.
-- [Evidence and privacy](reference/evidence-security.md): retain raw results privately and share sanitized summaries.
-- [Glossary](GLOSSARY.md): terms used throughout the course.
+- [版本与环境说明](VERSIONS.md)：运行时软件版本标识与验证范围说明。
+- [集群就绪检查](reference/cluster-smoke-test.md)：在解读实验结果前必须完成的环境核验清单。
+- [实验机制与证据解读](reference/lab-mechanisms.md)：典型案例解读与实验作用域边界。
+- [基准测试记录表](reference/benchmark-record.md)：确保在等价工作量下规范对比基线与候选方案。
+- [证据安全与脱敏分享](reference/evidence-security.md)：私密留存原始产物，仅对外分享经脱敏处理的汇总结论。
+- [术语表](GLOSSARY.md)：贯穿全课程的核心技术术语定义。

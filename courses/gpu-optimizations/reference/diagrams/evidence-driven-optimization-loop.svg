@@ -1,6 +1,6 @@
 <svg viewBox="0 0 1000 390" role="img" aria-labelledby="detail-evidence-driven-optimization-loop-loop-title detail-evidence-driven-optimization-loop-loop-desc">
-<title id="detail-evidence-driven-optimization-loop-loop-title">Evidence-driven optimization loop</title>
-<desc id="detail-evidence-driven-optimization-loop-loop-desc">Six boxes form a loop from baseline through correctness, timing, classification, one change, and remeasurement.</desc>
+<title id="detail-evidence-driven-optimization-loop-loop-title">证据驱动的优化闭环</title>
+<desc id="detail-evidence-driven-optimization-loop-loop-desc">六个步骤构成闭环：从冻结基线出发，依次经过正确性验证、测量与剖析、瓶颈归类、单一变量改动与重新测量决策。</desc>
 <defs>
 <marker id="detail-evidence-driven-optimization-loop-loop-arr" markerWidth="8" markerHeight="8" refX="7" refY="4" viewBox="0 0 8 8" markerUnits="userSpaceOnUse" orient="auto">
 <path d="M0,0 L0,8 L8,4 z" fill="#245880"/>
@@ -15,12 +15,12 @@
 <rect x="60" y="105" width="250" height="62" rx="12"/>
 </g>
 <g text-anchor="middle" font-weight="700">
-<text x="500" y="50"><tspan x="500">1. Freeze workload</tspan><tspan x="500" dy="24">+ metric</tspan></text>
-<text x="815" y="143">2. Prove correctness</text>
-<text x="815" y="268">3. Measure + profile</text>
-<text x="500" y="343">4. Classify the limiter</text>
-<text x="185" y="268">5. Change one thing</text>
-<text x="185" y="131"><tspan x="185">6. Remeasure</tspan><tspan x="185" dy="24">and decide</tspan></text>
+<text x="500" y="50"><tspan x="500">1. 冻结工作负载</tspan><tspan x="500" dy="24">与核心指标</tspan></text>
+<text x="815" y="143">2. 验证结果正确性</text>
+<text x="815" y="268">3. 基准测量 + 剖析</text>
+<text x="500" y="343">4. 界定受限瓶颈</text>
+<text x="185" y="268">5. 仅改单一变量</text>
+<text x="185" y="131"><tspan x="185">6. 重新测量</tspan><tspan x="185" dy="24">并做出决策</tspan></text>
 </g>
 <g fill="none" stroke="#245880" stroke-width="4" marker-end="url(#detail-evidence-driven-optimization-loop-loop-arr)">
 <path d="M640 57 C720 60 750 80 780 105"/>

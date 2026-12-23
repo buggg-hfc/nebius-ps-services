@@ -1,6 +1,6 @@
 <svg viewBox="0 0 380 540" role="img" aria-labelledby="adapter-title adapter-desc">
-<title id="adapter-title">Frozen base and trainable adapter paths</title>
-<desc id="adapter-desc">An input x splits into a frozen base matrix path and a trainable low-rank A then B path. Their outputs add to form y. Arrows carry values; only adapter matrices update during training.</desc>
+<title id="adapter-title">冻结底座权重与可训练适配器路径</title>
+<desc id="adapter-desc">输入 x 分流进入冻结的底座矩阵路径与可训练的低秩 A、B 路径，两路输出相加得到 y。箭头传递数值；训练过程中仅适配器矩阵参与更新。</desc>
 <defs><marker id="adapter-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#236056"/></marker></defs>
 <g fill="#edf7f3" stroke="#236056" stroke-width="2">
 <rect x="120" y="15" width="140" height="60" rx="10"/>
@@ -15,10 +15,10 @@
 <path d="M285 350 V375 H225 V403"/>
 </g>
 <g font-family="system-ui, sans-serif" font-size="18" fill="#183830" text-anchor="middle">
-<text x="190" y="52">Input x</text>
-<text x="92" y="197">Frozen base W</text><text x="92" y="231">Wx</text>
-<text x="285" y="165">Trainable A</text><text x="285" y="193">Ax</text>
-<text x="285" y="300">Trainable B</text><text x="285" y="328">s B(Ax)</text>
-<text x="190" y="445">Add outputs</text><text x="190" y="475">y = Wx + s B(Ax)</text>
+<text x="190" y="52">输入 x</text>
+<text x="92" y="197">冻结底座 W</text><text x="92" y="231">Wx</text>
+<text x="285" y="165">可训练 A</text><text x="285" y="193">Ax</text>
+<text x="285" y="300">可训练 B</text><text x="285" y="328">s B(Ax)</text>
+<text x="190" y="445">输出相加</text><text x="190" y="475">y = Wx + s B(Ax)</text>
 </g>
 </svg>

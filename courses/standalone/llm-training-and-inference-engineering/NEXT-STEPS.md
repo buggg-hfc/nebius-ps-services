@@ -1,5 +1,5 @@
-# Where to Go Next
+# 后续学习方向
 
-- Revisit a reply you received recently. Which parts would depend on the wording of the prompt, which on the model's training, and which would require a fresh fact? Use the distinction to decide what a trustworthy answer would need.
-- Follow a favorite model's public model card. Look for its tokenizer, context limits, training objective and supported formats. Use the quantization lessons to explain one tradeoff you would test before choosing a smaller version.
-- Read a public serving benchmark with the request timeline in mind. Find its workload, timing boundaries and definition of a successful response. Identify one change in real traffic that could reverse its conclusion.
+- 回看一条你最近从模型那里收到的回复：其中哪些部分取决于提示词的措辞，哪些来自模型训练所得的参数，哪些又必须依赖最新外部事实？用这一区分方法，判断一份可信的回答究竟需要哪些输入与保障。
+- 找一款你常用模型的公开模型卡（Model Card），重点查看它的分词器、上下文窗口上限、训练目标与支持的精度格式。结合量化专题的内容，试着讲清楚在换用更小尺寸版本前你会优先验证哪一项权衡。
+- 带着请求时间线的视角去读一份公开的推理服务基准测试报告：找出它所用的工作负载特征、计时起止边界以及对“成功回复”的定义，再指出真实线上流量中哪一种变化就足以推翻它的结论。

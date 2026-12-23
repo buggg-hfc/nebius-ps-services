@@ -1,6 +1,6 @@
 {
   "slug": "advanced-gpu-communication",
-  "title": "Advanced Labs: Multi-GPUs Multi-Nodes communication optimization",
+  "title": "高级实验集：多卡与跨机通信优化",
   "profile": "labs-only",
   "estimated_guided_hours": 64,
   "lessons": [],

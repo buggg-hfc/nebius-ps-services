@@ -1,28 +1,28 @@
 {
   "slug": "gpu-performance-tools",
-  "title": "GPU Performance Tools",
+  "title": "GPU 性能工具参考",
   "profile": "reference-only",
   "estimated_guided_hours": 1,
   "lessons": [
     {
       "id": 1,
-      "title": "Choose evidence and read native jobs"
+      "title": "选择性能证据与读懂原生 Slurm 作业"
     },
     {
       "id": 2,
-      "title": "Nsight Systems and NVTX regions"
+      "title": "Nsight Systems 与 NVTX 标注区间"
     },
     {
       "id": 3,
-      "title": "Nsight Compute kernel analysis"
+      "title": "Nsight Compute 核函数分析"
     },
     {
       "id": 4,
-      "title": "PyTorch operator profiling"
+      "title": "PyTorch 算子级性能剖析"
     },
     {
       "id": 5,
-      "title": "Grafana and VictoriaMetrics"
+      "title": "Grafana 与 VictoriaMetrics"
     }
   ],
   "visual_manifest": "reference/visual-manifest.json"

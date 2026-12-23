@@ -1,100 +1,49 @@
-# Lab mechanisms and evidence
+# 实验机制与结果证据
 
-## Lab 08: sweep compute work while holding data movement fixed
+## Lab 08：固定数据搬运量，系统扫描计算强度
 
-A two-stage copy pipeline alternates between two shared-memory buffers: one
-holds the tile being processed while the other receives a later tile. This
-walkthrough extends Lesson 11 and the [Lab 08 guide](labs/08_async_pipeline.md),
-which define the cooperating thread group and its ownership protocol.
+两阶段异步拷贝流水线在两块共享内存缓冲区之间交替切换：一块承载当前正在计算的分块，另一块同时接收后续分块的异步拷贝。本机制拆解进一步深化第 11 课与[Lab 08 实验指南](labs/08_async_pipeline.md)中定义的协作线程组及其缓冲区所有权协议。
 
-Objective: learn when useful computation can hide a tile copy and when a
-two-stage pipeline merely adds synchronization. The
-[async-copy lab](../labs/08_async_pipeline.cu) compares a serial path that loads and processes one shared-memory tile at a time
-with a two-buffer Cooperative Groups copy pipeline.
-Both apply the same recurrence to every input and are checked independently
-against a CPU `std::fma` reference.
+实验目标：弄清何时有效计算量足以隐藏分块拷贝延迟，以及何时两阶段流水线反而只增加了同步开销。[异步拷贝实验源码](../labs/08_async_pipeline.cu)对比了“逐块加载再计算”的串行路径与基于 Cooperative Groups 的双缓冲拷贝流水线。两种实现均对每个输入元素执行完全相同的递推计算，并分别独立与 CPU `std::fma` 参考结果逐一比对。
 
-### Derive the intensity sweep
+### 推导算术强度扫描梯度
 
-Each element is a four-byte float read once and written once. The logical
-global traffic is therefore eight bytes per element. One recurrence iteration
-uses one fused multiply-add (FMA): multiply two values, add a third and round
-once at the end. Its multiplication and addition count as two FLOPs. With `K` iterations, logical
-intensity is `2K / 8 = K/4` FLOPs per byte. The default sweep uses:
+每个元素为 4 字节单精度浮点数，读取一次并写回一次，因此每个元素的逻辑全局显存流量为 8 字节。单次递推迭代执行一次融合乘加（FMA）：先相乘再相加，仅在末尾舍入一次，按惯例乘法与加法合计计作 2 FLOPs。当迭代次数为 `K` 时，逻辑算术强度为 `2K / 8 = K/4` FLOPs/byte。默认扫描梯度如下：
 
-| FMA iterations per element | Logical FLOPs/element | Logical bytes/element | Logical FLOPs/byte |
+| 每元素 FMA 迭代次数 | 逻辑 FLOPs / 元素 | 逻辑字节数 / 元素 | 逻辑算术强度（FLOPs / 字节） |
 | --- | --- | --- | --- |
 | 0 | 0 | 8 | 0 |
 | 8 | 16 | 8 | 2 |
 | 32 | 64 | 8 | 8 |
 | 128 | 256 | 8 | 32 |
 
-These values exclude shared-memory traffic, loop/address instructions and
-transaction padding. Caches can change actual HBM traffic. This is a useful
-algorithm-level horizontal-axis estimate, not measured roofline intensity.
-The recurrence has a dependency chain per lane, so instruction latency and
-eligible warps also matter; this is not an independent-FMA peak-compute test.
+上表数值未计入共享内存流量、循环控制/寻址指令以及访存事务对齐填充，且片上缓存也会改变实际落到 HBM 的物理流量。因此它代表的是算法层面的横轴估算，而非实测 Roofline 算术强度。同时，该递推在单条线程通道内部存在串行数据依赖链，指令发射延迟与就绪 Warp 数量同样关键——本实验并非用于压测无依赖 FMA 峰值算力。
 
-Given four tiles, suppose load and compute require five and eight time units
-per tile. Serial execution needs 52 units. A perfect two-stage schedule would
-need one five-unit prime followed by four eight-unit compute stages: 37 units.
-These time units belong to an idealized model; they are not measured microseconds. Change to less than
-five units of compute and copy latency becomes harder to hide. Extra wait,
-barrier and buffer-management costs can erase either predicted benefit.
+以 4 个分块为例，假设每个分块的加载耗时 5 个时间单位、计算耗时 8 个时间单位：串行执行需要 `4 × (5 + 8) = 52` 个时间单位；而理想的两阶段流水线只需 1 次 5 单位预热加载加上连续 4 次 8 单位计算阶段，合计 37 个时间单位。这些数字属于理想化分析模型，并非实测微秒数。一旦单块计算耗时降到不足 5 个时间单位，拷贝延迟便难以被完全遮蔽；而额外的等待、同步屏障与双缓冲管理成本，甚至可能把理论上的重叠收益全部抵消。
 
-### Run the bounded experiment
+### 运行受控扫描实验
 
-With the prepared Lab 08 runtime, submit:
+使用准备好的 Lab 08 运行时提交以下命令：
 
 ```bash
 sbatch slurm/08_async_pipeline.sbatch --workload small
 sbatch slurm/08_async_pipeline.sbatch --workload small --work-iterations 32
 ```
 
-The first command runs all four work points. The second isolates one point for
-profiling. `--work-iterations` accepts an integer from zero through 1024;
-invalid, duplicate or incomplete arguments fail before GPU execution. Omit
-`--workload small` for the larger bounded input. Smoke uses 4099 elements and full uses
-1,048,579, so both include a partial final tile rather than testing only perfect
-multiples of the 256-thread block.
+第一条命令运行全部 4 个计算强度档位；第二条命令隔离出单个档位以便聚焦剖析。`--work-iterations` 接受 0 到 1024 之间的整数；非法、重复或不完整的参数会在进入 GPU 执行前直接报错失败。去掉 `--workload small` 可切换至更大规模的受控输入。冒烟规模含 4,099 个元素，完整规模含 1,048,579 个元素——两者都不是 256 线程块的整数倍，从而确保始终覆盖末尾不完整分块。
 
-1. Predict intensity for each point and record the expected limiting factor.
-2. Require independent reference correctness for both variants. NaN sentinels
-   expose unwritten output elements. FP32 comparisons use `rtol=1e-5` and
-   `atol=1e-6`; neither variant is its own oracle.
-3. Read each `sweep_point_begin`/`sweep_point_end` group separately. It records
-   work, bytes, logical intensity, shared memory, and serial/pipeline timing
-   distributions after five warm-ups and 20 measured samples.
-4. Run Compute Sanitizer memcheck, racecheck and synccheck through the
-   [sanitizer procedure](cluster-smoke-test.md), including zero-work and
-   partial-tile cases. Correct values alone do not prove safe synchronization.
-5. Profile a single work point to investigate waits and memory movement.
-   Collect primary timing without profiler instrumentation. Keep only claims
-   demonstrated on the actual H100 and pinned compiler.
+1. 先为每个档位预估逻辑算术强度，并记录预期的核心受限因素。
+2. 要求串行与流水线两种实现均独立通过参考校验。输出缓冲区预设 NaN 哨兵以揪出漏写元素；FP32 校验容差采用 `rtol=1e-5` 与 `atol=1e-6`，两种变体互不当作对方的真值基准。
+3. 逐组解读输出中的 `sweep_point_begin`/`sweep_point_end` 区块，核查每个档位记录的工作量、字节数、逻辑算术强度、共享内存用量，以及经过 5 次预热与 20 次采样后的串行/流水线耗时分布。
+4. 参照[就绪与 Sanitizer 检查流程](cluster-smoke-test.md)运行 Compute Sanitizer 的 `memcheck`、`racecheck` 与 `synccheck`，务必涵盖零计算与末尾不完整分块场景。输出结果碰巧正确，并不证明同步协议无缺陷。
+5. 选取单一计算强度档位执行 Profiler 剖析，重点观察等待停顿与数据搬运；主对比耗时必须来自不带插桩的干净运行，且仅保留在真实 H100 与锁定编译器上实证成立的结论。
 
-### Explain stage ownership
+### 厘清流水线阶段所有权
 
-The pipeline primes stage zero and waits before consuming it. During steady
-state it copies the next tile into the alternate stage, computes the current
-tile, then waits and synchronizes before rotating. The final tile drains without
-issuing another copy. The serial baseline uses one 1024-byte shared tile;
-the pipeline uses 2048 bytes. All block participants follow the cooperative
-copy/wait protocol, including the partial-tile case. Alignment and transfer
-size determine which copy implementation is selected; never infer a particular
-hardware instruction just from an asynchronous API name. Consult the official
-[asynchronous-copy guidance](https://docs.nvidia.com/cuda/cuda-programming-guide/04-special-topics/async-copies.html).
+流水线先对第 0 阶段执行预热拷贝并等待完成，随后才开始消费。进入稳态后，先向另一缓冲阶段发起下一分块的异步拷贝，同时计算当前分块，再执行异步等待与线程块同步，最后翻转阶段索引。最后一个分块直接排空计算，不再发起新拷贝。串行基线占用 1 份 1,024 字节共享内存分块，双缓冲流水线占用 2,048 字节。全部块内线程（含末尾不完整分块中的越界线程）都必须遵守统一的协作拷贝与等待协议。底层究竟选用哪条硬件拷贝路径取决于内存对齐与单次传输字节数，绝不能仅凭异步 API 名称臆测硬件指令；详见官方[CUDA 异步拷贝专题指南](https://docs.nvidia.com/cuda/cuda-programming-guide/04-special-topics/async-copies.html)。
 
-### Interpretation and review
+### 结果解读与复盘要点
 
-Both variants deliberately launch one block and loop through its tiles. This
-isolates pipeline mechanics but does not fill all H100 SMs or measure device
-HBM bandwidth. Extending it to a multi-block application introduces residency,
-tail, memory-system and end-to-end questions; do not multiply a one-block timing
-ratio into a whole-device speedup.
+串行与流水线两个变体均刻意只启动 1 个线程块并在块内循环遍历所有分块。这种设计精准隔离了流水线重叠机制，但既不会打满 H100 的全部 SM，也不度量整卡 HBM 峰值带宽。将其推广至多块应用时，还会涉及 SM 驻留度、网格尾波次、全局存储子系统竞争以及端到端编排问题——切勿将单块计时比值直接外推为整卡加速比。
 
-At zero work, expect to investigate pure movement and synchronization overhead,
-rather than assuming the pipeline will be faster. At large work, compute dependencies
-may dominate both variants. If timing regresses, retain that point and explain
-it from the evidence. Review answer: overlap requires independent useful work,
-safe stage reuse and affordable buffering; the default four-point sweep tests
-that hypothesis instead of asserting it.
+在零计算档位，重点是观察纯数据搬运与同步带来的额外开销，而不是预设流水线一定更快；在高计算档位，串行依赖链计算本身可能同时主导两个变体。如果某一档位出现耗时回退，务必完整保留该实测数据并结合证据解释成因。复盘核心结论：流水线重叠生效的前提是同时具备充裕的独立有效计算量、安全的阶段缓冲区复用协议以及可控的缓冲/同步开销——默认四档位扫描正是用来检验而非预设这一假说。

@@ -1,326 +1,326 @@
 {
-  "title": "LLM Training and Inference Engineering",
+  "title": "大语言模型训练与推理工程",
   "estimated_guided_hours": 6,
   "subjects": [
     {
       "first": 1,
-      "title": "The model and its input"
+      "title": "模型与输入"
     },
     {
       "first": 4,
-      "title": "How training works"
+      "title": "训练如何工作"
     },
     {
       "first": 9,
-      "title": "Adaptation and evaluation"
+      "title": "任务适配与评估"
     },
     {
       "first": 12,
-      "title": "From prompt to generated text"
+      "title": "从提示词到生成文本"
     },
     {
       "first": 18,
-      "title": "Hardware and data movement"
+      "title": "硬件与数据搬运"
     },
     {
       "first": 19,
-      "title": "Quantization, step by step"
+      "title": "一步步理解量化"
     },
     {
       "first": 23,
-      "title": "Running a service"
+      "title": "运行推理服务"
     },
     {
       "first": 28,
-      "title": "Beyond text"
+      "title": "超越纯文本"
     },
     {
       "first": 30,
-      "title": "Putting it together"
+      "title": "融会贯通"
     }
   ],
   "lessons": [
     {
       "id": "lesson-01",
-      "title": "What changes when a model learns?"
+      "title": "模型学习时，究竟是什么发生了变化？"
     },
     {
       "id": "lesson-02",
-      "title": "How text becomes an ordered input"
+      "title": "文本如何变成有序的数值输入"
     },
     {
       "id": "lesson-03",
-      "title": "How a word acquires context"
+      "title": "词语如何获得上下文含义"
     },
     {
       "id": "lesson-04",
-      "title": "How documents become training examples"
+      "title": "文档如何变成训练样本"
     },
     {
       "id": "lesson-05",
-      "title": "A prediction becomes a weight update"
+      "title": "一次预测如何转化为权重更新"
     },
     {
       "id": "lesson-06",
-      "title": "What a training run needs to remember"
+      "title": "一次训练任务需要记住什么"
     },
     {
       "id": "lesson-07",
-      "title": "Reading the progress of a training run"
+      "title": "读懂一次训练任务的运行进展"
     },
     {
       "id": "lesson-08",
-      "title": "Sharing training across devices"
+      "title": "跨多张设备分担训练工作"
     },
     {
       "id": "lesson-09",
-      "title": "Teaching a base model a task"
+      "title": "如何教基础模型完成特定任务"
     },
     {
       "id": "lesson-10",
-      "title": "Learning from preferences and from a teacher"
+      "title": "从人类偏好与教师模型中学习"
     },
     {
       "id": "lesson-11",
-      "title": "Choosing evidence that a model learned the task"
+      "title": "选择合适的证据来验证模型是否学会了任务"
     },
     {
       "id": "lesson-12",
-      "title": "Prefill turns a prompt into reusable state"
+      "title": "Prefill 将提示词转化为可复用的状态"
     },
     {
       "id": "lesson-13",
-      "title": "Decode grows one sequence"
+      "title": "Decode 如何逐步延伸序列"
     },
     {
       "id": "lesson-14",
-      "title": "What makes a long context expensive?"
+      "title": "长上下文为什么昂贵？"
     },
     {
       "id": "lesson-15",
-      "title": "Where cached prompt state lives"
+      "title": "缓存的提示词状态存放在哪里"
     },
     {
       "id": "lesson-16",
-      "title": "Choosing a token from the scores"
+      "title": "如何从分数中选出下一个 Token"
     },
     {
       "id": "lesson-17",
-      "title": "When guessing ahead saves work"
+      "title": "提前猜测在什么情况下能节省计算"
     },
     {
       "id": "lesson-18",
-      "title": "When moving numbers takes longer than using them"
+      "title": "当搬运数字比使用数字更耗时"
     },
     {
       "id": "lesson-19",
-      "title": "Quantization begins with a coarser set of values"
+      "title": "量化始于一组更粗糙的可表示数值"
     },
     {
       "id": "lesson-20",
-      "title": "Choosing what gets rounded and at what scale"
+      "title": "选择对哪些数做舍入以及在什么粒度上缩放"
     },
     {
       "id": "lesson-21",
-      "title": "How quantizers protect important information"
+      "title": "量化器如何保护重要信息"
     },
     {
       "id": "lesson-22",
-      "title": "Matching low-precision formats to the device"
+      "title": "让低精度格式与硬件设备相匹配"
     },
     {
       "id": "lesson-23",
-      "title": "What runs when a model file is opened?"
+      "title": "打开模型文件后，底层究竟运行了什么？"
     },
     {
       "id": "lesson-24",
-      "title": "Sharing a worker among short and long requests"
+      "title": "在长短请求之间共享同一个工作节点"
     },
     {
       "id": "lesson-25",
-      "title": "Placing a model and its requests across workers"
+      "title": "跨工作节点部署模型与调度请求"
     },
     {
       "id": "lesson-26",
-      "title": "Measuring the wait a reader experiences"
+      "title": "度量读者实际感受到的等待时间"
     },
     {
       "id": "lesson-27",
-      "title": "Keeping a service responsive through change"
+      "title": "在流量与版本变化中保持服务响应灵敏"
     },
     {
       "id": "lesson-28",
-      "title": "When the input is an image, a video or a search query"
+      "title": "当输入是图像、视频或检索查询时"
     },
     {
       "id": "lesson-29",
-      "title": "From speech to text and from text to sound or pictures"
+      "title": "从语音到文本，以及从文本到声音或图像"
     },
     {
       "id": "lesson-30",
-      "title": "A decision from prompt to passenger"
+      "title": "从提示词到乘客：做出一项完整的工程决策"
     }
   ],
   "diagrams": [
     {
       "lesson": "lesson-01",
       "path": "reference/diagrams/lesson-01.svg",
-      "caption": "Two ways a station name can affect an answer"
+      "caption": "站名影响回答的两种方式"
     },
     {
       "lesson": "lesson-02",
       "path": "reference/diagrams/lesson-02.svg",
-      "caption": "From a prompt to three starting representations"
+      "caption": "从提示词到三个初始表示"
     },
     {
       "lesson": "lesson-03",
       "path": "reference/diagrams/lesson-03.svg",
-      "caption": "One layer updates the description of bank"
+      "caption": "单层计算更新“bank”的表示"
     },
     {
       "lesson": "lesson-04",
       "path": "reference/diagrams/lesson-04.svg",
-      "caption": "Preparing a fair test of station notices"
+      "caption": "为车站公告构建公平测试集"
     },
     {
       "lesson": "lesson-05",
       "path": "reference/diagrams/lesson-05.svg",
-      "caption": "The moment when learning changes the model"
+      "caption": "学习真正改变模型的时刻"
     },
     {
       "lesson": "lesson-06",
       "path": "reference/diagrams/lesson-06.svg",
-      "caption": "Two uses of the word checkpoint"
+      "caption": "“检查点”一词的两种用法"
     },
     {
       "lesson": "lesson-07",
       "path": "reference/diagrams/lesson-07.svg",
-      "caption": "Two observations that call for different changes"
+      "caption": "两种需要不同改进手段的观测现象"
     },
     {
       "lesson": "lesson-08",
       "path": "reference/diagrams/lesson-08.svg",
-      "caption": "Two reasons to use several GPUs"
+      "caption": "使用多张 GPU 的两种原因"
     },
     {
       "lesson": "lesson-09",
       "path": "reference/diagrams/lesson-09.svg",
-      "caption": "Two kinds of adaptation data"
+      "caption": "两类不同的适配数据"
     },
     {
       "lesson": "lesson-10",
       "path": "reference/diagrams/lesson-10.svg",
-      "caption": "Two signals for changing a response policy"
+      "caption": "改变回复策略的两种反馈信号"
     },
     {
       "lesson": "lesson-11",
       "path": "reference/diagrams/lesson-11.svg",
-      "caption": "A test that can reveal an important mistake"
+      "caption": "能够暴露关键错误的测试设计"
     },
     {
       "lesson": "lesson-12",
       "path": "reference/diagrams/lesson-12.svg",
-      "caption": "One prompt, two useful results from prefill"
+      "caption": "同一提示词经 Prefill 产出的两项有用结果"
     },
     {
       "lesson": "lesson-13",
       "path": "reference/diagrams/lesson-13.svg",
-      "caption": "What goes in and what comes out at each step"
+      "caption": "每一步的输入与输出"
     },
     {
       "lesson": "lesson-14",
       "path": "reference/diagrams/lesson-14.svg",
-      "caption": "Two different changes to attention"
+      "caption": "对注意力机制的两种不同改动"
     },
     {
       "lesson": "lesson-15",
       "path": "reference/diagrams/lesson-15.svg",
-      "caption": "A shared beginning with two different endings"
+      "caption": "相同开头与两种不同后续"
     },
     {
       "lesson": "lesson-16",
       "path": "reference/diagrams/lesson-16.svg",
-      "caption": "Two filters on the same ranked candidates"
+      "caption": "作用于同一组排序候选的两种过滤规则"
     },
     {
       "lesson": "lesson-17",
       "path": "reference/diagrams/lesson-17.svg",
-      "caption": "A mismatch ends the usable draft prefix"
+      "caption": "一次不匹配会终止可用的草稿前缀"
     },
     {
       "lesson": "lesson-18",
       "path": "reference/diagrams/lesson-18.svg",
-      "caption": "Two different measurements on the same device"
+      "caption": "同一设备上的两种不同度量视角"
     },
     {
       "lesson": "lesson-18",
       "path": "reference/diagrams/memory-budget.svg",
-      "caption": "How an 80 GB worker divides its memory"
+      "caption": "一张 80 GB 显存的工作节点如何划分显存"
     },
     {
       "lesson": "lesson-19",
       "path": "reference/diagrams/lesson-19.svg",
-      "caption": "Reading a rounded value"
+      "caption": "读取一个经过舍入的数值"
     },
     {
       "lesson": "lesson-20",
       "path": "reference/diagrams/lesson-20.svg",
-      "caption": "One outlier under two scaling choices"
+      "caption": "两种缩放粒度下的单个离群值"
     },
     {
       "lesson": "lesson-21",
       "path": "reference/diagrams/lesson-21.svg",
-      "caption": "Two chances to account for rounding"
+      "caption": "应对舍入误差的两种时机"
     },
     {
       "lesson": "lesson-22",
       "path": "reference/diagrams/lesson-22.svg",
-      "caption": "From a precision label to a defensible choice"
+      "caption": "从精度标签走向站得住脚的工程决策"
     },
     {
       "lesson": "lesson-23",
       "path": "reference/diagrams/lesson-23.svg",
-      "caption": "The path from saved numbers to execution"
+      "caption": "从保存的数字到硬件执行的路径"
     },
     {
       "lesson": "lesson-24",
       "path": "reference/diagrams/lesson-24.svg",
-      "caption": "A slot becomes useful again"
+      "caption": "空闲槽位重新投入使用"
     },
     {
       "lesson": "lesson-25",
       "path": "reference/diagrams/lesson-25.svg",
-      "caption": "Two layouts for the same serving model"
+      "caption": "同一在线服务模型的两种部署布局"
     },
     {
       "lesson": "lesson-26",
       "path": "reference/diagrams/lesson-26.svg",
-      "caption": "One invented client trace"
+      "caption": "一段虚构的客户端请求时间线"
     },
     {
       "lesson": "lesson-26",
       "path": "reference/diagrams/workload-shapes.svg",
-      "caption": "Input and output lengths for 100 station requests"
+      "caption": "100 条车站请求的输入与输出长度分布"
     },
     {
       "lesson": "lesson-27",
       "path": "reference/diagrams/lesson-27.svg",
-      "caption": "A safe way to introduce a new revision"
+      "caption": "安全引入新版本的方式"
     },
     {
       "lesson": "lesson-28",
       "path": "reference/diagrams/lesson-28.svg",
-      "caption": "Two possible outputs from an encoder"
+      "caption": "编码器的两种可能产出"
     },
     {
       "lesson": "lesson-29",
       "path": "reference/diagrams/lesson-29.svg",
-      "caption": "What gets refined or extended?"
+      "caption": "被逐步精炼还是被逐步延展？"
     },
     {
       "lesson": "lesson-30",
       "path": "reference/diagrams/lesson-30.svg",
-      "caption": "One change and a way to disprove it"
+      "caption": "一次改动与一种证伪方法"
     }
   ]
 }

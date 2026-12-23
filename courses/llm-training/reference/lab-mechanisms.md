@@ -1,84 +1,41 @@
-# Lab mechanisms and evidence
+# 实验机制与证据解读
 
-## Lab 31: derive the work before reporting utilization
+## Lab 31：报告利用率前先推导实际计算量
 
-Objective: compare equivalent training updates and explain exactly what the
-reported FLOP numerator counts. The [training capstone](../labs/31_training_capstone.py)
-uses a small BF16 linear layer followed by GELU and an FP32 loss. It compares
-matrix multiplication followed by a separate bias addition with `torch.addmm`. This is a
-controlled optimization experiment, not a complete transformer MFU benchmark.
+目标：对比等价的训练参数更新，并准确阐明所报告 FLOP 分子的统计口径。[训练综合实践](../labs/31_training_capstone.py)使用一个小型 BF16 线性层，后接 GELU 激活函数与 FP32 损失函数，对比「先矩阵乘再单独加偏置」与 `torch.addmm` 两种实现。这是一项受控优化实验，而非完整的 Transformer MFU 基准测试。
 
-### Follow the autograd graph
+### 追踪 Autograd 计算图
 
-Let the input `X` have shape `[T, H]`, weights `W` have shape `[H, H]`, and
-output gradient `dY` have shape `[T, H]`. A multiply-accumulate convention counts
-one multiplication and one addition as two FLOPs. The forward product `XW`
-therefore costs approximately `2 × T × H²` FLOPs. Training the weights needs
-`dW = X.T @ dY`, another product with the same work. Computing `dX = dY @ W.T`
-would add a third product, but only if the input requires a gradient.
+设输入 `X` 形状为 `[T, H]`，权重 `W` 形状为 `[H, H]`，输出梯度 `dY` 形状为 `[T, H]`。按照乘加（Multiply-accumulate）惯例，一次乘法加一次加法计为 2 FLOPs，因此前向矩阵乘 `XW` 约消耗 `2 × T × H²` FLOPs。训练权重需要计算 `dW = X.T @ dY`，消耗同等规模的 FLOPs。只有当输入张量本身也需要梯度时，才会额外产生第三次矩阵乘 `dX = dY @ W.T`。
 
-The capstone inputs are fixed sampled data with `requires_grad=False`. Weights
-and bias require gradients. Consequently, the matrix-work numerator is
-`4 × T × H²`, not `6 × T × H²`. For `T=16, H=8`, that is 4096 rather than
-6144 FLOPs. The latter overstates this workload by 50 percent. In a multilayer
-network an interior activation usually does require a gradient, so blindly
-applying the two-GEMM formula to every layer would also be wrong. Inspect the
-actual graph. The [PyTorch autograd guide](https://docs.pytorch.org/docs/2.14/notes/autograd.html#setting-requires-grad)
-explains how gradient requirements affect recording and backward execution.
+综合实践的输入是 `requires_grad=False` 的固定采样数据，只有权重和偏置需要梯度。因此，该步的矩阵运算分子为 `4 × T × H²`，而非 `6 × T × H²`。以 `T=16, H=8` 为例，实际为 `4096` 而非 `6144` FLOPs——后者会将该工作负载的计算量虚增 50%。而在多层网络中，内部隐藏层的激活输入通常需要梯度，因此机械地把两矩阵乘公式套用到所有网络层同样是错误的。务必检查实际执行的计算图。[PyTorch Autograd 指南](https://docs.pytorch.org/docs/2.14/notes/autograd.html#setting-requires-grad)详细说明了梯度需求标志如何影响计算图记录与反向传播执行。
 
-| Operation | Counted here? | Reason |
+| 操作 | 此处是否计入？ | 原因 |
 | --- | --- | --- |
-| Forward matrix product | Yes | Produces the hidden activations |
-| Weight-gradient matrix product | Yes | Weights are trainable |
-| Input-gradient matrix product | No | This lab's sampled inputs require no gradient |
-| Bias, GELU, loss and optimizer arithmetic | No; excluded from numerator | The deliberately limited convention counts only GEMMs |
-| Full training-step time | Yes; used in denominator | Includes the actual update operation |
+| 前向矩阵乘法 | 是 | 生成隐藏层激活值 |
+| 权重梯度矩阵乘法 | 是 | 权重为可训练参数 |
+| 输入梯度矩阵乘法 | 否 | 本实验的采样输入不需要梯度 |
+| 偏置加法、GELU、损失与优化器运算 | 否；排除在分子之外 | 本刻意限定的口径仅统计 GEMM 运算 |
+| 完整训练步耗时 | 是；作为分母使用 | 覆盖实际参数更新在内的完整步骤 |
 
-### Run the comparison
+### 运行对比实验
 
-1. Predict the GEMM count and inspect input/parameter gradient flags in the
-   source. Do not enable an unnecessary gradient just to match a formula.
-2. Run the [three-trial capstone procedure](cluster-smoke-test.md). Every trial
-   checks loss and complete parameter updates, warms both variants, and records
-   repeated CUDA-event timings with alternating variant order across processes.
-3. Read `minimum_step_flops`, `input_requires_grad`,
-   `candidate_minimum_step_tflops`, and the accompanying accounting note.
-   Tokens/s is a separate rate; it does not require a peak-FLOP assumption.
-4. Supply `--peak-tflops` only with a disclosed, appropriate dense BF16 peak
-   for the actual SKU/clock convention. Do not substitute a sparse marketing
-   peak for this dense workload. Without a peak, utilization remains unset.
-5. Interpret `candidate_matmul_utilization_percent` as the counted matrix work
-   divided by full-step time and the stated peak. It is a lower-bound,
-   matmul-only utilization estimate, not full-model LLM MFU or a hardware counter.
+1. 先预测 GEMM 次数，并在源码中核实输入与参数的梯度需求标志。切勿为了凑公式而人为开启不必要的梯度计算。
+2. 按照[三次独立试验综合实践流程](cluster-smoke-test.md)运行实验。每次试验均校验损失与完整参数更新，对基线与候选变体分别预热，并在不同进程间交替执行顺序记录多次 CUDA Event 计时。
+3. 读取结果中的 `minimum_step_flops`、`input_requires_grad`、`candidate_minimum_step_tflops` 及随附核算说明。Tokens/s 是独立速率指标，不依赖峰值算力假设。
+4. 仅在明确披露实际 GPU 型号与频率口径下匹配的稠密 BF16 峰值算力时，才传入 `--peak-tflops`；切勿用稀疏宣传峰值替代该稠密工作负载的基准。未提供峰值时，利用率字段保持未设置。
+5. 将 `candidate_matmul_utilization_percent` 解读为「统计到的矩阵计算量除以完整单步耗时与声明峰值」——它只是一个仅针对矩阵乘法的下界利用率估计，既不是完整 LLM 的 MFU，也不是硬件性能计数器读数。
 
-### Evidence, failure, and review
+### 证据留存、异常排查与复盘
 
-Retain shapes, precision, gradient flags, the FLOP expression, peak source,
-measurement boundary, numerical checks, distributions, and all three trial
-records. Extend the [benchmark worksheet](benchmark-record.md) with these fields.
-The local regression profiles actual CPU autograd operations for both input
-gradient settings; it proves the counting logic, not BF16 H100 performance.
+完整保留张量形状、数值精度、梯度标志、FLOP 公式、峰值算力来源、计时边界、数值校验结果、耗时分布以及全部三次独立试验记录，并按这些字段扩展你的[基准对比工作表](benchmark-record.md)。本地回归测试会在 CPU 上针对两种输入梯度设置分别剖析真实的 Autograd 算子；它证明的是计数逻辑无误，而非 H100 上的 BF16 实机性能。
 
-If utilization rises while tokens/s falls, check whether the work convention
-changed or extra recomputation was counted. If it exceeds 100 percent, check
-units, peak type, clock assumptions, included timed operations, and double counting
-before claiming exceptional hardware behavior. A low estimate alone does not
-identify memory, launch, input-pipeline, or communication bottlenecks: use the
-profiler and training phase evidence to distinguish them.
+如果利用率上升但 tokens/s 反而下降，请核查计算量统计口径是否改变，或者是否把额外的激活重计算计入了分子。如果利用率超过 100%，在宣称“超越硬件极限”之前，请立即核对量纲单位、稠密/稀疏峰值类型、时钟频率假设、计时覆盖范围以及是否存在重复计数。单纯偏低的利用率数值本身无法区分显存瓶颈、核函数启动开销、输入流水线饥饿或通信瓶颈——必须结合性能剖析器与各训练阶段证据来归因。
 
-Review answer: the numerator follows the graph actually executed, while the
-denominator includes completion of the stated operations. General transformer MFU
-analysis must account for architecture, active parameters, token counts and
-the chosen recomputation convention; this small capstone does not establish it.
+复盘要点：分子必须严格遵循实际执行的计算图，而分母必须包含所声明全部操作的完整结束耗时。通用 Transformer 的 MFU 分析需要综合架构细节、激活参数量、Token 数量以及既定的重计算计数约定；本小型综合实践并不试图确立通用大模型 MFU。
 
-## Interpret diagnostics and capstone evidence
+## 解读诊断剖析与综合实践证据
 
-Compute captures select one named operation, often a matrix kernel; Lab 06
-selects objective reduction. A baseline or BF16 diagnostic does not characterize
-every backward pass, precision mode or update. Use Systems for the full schedule
-and retain separate numerical checks and unprofiled timings.
+Nsight Compute 捕获通常只聚焦某一个具名算子（多为矩阵乘核函数；Lab 06 则选取目标归约算子）。单次基线或 BF16 诊断并不能刻画所有反向传播、精度模式或参数更新行为。请用 Nsight Systems 审视完整调度时间线，并始终将数值校验与未开启剖析器的性能计时分开留存。
 
-Labs 27 and 31 check finite gradients and reconstruct the expected plain-SGD
-update from each initial state. The capstone rejects missing or diagnostic timing
-provenance, requires `experiment.instrumented` to be exactly `false`, and checks
-matching hardware/software across independent trials.
+Lab 27 与 Lab 31 均检查梯度有限性，并从各自初始状态出发独立重构预期的朴素 SGD 更新结果。综合实践聚合器会拒绝缺失或带诊断剖析标记的计时来源，严格要求 `experiment.instrumented` 精确等于 `false`，并核验各独立试验的软硬件环境完全一致。

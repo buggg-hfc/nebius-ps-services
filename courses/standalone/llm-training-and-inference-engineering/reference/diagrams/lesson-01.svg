@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 188" role="img" aria-labelledby="fig-1-t fig-1-d" font-family="system-ui, sans-serif">
-<title id="fig-1-t">Two ways a station name can affect an answer</title>
-<desc id="fig-1-d">During training. Example feedback can change weights. During a request. The prompt supplies local context.</desc>
+<title id="fig-1-t">站名影响回答的两种方式</title>
+<desc id="fig-1-d">训练阶段：来自样本的反馈可以改变模型权重。请求阶段：提示词为当前回复提供局部上下文。</desc>
 <rect x="4" y="6" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
-<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">During training</text>
-<text x="15" y="52" font-size="17" fill="#24343d">Example feedback can change</text>
-<text x="15" y="73" font-size="17" fill="#24343d">weights.</text>
+<text x="15" y="30" font-size="17" font-weight="650" fill="#193f45">训练阶段</text>
+<text x="15" y="54" font-size="16" fill="#24343d">样本反馈会直接改变</text>
+<text x="15" y="75" font-size="16" fill="#24343d">模型权重。</text>
 <rect x="4" y="98" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
-<text x="15" y="122" font-size="18" font-weight="650" fill="#193f45">During a request</text>
-<text x="15" y="144" font-size="17" fill="#24343d">The prompt supplies local</text>
-<text x="15" y="165" font-size="17" fill="#24343d">context.</text>
+<text x="15" y="122" font-size="17" font-weight="650" fill="#193f45">请求阶段</text>
+<text x="15" y="146" font-size="16" fill="#24343d">提示词为本次回答提供</text>
+<text x="15" y="167" font-size="16" fill="#24343d">局部上下文。</text>
 </svg>

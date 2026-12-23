@@ -1,48 +1,38 @@
-# Version qualification
+# 版本与运行环境验证
 
-## Completed prepared-environment runs
+## 已完成的预置环境验证运行
 
-All 13 practical labs completed both `small` and `large` profiles (26 verified exports) on the prepared NVIDIA H200 cluster. See [lab results](reference/lab-results/) and the [catalog validation record](../docs/profiling-validation.md) for evidence scope and limitations.
+全部 13 个实操实验均已在预置的 NVIDIA H200 集群上完整跑通 `small` 与 `large` 两档配置（共计 26 份已验证导出结果）。有关证据范围与局限说明，请参阅[实验结果记录](reference/lab-results/)以及[课程目录验证记录](../docs/profiling-validation.md)。
 
-Lab 13 records CUDA runtime and driver API version `13030` on compute capability `9.0`. Those fields identify the observed runtime/API, not the compiler, CMake version or a qualified development-image digest.
+Lab 13 在计算能力 `9.0` 的设备上记录到的 CUDA 运行时与驱动 API 版本为 `13030`。这些字段标识的是实际观测到的运行时/API 版本，并不代表编译器版本、CMake 版本或经过验证的开发镜像摘要。
 
-The observed profiler CLI/viewer pairs were Nsight Systems `2026.4.1` and Nsight Compute `2026.2.1`; the scheduler reported Slurm `25.11.3`. These runs qualify the recorded experiments in their prepared environments. They do not establish a clean installation, every optional extension, or performance on H100.
+实测使用的剖析器命令行/可视化查看器组合为 Nsight Systems `2026.4.1` 与 Nsight Compute `2026.2.1`；作业调度器报告为 Slurm `25.11.3`。上述运行仅验证了预置环境中的既定实验，并不代表全新空白安装验证、全部可选扩展功能，亦不等同于 H100 上的实测性能。
 
-## H100 target and installation candidates
+## H100 目标环境与候选安装组件
 
-The following targets and pending checks describe the H100 teaching environment. Keep them separate from the completed H200 evidence above.
+下表列出了 H100 教学目标环境及待验证项目，请将其与上述已完成的 H200 实测证据严格区分。
 
-| Component | Course target | Evidence status |
+| 组件 | 课程目标规格 | 证据状态 |
 | --- | --- | --- |
-| C++ language | C++20 | Source contract established |
-| CUDA toolkit | Managed native CUDA 13.3.0 | Checksum-pinned archives; H100 activation pending |
-| Required architecture | SM90 | Compilation and runtime pending |
-| Lab 10 architecture | SM90a | Prepared separately; activation pending |
-| CMake | Site/toolkit-compatible current release | Configuration pending on Linux target |
-| CUB and cuBLAS | Toolkit-provided | Build/runtime pending |
-| CUTLASS | 4.6.1 source contract for required Lab 09 | Exact source checkout, CUDA build, and H100 runtime qualification pending |
-| GPU | One full non-MIG H100 | Live validation pending |
+| C++ 语言标准 | C++20 | 源码契约已确立 |
+| CUDA 工具包 | 受管原生 CUDA 13.3.0 | 校验和锁定压缩包；H100 实机激活待验证 |
+| 必选目标架构 | SM90 | 编译与实机运行待验证 |
+| Lab 10 目标架构 | SM90a | 独立预构建；实机激活待验证 |
+| CMake | 与站点及工具包兼容的现行版本 | Linux 目标环境配置待验证 |
+| CUB 与 cuBLAS | 随 CUDA 工具包提供 | 构建与运行待验证 |
+| CUTLASS | 必选 Lab 09 所需的 4.6.1 源码契约 | 精确源码检出、CUDA 构建与 H100 实机验证待完成 |
+| GPU 设备 | 单张完整非 MIG H100 | 实机验证待完成 |
 
-Do not describe native toolkit/build identities or the CUTLASS revision as
-qualified until that configuration passes the relevant target checks. The
-optional teaching container also requires its own immutable image identity. Label untested configurations
-as candidates. Report compiler results, sanitizer results and speedups only
-from checks actually executed in the declared environment.
+在某项配置实际通过对应目标检查之前，切勿将原生工具包/构建标识或 CUTLASS 版本描述为“已验证”。可选的教学容器同样需要独立的不可变镜像摘要标识。尚未经过实机验证的配置一律标注为“候选（Candidate）”。仅可报告在声明环境中实际执行检查所获得的编译结果、Sanitizer 结果与加速比。
 
-## Shared profiling qualification
+## 共享性能剖析验证
 
-Use the [Lab Guide](../lab-guide.html#lab-preparation) for the preparation
-and cluster-managed profiling route. Keep the matching CLI/viewer identities
-recorded with each run. Installation does not qualify the driver, either worker,
-the selected native runtime or optional container, or hardware-counter access;
-those claims require the relevant canaries and report inspections. Keep the
-existing AI runtime identities above; changing a profiler does not authorize
-changing those environments or adding collectors and metrics databases.
+请参照[实验指南](../lab-guide.html#lab-preparation)执行环境准备与集群受管性能剖析流程，并随每次运行完整记录匹配的命令行/查看器版本标识。软件安装完成并不等同于已经验证 GPU 驱动、任一计算节点、所选原生运行时或可选容器，更不代表已具备硬件计数器采集权限——这些结论必须依赖对应的金丝雀探针与剖析报告核查。请保持上述既有 AI 运行时标识不变；更换或升级 Profiler 并不授权修改运行时环境，也不授权额外引入采集器或指标数据库。
 
-Prepared H200 runtime and applicable live profiler captures are recorded above. This campaign did not rerun the complete infrastructure installer or qualify the H100 target.
+上文记录的是预置 H200 运行时及适用实机剖析采集证据。本轮验证未重新运行完整基础设施安装脚本，也未完成 H100 目标卡的实机验证。
 
-## Advanced fabric qualification
+## 高级互联网络验证
 
-The documented base target uses two one-H100 workers; all distributed GPU experiments now belong to the separate two-eight-H100 route. Eight-/sixteen-rank launchers require full devices with MIG disabled, NVLink peer paths and active InfiniBand. Physical topology checks do not replace Fabric Manager health, MPI/NCCL compatibility or GPUDirect registration qualification. No live 16-H100 qualification is claimed by these source changes.
+基础课程文档中的目标拓扑使用两台单卡 H100 计算节点；所有分布式 GPU 实验现均归入独立的“双节点 × 八卡 H100”实验路线。8 卡/16 卡分布式启动要求关闭 MIG 的完整 GPU、畅通的 NVLink 点对点通路以及激活的 InfiniBand 互联。物理拓扑探查不能替代 Fabric Manager 健康检查、MPI/NCCL 兼容性核验或 GPUDirect RDMA 注册验证。本源码变更本身不宣称已完成 16 卡 H100 实机验证。
 
-The advanced course owns these fabric experiments and their selected native tool dependencies. Use the Lab Guide for preparation, retain the component build receipts, and qualify the same runtime on both nodes before accepting a comparison.
+高级通信实验集全权负责这些互联网络实验及其选定的原生工具依赖。请使用共享实验指南完成准备，留存各组件构建回执，并在采信任何跨机对比结果前，确认两台节点运行完全一致且经过验证的运行时环境。

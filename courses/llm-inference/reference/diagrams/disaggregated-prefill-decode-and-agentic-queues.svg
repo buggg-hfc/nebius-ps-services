@@ -1,6 +1,6 @@
 <svg viewBox="0 0 1160 590" role="img" aria-labelledby="detail-disaggregated-prefill-decode-and-agentic-queues-queue-title detail-disaggregated-prefill-decode-and-agentic-queues-queue-desc">
-<title id="detail-disaggregated-prefill-decode-and-agentic-queues-queue-title">Disaggregated prefill, decode, and agentic queues</title>
-<desc id="detail-disaggregated-prefill-decode-and-agentic-queues-queue-desc">A request moves through admission, tokenization and prefill, optional KV transfer, decode, and streaming or completion. A validated tool call moves to an authority-controlled tool, and the untrusted result is formatted and tokenized before it re-enters prefill. No tool result bypasses tokenization or prefill to enter decode directly.</desc>
+<title id="detail-disaggregated-prefill-decode-and-agentic-queues-queue-title">分离式 Prefill/Decode 与智能体工具调用队列</title>
+<desc id="detail-disaggregated-prefill-decode-and-agentic-queues-queue-desc">请求依次经过准入队列、分词与 Prefill、可选 KV 传输交接、Decode 池以及流式输出或完成收尾。经校验的工具调用会交由受权限控制的工具执行，返回的不受信任结果必须经过验证、格式化与重新分词后再回到 Prefill 阶段。任何工具结果都不能绕过分词或 Prefill 直接进入 Decode。</desc>
 <defs>
 <marker id="detail-disaggregated-prefill-decode-and-agentic-queues-queue-arr" markerWidth="8" markerHeight="8" refX="7" refY="4" viewBox="0 0 8 8" markerUnits="userSpaceOnUse" orient="auto">
 <path d="M0,0 L0,8 L8,4 z" fill="#245880"/>
@@ -17,22 +17,22 @@
 <rect x="230" y="285" width="200" height="110" rx="9"/>
 </g>
 <g text-anchor="middle">
-<text x="110" y="100" font-weight="700"><tspan x="110">admission</tspan><tspan x="110" dy="24">queue</tspan></text>
-<text x="110" y="154" class="diagram-label">request policy</text>
-<text x="330" y="100" font-weight="700"><tspan x="330">tokenize</tspan><tspan x="330" dy="24">+ prefill</tspan></text>
-<text x="330" y="154" class="diagram-label">prompt tokens/s</text>
-<text x="560" y="100" font-weight="700"><tspan x="560">KV handoff</tspan><tspan x="560" dy="24">queue</tspan></text>
-<text x="560" y="154" class="diagram-label">bytes/s + failures</text>
-<text x="780" y="112" font-weight="700">decode pool</text>
-<text x="780" y="146" class="diagram-label">output tokens/s</text>
-<text x="1015" y="112" font-weight="700">stream / finish</text>
-<text x="1015" y="146" class="diagram-label">user-visible result</text>
-<text x="780" y="323" font-weight="700">tool execution</text>
-<text x="780" y="357" class="diagram-label">schema · authority</text>
-<text x="560" y="313" font-weight="700"><tspan x="560">untrusted tool</tspan><tspan x="560" dy="24">result</tspan></text>
-<text x="560" y="362" class="diagram-label"><tspan x="560">validate output</tspan><tspan x="560" dy="20">boundary</tspan></text>
-<text x="330" y="313" font-weight="700"><tspan x="330">format</tspan><tspan x="330" dy="24">+ tokenize</tspan></text>
-<text x="330" y="367" class="diagram-label">append context IDs</text>
+<text x="110" y="112" font-weight="700">准入队列</text>
+<text x="110" y="148" class="diagram-label">请求准入策略</text>
+<text x="330" y="100" font-weight="700"><tspan x="330">分词</tspan><tspan x="330" dy="24">+ Prefill</tspan></text>
+<text x="330" y="154" class="diagram-label">提示词 Token/s</text>
+<text x="560" y="100" font-weight="700"><tspan x="560">KV 交接</tspan><tspan x="560" dy="24">队列</tspan></text>
+<text x="560" y="154" class="diagram-label">字节/s 与传输故障</text>
+<text x="780" y="112" font-weight="700">Decode 池</text>
+<text x="780" y="146" class="diagram-label">输出 Token/s</text>
+<text x="1015" y="112" font-weight="700">流式输出 / 收尾</text>
+<text x="1015" y="146" class="diagram-label">用户可见响应结果</text>
+<text x="780" y="323" font-weight="700">工具执行</text>
+<text x="780" y="357" class="diagram-label">模式校验 · 权限控制</text>
+<text x="560" y="313" font-weight="700"><tspan x="560">不受信任的</tspan><tspan x="560" dy="24">工具结果</tspan></text>
+<text x="560" y="362" class="diagram-label"><tspan x="560">校验输出</tspan><tspan x="560" dy="20">安全边界</tspan></text>
+<text x="330" y="313" font-weight="700"><tspan x="330">格式化</tspan><tspan x="330" dy="24">+ 分词</tspan></text>
+<text x="330" y="367" class="diagram-label">追加上下文 Token ID</text>
 </g>
 <g stroke="#245880" stroke-width="3" fill="none" marker-end="url(#detail-disaggregated-prefill-decode-and-agentic-queues-queue-arr)">
 <line x1="200" y1="125" x2="230" y2="125"/>
@@ -45,11 +45,11 @@
 <path d="M330 285 V245 C330 215 280 215 280 180"/>
 </g>
 <g class="diagram-small" fill="#52626b">
-<text x="810" y="235">validated tool call</text>
-<text x="255" y="226" text-anchor="end"><tspan x="255">new model round</tspan><tspan x="255" dy="20">begins at prefill</tspan></text>
+<text x="805" y="235">经校验的工具调用</text>
+<text x="255" y="226" text-anchor="end"><tspan x="255">新一轮模型推理</tspan><tspan x="255" dy="20">从 Prefill 重新开始</tspan></text>
 </g>
 <rect x="145" y="435" width="870" height="92" rx="12" fill="#fff" stroke="#dbe5e1"/>
-<text x="580" y="468" text-anchor="middle" font-weight="700">Every stage has its own arrival rate, service rate, queue, and failure boundary</text>
-<text x="580" y="498" text-anchor="middle" class="diagram-label">stability needs sustainable service rate above arrival rate, with headroom for length and tool variance</text>
-<text x="580" y="565" text-anchor="middle" fill="#52626b">Tool output becomes model input only after application validation, formatting, tokenization, and a new prefill.</text>
+<text x="580" y="468" text-anchor="middle" font-weight="700">每个阶段都有各自独立的到达率、服务速率、排队队列与故障边界</text>
+<text x="580" y="498" text-anchor="middle" class="diagram-label">系统稳定运行要求各阶段可持续服务速率高于到达率，并为序列长度与工具耗时波动预留余量</text>
+<text x="580" y="565" text-anchor="middle" fill="#52626b">工具输出只有经过应用侧校验、格式化、分词并重新进入 Prefill 后，才会成为模型输入。</text>
 </svg>

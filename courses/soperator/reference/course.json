@@ -1,32 +1,32 @@
 {
   "slug": "soperator",
-  "title": "Soperator: A Nebius Slurm cluster running on Kubernetes",
+  "title": "Soperator：运行在 Kubernetes 上的 Nebius Slurm 集群",
   "profile": "text-only",
   "estimated_guided_hours": 2,
   "lessons": [
     {
       "id": 1,
-      "title": "Slurm turns resource requests into running work"
+      "title": "Slurm 将资源请求转化为运行中的工作"
     },
     {
       "id": 2,
-      "title": "Soperator maintains Slurm inside Kubernetes"
+      "title": "Soperator 在 Kubernetes 内部维护 Slurm"
     },
     {
       "id": 3,
-      "title": "Describe the work before requesting resources"
+      "title": "先描述工作负载，再申请资源"
     },
     {
       "id": 4,
-      "title": "Choose batch or interactive execution"
+      "title": "选择批处理或交互式执行"
     },
     {
       "id": 5,
-      "title": "Count Slurm tasks and PyTorch workers separately"
+      "title": "分开统计 Slurm 任务数与 PyTorch 工作进程数"
     },
     {
       "id": 6,
-      "title": "Follow a job from queue to completion"
+      "title": "从排队到完成全程追踪作业"
     }
   ]
 }

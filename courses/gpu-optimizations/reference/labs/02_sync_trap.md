@@ -1,14 +1,14 @@
-# Lab 02: Remove unnecessary per-step host synchronization
+# Lab 02: 消除不必要的每步主机同步
 
-Fetching a CUDA scalar into Python can force the host to wait for the GPU. In a repeated loop, those waits can prevent efficient submission of later work.
+将 CUDA 标量读取到 Python 中可能会迫使主机等待 GPU 执行完成。在反复迭代的循环中，这类等待会阻碍主机高效地持续提交后续任务。
 
 ## Run
 
 ```bash
-# Normal execution
+# 常规执行
 sbatch slurm/02_sync_trap.sbatch --workload small
 
-# Optional profiling
+# 可选性能剖析
 sbatch slurm/02_sync_trap.sbatch --workload small --profiler all
 ```
 
@@ -19,4 +19,4 @@ sacct -j <JOB_ID> --format=JobID,State,ExitCode
 cat results/02_sync_trap/jobs/<JOB_ID>/result.json
 ```
 
-Batching observations can improve execution without changing the mathematical workload, but it changes when information becomes available.
+将观测读取合并为批量汇总可以在不改变数学工作负载的前提下提升执行效率，但也会改变获取观测值的时机。

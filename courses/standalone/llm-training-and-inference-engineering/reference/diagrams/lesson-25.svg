@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 188" role="img" aria-labelledby="fig-25-t fig-25-d" font-family="system-ui, sans-serif">
-<title id="fig-25-t">Two layouts for the same serving model</title>
-<desc id="fig-25-d">Replicated workers. A router assigns independent requests. Phase-specific workers. Prefill hands computed state to decode.</desc>
+<title id="fig-25-t">同一在线服务模型的两种部署布局</title>
+<desc id="fig-25-d">多副本工作节点：路由器将彼此独立的请求分发给不同副本。分阶段工作节点：Prefill 节点计算完成后将 KV 状态交接给 Decode 节点。</desc>
 <rect x="4" y="6" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
-<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Replicated workers</text>
-<text x="15" y="52" font-size="17" fill="#24343d">A router assigns independent</text>
-<text x="15" y="73" font-size="17" fill="#24343d">requests.</text>
+<text x="15" y="30" font-size="17" font-weight="650" fill="#193f45">多副本部署</text>
+<text x="15" y="54" font-size="16" fill="#24343d">路由器将彼此独立的请求</text>
+<text x="15" y="75" font-size="16" fill="#24343d">分发到多个完整副本。</text>
 <rect x="4" y="98" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
-<text x="15" y="122" font-size="18" font-weight="650" fill="#193f45">Phase-specific workers</text>
-<text x="15" y="144" font-size="17" fill="#24343d">Prefill hands computed state to</text>
-<text x="15" y="165" font-size="17" fill="#24343d">decode.</text>
+<text x="15" y="122" font-size="17" font-weight="650" fill="#193f45">分阶段专用节点（PD 分离）</text>
+<text x="15" y="146" font-size="16" fill="#24343d">Prefill 节点将计算好的 KV</text>
+<text x="15" y="167" font-size="16" fill="#24343d">状态交接给 Decode 节点。</text>
 </svg>

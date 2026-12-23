@@ -1,11 +1,11 @@
 <svg viewBox="0 0 600 392" role="img" aria-labelledby="tools-systems-timeline-title tools-systems-timeline-desc">
-<title id="tools-systems-timeline-title">A kernel is only part of a request</title>
-<desc id="tools-systems-timeline-desc">Read left to right in milliseconds. Rows separate CPU activity from GPU work and copies. The synthetic request contains 2 ms of preparation, 1 ms of input copy, 3 ms of kernel execution and 1 ms of output copy. In and Out label the input and output copies. The arrow connects a brief host launch to its GPU kernel; it does not measure duration.</desc>
+<title id="tools-systems-timeline-title">核函数只是整条请求的一部分</title>
+<desc id="tools-systems-timeline-desc">按毫秒刻度从左向右阅读。不同行将 CPU 活动与 GPU 核函数及数据拷贝区分开来。该模拟请求包含 2 ms 输入准备、1 ms 输入拷贝、3 ms 核函数执行以及 1 ms 输出拷贝。In 与 Out 分别标注输入拷贝和输出拷贝。斜向箭头表示短暂的主机端提交调用与对应 GPU 核函数的关联关系，而非持续时长。</desc>
 <rect x="1" y="1" width="598" height="390" rx="16" fill="#ffffff" stroke="#c9d5dc" stroke-width="1.5"/>
 <g font-family="Arial, sans-serif">
 <line x1="24" y1="91" x2="576" y2="91" stroke="#dce5e9" stroke-width="1"/>
 <text x="24" y="40" font-size="32" text-anchor="start" fill="#24343d" font-weight="700">Nsight Systems</text>
-<text x="24" y="75" font-size="20" text-anchor="start" fill="#52626b" font-weight="400">Synthetic serial request · time →</text>
+<text x="24" y="75" font-size="20" text-anchor="start" fill="#52626b" font-weight="400">模拟串行请求 · 时间 →</text>
 <text x="96" y="120" font-size="18" text-anchor="middle" fill="#52626b" font-weight="400">0</text>
 <line x1="96" y1="126" x2="96" y2="317" stroke="#b8c6ce" stroke-width="1" stroke-dasharray="3 5"/>
 <text x="164" y="120" font-size="18" text-anchor="middle" fill="#52626b" font-weight="400">1</text>
@@ -26,22 +26,22 @@
 <text x="20" y="205" font-size="20" text-anchor="start" fill="#245880" font-weight="700">CPU</text>
 <text x="20" y="291" font-size="20" text-anchor="start" fill="#206757" font-weight="700">GPU</text>
 <rect x="96" y="163" width="136" height="78" rx="8" fill="#eef5fc" stroke="#245880" stroke-width="1.5"/>
-<text x="164" y="194" font-size="22" text-anchor="middle" fill="#24343d" font-weight="400">Prepare</text>
-<text x="164" y="222" font-size="22" text-anchor="middle" fill="#24343d" font-weight="400">input</text>
+<text x="164" y="196" font-size="20" text-anchor="middle" fill="#24343d" font-weight="400">准备</text>
+<text x="164" y="222" font-size="20" text-anchor="middle" fill="#24343d" font-weight="400">输入</text>
 <rect x="300" y="163" width="272" height="78" rx="8" fill="#fff7e7" stroke="#86500e" stroke-width="1.5"/>
-<text x="436" y="194" font-size="22" text-anchor="middle" fill="#24343d" font-weight="400">Wait for</text>
-<text x="436" y="222" font-size="22" text-anchor="middle" fill="#24343d" font-weight="400">the result</text>
+<text x="436" y="196" font-size="20" text-anchor="middle" fill="#24343d" font-weight="400">等待</text>
+<text x="436" y="222" font-size="20" text-anchor="middle" fill="#24343d" font-weight="400">计算结果</text>
 <rect x="244" y="181" width="18" height="31" rx="3" fill="#fff7e7" stroke="#86500e" stroke-width="1.5"/>
-<text x="249" y="160" font-size="18" text-anchor="middle" fill="#86500e" font-weight="400">Launch</text>
+<text x="252" y="160" font-size="17" text-anchor="middle" fill="#86500e" font-weight="400">提交</text>
 <line x1="263" y1="214" x2="301" y2="264" stroke="#245880" stroke-width="2"/>
 <polygon points="301.0,264.0 294.6,261.1 300.0,257.1" fill="#245880"/>
 <rect x="232" y="263" width="68" height="54" rx="5" fill="#f0f7f5" stroke="#8db2a9" stroke-width="1.5"/>
 <text x="266" y="297" font-size="22" text-anchor="middle" fill="#24343d" font-weight="400">In</text>
 <rect x="300" y="263" width="204" height="54" rx="5" fill="#dbeee7" stroke="#206757" stroke-width="1.5"/>
-<text x="402" y="297" font-size="22" text-anchor="middle" fill="#24343d" font-weight="700">Kernel</text>
+<text x="402" y="297" font-size="22" text-anchor="middle" fill="#24343d" font-weight="700">GPU 核函数</text>
 <rect x="504" y="263" width="68" height="54" rx="5" fill="#f0f7f5" stroke="#8db2a9" stroke-width="1.5"/>
 <text x="538" y="297" font-size="22" text-anchor="middle" fill="#24343d" font-weight="400">Out</text>
 <rect x="20" y="339" width="560" height="38" rx="8" fill="#eef5f7"/>
-<text x="300" y="363" font-size="22" text-anchor="middle" fill="#24343d" font-weight="700">3 ms kernel · 7 ms whole request</text>
+<text x="300" y="364" font-size="21" text-anchor="middle" fill="#24343d" font-weight="700">核函数耗时 3 ms · 整条请求耗时 7 ms</text>
 </g>
 </svg>

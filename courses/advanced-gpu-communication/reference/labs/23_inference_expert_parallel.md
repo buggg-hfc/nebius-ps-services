@@ -1,14 +1,14 @@
-# Lab 23: Route inference tokens to expert owners
+# Lab 23: 将推理 Token 路由至对应专家所在节点
 
-Expert-parallel inference sends tokens to the ranks that own their selected experts and returns outputs to the original order. This lab implements that round trip on two H100 nodes and reports expert load balance.
+专家并行推理先将各 Token 分派到拥有对应专家权重的 Rank 上执行计算，随后再把输出按原始顺序归还。本实验在两台 H100 节点上实现这一完整往返路径，并汇报各专家之间的负载均衡情况。
 
 ## Run
 
 ```bash
-# Normal execution
+# 常规执行
 sbatch slurm/23_inference_expert_parallel.sbatch --workload small
 
-# Optional profiling
+# 可选性能剖析
 sbatch slurm/23_inference_expert_parallel.sbatch --workload small --profiler all
 ```
 
@@ -19,4 +19,4 @@ sacct -j <JOB_ID> --format=JobID,State,ExitCode
 cat results/23_inference_expert_parallel/jobs/<JOB_ID>/result.json
 ```
 
-EP performance combines routing cost and expert balance.
+专家并行（EP）的推理性能取决于路由通信开销与各专家负载平衡度的综合作用。

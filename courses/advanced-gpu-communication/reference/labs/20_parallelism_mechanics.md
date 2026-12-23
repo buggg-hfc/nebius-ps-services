@@ -1,14 +1,14 @@
-# Lab 20: Follow pipeline and context partitions through backward
+# Lab 20: 追踪流水线与上下文切分在反向传播中的执行
 
-Pipeline parallelism divides layers, while context parallelism divides sequence positions. This lab demonstrates their ownership and gradient mechanics on two ranks with deliberately small computations.
+流水线并行（PP）按模型层段切分，而上下文并行（CP）沿序列位置切分。本实验在两个 Rank 上通过刻意保持紧凑的计算负载，直观呈现两种并行策略的张量所有权归属与反向梯度传递机制。
 
 ## Run
 
 ```bash
-# Normal execution
+# 常规执行
 sbatch slurm/20_parallelism_mechanics.sbatch --workload small
 
-# Optional profiling
+# 可选性能剖析
 sbatch slurm/20_parallelism_mechanics.sbatch --workload small --profiler all
 ```
 
@@ -19,4 +19,4 @@ sacct -j <JOB_ID> --format=JobID,State,ExitCode
 cat results/20_parallelism_mechanics/jobs/<JOB_ID>/result.json
 ```
 
-Parallelism begins with explicit state and tensor ownership.
+一切并行策略的设计都始于清晰的状态切分与张量所有权界定。

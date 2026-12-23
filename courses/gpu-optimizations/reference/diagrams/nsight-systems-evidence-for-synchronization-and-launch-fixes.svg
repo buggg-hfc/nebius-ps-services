@@ -1,11 +1,11 @@
 <svg viewBox="0 0 1120 500" role="img" aria-labelledby="detail-nsight-systems-evidence-for-synchronization-and-launch-fixes-nsys-case-title detail-nsight-systems-evidence-for-synchronization-and-launch-fixes-nsys-case-desc">
-<title id="detail-nsight-systems-evidence-for-synchronization-and-launch-fixes-nsys-case-title">Nsight Systems evidence for synchronization and launch fixes</title>
-<desc id="detail-nsight-systems-evidence-for-synchronization-and-launch-fixes-nsys-case-desc">Two baseline timelines show repeated CPU synchronization waits and many small kernels with host gaps. Corresponding candidate timelines move the scalar read after GPU work and replace many launches with a fused compiled region.</desc>
+<title id="detail-nsight-systems-evidence-for-synchronization-and-launch-fixes-nsys-case-title">用于定位同步与启动优化的 Nsight Systems 证据</title>
+<desc id="detail-nsight-systems-evidence-for-synchronization-and-launch-fixes-nsys-case-desc">两条基线时间线分别呈现频繁的 CPU 同步等待，以及带主机空隙的大量短小算子。对应的候选时间线将标量读取推迟到 GPU 任务之后，并以编译融合区域替代多次分散启动。</desc>
 <g font-weight="700">
-<text x="30" y="80">sync baseline</text>
-<text x="30" y="175">delayed read</text>
-<text x="30" y="305">launch baseline</text>
-<text x="30" y="387"><tspan x="30">compiled</tspan><tspan x="30" dy="25"> candidate</tspan></text>
+<text x="30" y="80">同步基线</text>
+<text x="30" y="175">延迟读取</text>
+<text x="30" y="305">启动基线</text>
+<text x="30" y="387"><tspan x="30">编译融合</tspan><tspan x="30" dy="25">候选方案</tspan></text>
 </g>
 <g text-anchor="middle">
 <rect x="190" y="45" width="105" height="55" rx="8" fill="#e0edfa"/>
@@ -14,16 +14,16 @@
 <rect x="525" y="45" width="80" height="55" rx="8" fill="#f9e8eb"/>
 <rect x="620" y="45" width="105" height="55" rx="8" fill="#e0edfa"/>
 <rect x="740" y="45" width="80" height="55" rx="8" fill="#f9e8eb"/>
-<text x="242" y="78" class="diagram-small">kernel</text>
-<text x="350" y="78" class="diagram-small">host wait</text>
-<text x="457" y="78" class="diagram-small">kernel</text>
-<text x="565" y="78" class="diagram-small">host wait</text>
-<text x="672" y="78" class="diagram-small">kernel</text>
-<text x="780" y="78" class="diagram-small">host wait</text>
+<text x="242" y="78" class="diagram-small">Kernel</text>
+<text x="350" y="78" class="diagram-small">主机等待</text>
+<text x="457" y="78" class="diagram-small">Kernel</text>
+<text x="565" y="78" class="diagram-small">主机等待</text>
+<text x="672" y="78" class="diagram-small">Kernel</text>
+<text x="780" y="78" class="diagram-small">主机等待</text>
 <rect x="190" y="140" width="630" height="55" rx="8" fill="#e0edfa"/>
-<text x="505" y="174">queued GPU reductions</text>
+<text x="505" y="174">连续排队的 GPU 归约计算</text>
 <rect x="835" y="140" width="120" height="55" rx="8" fill="#fff7e7"/>
-<text x="895" y="174" class="diagram-small">one read</text>
+<text x="895" y="174" class="diagram-small">单次读取</text>
 <g fill="#e0edfa">
 <rect x="190" y="270" width="55" height="55"/>
 <rect x="275" y="270" width="55" height="55"/>
@@ -41,9 +41,9 @@
 <rect x="585" y="270" width="30" height="55"/>
 <rect x="670" y="270" width="30" height="55"/>
 </g>
-<text x="930" y="290" class="diagram-label"><tspan x="930">short kernels</tspan><tspan x="930" dy="24"> + submission gaps</tspan></text>
+<text x="930" y="290" class="diagram-label"><tspan x="930">短小 Kernel</tspan><tspan x="930" dy="24">+ 提交空白间隙</tspan></text>
 <rect x="190" y="365" width="630" height="55" rx="8" fill="#e0f0e6" stroke="#206757"/>
-<text x="505" y="399">compiled/fused device region</text>
+<text x="505" y="399">编译融合后的设备执行区域</text>
 </g>
-<text x="560" y="470" text-anchor="middle" fill="#52626b">Compare equivalent NVTX ranges and use unprofiled JSON timing for the keep/reject decision.</text>
+<text x="560" y="470" text-anchor="middle" fill="#52626b">对比等价的 NVTX 区间，并依据未剖析的 JSON 计时结果做出保留或回退决策。</text>
 </svg>

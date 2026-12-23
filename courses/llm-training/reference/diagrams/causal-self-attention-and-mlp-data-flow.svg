@@ -1,25 +1,25 @@
 <svg viewBox="0 0 1200 650" role="img" aria-labelledby="detail-causal-self-attention-and-mlp-data-flow-attention-block-title detail-causal-self-attention-and-mlp-data-flow-attention-block-desc">
-<title id="detail-causal-self-attention-and-mlp-data-flow-attention-block-title">Causal self-attention and MLP data flow</title>
-<desc id="detail-causal-self-attention-and-mlp-data-flow-attention-block-desc">Input x feeds normalization and the first residual bypass. Normalized states form Q, K and V. Scaled QK scores receive a causal mask before softmax, then probability weights mix V and the output projection restores the hidden width. Adding x forms y. Normalization and a position-wise MLP transform y; adding the bypassed y produces the block output.</desc>
+<title id="detail-causal-self-attention-and-mlp-data-flow-attention-block-title">因果自注意力与 MLP 数据流</title>
+<desc id="detail-causal-self-attention-and-mlp-data-flow-attention-block-desc">输入 x 进入归一化层和第一条残差旁路。归一化后的隐藏状态投影生成 Q、K 和 V。缩放后的 QK 分数在 Softmax 之前施加因果掩码，再由概率权重加权混合 V，经输出投影恢复隐藏维度。与 x 相加得到 y。随后通过归一化与逐位置 MLP 变换 y，再与旁路的 y 相加得到解码器块输出。</desc>
 <defs><marker id="detail-causal-self-attention-and-mlp-data-flow-attention-block-title-flow" markerWidth="8" markerHeight="8" refX="7" refY="4" viewBox="0 0 8 8" orient="auto"><path d="M0,0 L0,8 L8,4 z" fill="#245880"/></marker></defs>
 <rect x="20" y="60" width="170" height="85" rx="10" fill="#eef5fc" stroke="#245880"/>
-<text x="105" y="96.5" text-anchor="middle" font-size="18" font-weight="700">Hidden state x</text>
+<text x="105" y="96.5" text-anchor="middle" font-size="18" font-weight="700">隐藏状态 x</text>
 <text x="105" y="120.5" text-anchor="middle" font-size="16">[B,T,H]</text>
 <rect x="220" y="60" width="120" height="85" rx="10" fill="#eef5fc" stroke="#245880"/>
-<text x="280" y="108.5" text-anchor="middle" font-size="18" font-weight="700">Norm</text>
+<text x="280" y="108.5" text-anchor="middle" font-size="18" font-weight="700">归一化</text>
 <rect x="380" y="30" width="150" height="55" rx="10" fill="#eef5fc" stroke="#245880"/>
-<text x="455" y="63.5" text-anchor="middle" font-size="18" font-weight="700">Q: queries</text>
+<text x="455" y="63.5" text-anchor="middle" font-size="18" font-weight="700">Q：查询</text>
 <rect x="380" y="105" width="150" height="55" rx="10" fill="#eef5fc" stroke="#245880"/>
-<text x="455" y="138.5" text-anchor="middle" font-size="18" font-weight="700">K: keys</text>
+<text x="455" y="138.5" text-anchor="middle" font-size="18" font-weight="700">K：键</text>
 <rect x="380" y="180" width="150" height="55" rx="10" fill="#eef5fc" stroke="#245880"/>
-<text x="455" y="213.5" text-anchor="middle" font-size="18" font-weight="700">V: values</text>
+<text x="455" y="213.5" text-anchor="middle" font-size="18" font-weight="700">V：值</text>
 <rect x="580" y="60" width="185" height="100" rx="10" fill="#fff7e7" stroke="#245880"/>
-<text x="672.5" y="92" text-anchor="middle" font-size="18" font-weight="700">Scaled QKᵀ</text>
-<text x="672.5" y="116" text-anchor="middle" font-size="16">Causal mask</text>
-<text x="672.5" y="140" text-anchor="middle" font-size="16">Then softmax</text>
+<text x="672.5" y="92" text-anchor="middle" font-size="18" font-weight="700">缩放 QKᵀ</text>
+<text x="672.5" y="116" text-anchor="middle" font-size="16">因果掩码</text>
+<text x="672.5" y="140" text-anchor="middle" font-size="16">再经 Softmax</text>
 <rect x="820" y="60" width="320" height="100" rx="10" fill="#eef8f2" stroke="#245880"/>
-<text x="980" y="92" text-anchor="middle" font-size="18" font-weight="700">Attention output</text>
-<text x="980" y="116" text-anchor="middle" font-size="16">Weights × V → output projection</text>
+<text x="980" y="92" text-anchor="middle" font-size="18" font-weight="700">注意力输出</text>
+<text x="980" y="116" text-anchor="middle" font-size="16">权重 × V → 输出投影</text>
 <text x="980" y="140" text-anchor="middle" font-size="16">[B,T,H]</text>
 <path d="M190 102 H220" fill="none" stroke="#245880" stroke-width="2.5" marker-end="url(#detail-causal-self-attention-and-mlp-data-flow-attention-block-title-flow)"/>
 <path d="M340 102 H355 V57 H380" fill="none" stroke="#245880" stroke-width="2.5" marker-end="url(#detail-causal-self-attention-and-mlp-data-flow-attention-block-title-flow)"/>
@@ -30,25 +30,25 @@
 <path d="M765 110 H820" fill="none" stroke="#245880" stroke-width="2.5" marker-end="url(#detail-causal-self-attention-and-mlp-data-flow-attention-block-title-flow)"/>
 <path d="M530 207 H970 V160" fill="none" stroke="#245880" stroke-width="2.5" marker-end="url(#detail-causal-self-attention-and-mlp-data-flow-attention-block-title-flow)"/>
 <rect x="125" y="340" width="230" height="95" rx="10" fill="#fff7e7" stroke="#245880"/>
-<text x="240" y="381.5" text-anchor="middle" font-size="18" font-weight="700">Add x</text>
-<text x="240" y="405.5" text-anchor="middle" font-size="16">y = x + attention output</text>
+<text x="240" y="381.5" text-anchor="middle" font-size="18" font-weight="700">残差相加 x</text>
+<text x="240" y="405.5" text-anchor="middle" font-size="16">y = x + 注意力输出</text>
 <rect x="425" y="340" width="140" height="95" rx="10" fill="#eef5fc" stroke="#245880"/>
-<text x="495" y="393.5" text-anchor="middle" font-size="18" font-weight="700">Norm</text>
+<text x="495" y="393.5" text-anchor="middle" font-size="18" font-weight="700">归一化</text>
 <rect x="640" y="340" width="235" height="95" rx="10" fill="#eef8f2" stroke="#245880"/>
 <text x="757.5" y="369.5" text-anchor="middle" font-size="18" font-weight="700">MLP</text>
-<text x="757.5" y="393.5" text-anchor="middle" font-size="16">Expand → activation/gate</text>
-<text x="757.5" y="417.5" text-anchor="middle" font-size="16">Project back to H</text>
+<text x="757.5" y="393.5" text-anchor="middle" font-size="16">升维 → 激活/门控</text>
+<text x="757.5" y="417.5" text-anchor="middle" font-size="16">投影回维度 H</text>
 <rect x="950" y="340" width="180" height="95" rx="10" fill="#fff7e7" stroke="#245880"/>
-<text x="1040" y="381.5" text-anchor="middle" font-size="18" font-weight="700">Add y</text>
-<text x="1040" y="405.5" text-anchor="middle" font-size="16">Block output</text>
+<text x="1040" y="381.5" text-anchor="middle" font-size="18" font-weight="700">残差相加 y</text>
+<text x="1040" y="405.5" text-anchor="middle" font-size="16">解码器块输出</text>
 <path d="M980 160 V275 H240 V340" fill="none" stroke="#245880" stroke-width="2.5" marker-end="url(#detail-causal-self-attention-and-mlp-data-flow-attention-block-title-flow)"/>
-<text x="590" y="265" text-anchor="middle" font-size="16" fill="#52626b">Projected attention result</text>
+<text x="590" y="265" text-anchor="middle" font-size="16" fill="#52626b">经输出投影后的注意力结果</text>
 <path d="M105 145 V388 H125" fill="none" stroke="#86500e" stroke-width="2.5" marker-end="url(#detail-causal-self-attention-and-mlp-data-flow-attention-block-title-flow)"/>
 <text x="65" y="312" text-anchor="middle" font-size="16" fill="#52626b">x</text>
 <path d="M355 387 H425" fill="none" stroke="#245880" stroke-width="2.5" marker-end="url(#detail-causal-self-attention-and-mlp-data-flow-attention-block-title-flow)"/>
 <path d="M565 387 H640" fill="none" stroke="#245880" stroke-width="2.5" marker-end="url(#detail-causal-self-attention-and-mlp-data-flow-attention-block-title-flow)"/>
 <path d="M875 387 H950" fill="none" stroke="#245880" stroke-width="2.5" marker-end="url(#detail-causal-self-attention-and-mlp-data-flow-attention-block-title-flow)"/>
 <path d="M385 387 V510 H1040 V435" fill="none" stroke="#86500e" stroke-width="2.5" marker-end="url(#detail-causal-self-attention-and-mlp-data-flow-attention-block-title-flow)"/>
-<text x="705" y="540" text-anchor="middle" font-size="16" fill="#52626b">Residual y bypasses norm and MLP</text>
-<text x="600" y="601" text-anchor="middle" font-size="16" fill="#52626b">Attention mixes allowed positions; the MLP transforms features independently at each position.</text>
+<text x="705" y="540" text-anchor="middle" font-size="16" fill="#52626b">残差 y 绕过归一化层与 MLP</text>
+<text x="600" y="601" text-anchor="middle" font-size="16" fill="#52626b">注意力机制混合允许访问的位置信息；MLP 在每个位置独立变换特征。</text>
 </svg>

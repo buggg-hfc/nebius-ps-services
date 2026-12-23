@@ -1,14 +1,14 @@
-# Lab 05: Establish the optimization platform contract
+# Lab 05: 建立优化平台基准契约
 
-An optimization comparison is interpretable only when the execution platform is known and functioning. This lab verifies the advanced two-node H100 fabric used by the distributed exercises, including rank placement and a known collective result.
+只有当底层执行平台状态明确且运转正常时，性能优化对比才具有可解释性。本实验验证后续分布式优化练习所使用的双节点 H100 高级互联网络，包括 Rank 排布与已知结果的集合通信校验。
 
 ## Run
 
 ```bash
-# Normal execution
+# 常规执行
 sbatch slurm/05_transport_readiness.sbatch --workload small
 
-# Optional profiling
+# 可选性能剖析
 sbatch slurm/05_transport_readiness.sbatch --workload small --profiler all
 ```
 
@@ -19,4 +19,4 @@ sacct -j <JOB_ID> --format=JobID,State,ExitCode
 cat results/05_transport_readiness/jobs/<JOB_ID>/result.json
 ```
 
-Preflight separates platform readiness from application performance.
+预检机制将平台硬件就绪问题与上层应用性能表现清晰隔离。

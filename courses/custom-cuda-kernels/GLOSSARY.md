@@ -1,74 +1,74 @@
-# Glossary
+# 术语表
 
-- **Aliasing** — Two pointers or tensor views referring to overlapping storage; it changes safe read/write ordering.
-- **Atomic update** — An indivisible update to a memory location at the operation’s supported scope; it does not establish arbitrary ordering for other memory accesses.
-- **Bank conflict** — Serialization when lanes access different words in the same bank; supported same-word broadcasts are not bank conflicts.
-- **Barrier** — A synchronization point that coordinates participating threads and the memory visibility guaranteed by that primitive and scope.
-- **Block** — A group of CUDA threads scheduled together on one streaming multiprocessor; a block does not split across SMs.
-- **Boundary handling** — Rules for safe and correct computation where a neighborhood or tile extends beyond the input.
-- **Bounds mask** — A condition that excludes out-of-range elements from a load, store or computation, especially in a partial tile.
-- **CCCL** — CUDA Core Compute Libraries; NVIDIA’s collection including Thrust, CUB and libcu++ for CUDA C++ programming.
-- **CMake** — A build-system generator used here to configure CUDA targets and produce their build files.
-- **Coalescing** — Combining warp memory requests into efficient transactions.
-- **Compute Sanitizer** — NVIDIA’s CUDA correctness tools for detecting supported memory-access, initialization, synchronization and shared-memory hazards.
-- **Constant memory** — CUDA device memory read through a dedicated cache; uniform addresses across a warp can use broadcast, while different addresses can require separate requests.
-- **Cooperative Groups** — A CUDA C++ programming model for defining groups of threads and coordinating work within those groups.
-- **CTest** — CMake's test driver, used here to run the checks registered by the build.
-- **CUB** — CUDA C++ library of tuned parallel primitives.
-- **CUDA event** — A marker recorded in a CUDA stream to track completion or establish dependencies; timing-enabled events also record timestamps for elapsed-time measurement.
-- **CUDA stream** — An ordered sequence of device operations; callers must respect dependencies across streams and buffer lifetimes until completion.
-- **CUDA Tile** — NVIDIA's tile-based GPU programming approach, in which the compiler maps tile operations to hardware; this course treats CUDA Tile C++ as an optional toolchain-dependent lesson.
-- **CUTLASS** — CUDA Templates for Linear Algebra Subroutines; templates for high-performance linear algebra and fused epilogues.
-- **DCGM** — NVIDIA Data Center GPU Manager; provides GPU health and telemetry facilities.
-- **Distributed shared memory** — Cluster-scoped access to the shared-memory regions of cooperating thread blocks.
-- **Epilogue** — Work applied to matrix-accumulation results before final storage.
-- **Epsilon** — Small positive stabilizer added before the RMSNorm inverse square root.
-- **FMA** — Fused multiply-add, a × b + c with one final rounding; conventionally counted as two FLOPs.
-- **FP32** — 32-bit floating point; the input, accumulator and output types must be stated separately when evaluating a kernel.
-- **Fusion** — Combining operations so intermediate traffic or launch overhead is reduced.
-- **GEMM** — General matrix multiplication, commonly including alpha/beta scaling of the product and existing output.
-- **Grid-stride loop** — Indexing pattern in which each thread processes elements separated by the total grid width.
-- **Halo** — Neighboring input values outside a tile's output region needed for a stencil's boundary outputs.
-- **HBM** — High-bandwidth memory; the GPU's large off-chip device memory, distinct from registers and shared memory.
-- **Host / device** — The CPU-side program and the GPU-side execution environment; CUDA applications normally use both.
-- **Host-facing API** — The callable interface through which a consumer supplies data, shapes and an execution stream to a GPU implementation.
-- **ILP** — Instruction-level parallelism; independent instructions within one thread that can make progress without waiting on one another’s results.
-- **Initcheck** — Compute Sanitizer’s checker for reads of uninitialized device global memory.
-- **Kernel** — A device function launched as a grid of thread blocks; a library API may launch several kernels and is not itself necessarily one kernel.
-- **Layout** — The mapping from logical tensor indices to storage addresses.
-- **Leading dimension** — The physical stride used to reach the next matrix row or column under the selected layout.
-- **Maintained library** — A supported implementation such as cuBLAS, cuDNN, CUB/CCCL or CUTLASS that should be evaluated before owning a custom implementation.
-- **Memcheck** — Compute Sanitizer’s checker for memory-access errors such as out-of-bounds or misaligned accesses, with allocation/leak diagnostics.
-- **NaN** — Not a number; a floating-point value representing an undefined numerical result, such as `0/0`.
-- **Nsight Compute** — A kernel profiler used for selected-kernel metrics, including roofline, traffic, instruction, scheduler, stall, and occupancy evidence.
-- **Nsight Systems** — A system profiler used to inspect the temporal relationship among CPU work, CUDA APIs, kernels, copies, synchronization, NVTX ranges, and communication.
-- **Numerical tolerance** — The allowed difference between a computed result and its correctness reference.
-- **`nvcc`** — NVIDIA's CUDA compiler driver, which coordinates compilation of CUDA source and host code.
-- **NVTX** — NVIDIA Tools Extension Library, an annotation API for named markers and ranges; it does not synchronize or time GPU work by itself.
-- **Occupancy** — Active resident warps divided by the SM's maximum resident-warps limit, constrained by block resources; not a speed score.
-- **Pipeline stage** — One shared-memory buffer and synchronization state used while alternating asynchronous production and computation.
-- **PTX / SASS** — Parallel Thread Execution, an intermediate GPU instruction representation / target-specific machine instructions.
-- **PTXAS** — CUDA assembler component that produces target device code and compiler resource reports.
-- **PyTorch Profiler** — The framework profiler that attributes CPU and CUDA activity, calls, shapes, memory, and stacks to PyTorch operators.
-- **Racecheck** — Compute Sanitizer’s checker for shared-memory data-access hazards; it is not a general proof of race freedom.
-- **RAII** — Resource Acquisition Is Initialization; C++ resource ownership and cleanup tied to an object’s lifetime, which must outlast asynchronous uses of that resource.
-- **Reduction** — Combining a collection of values into a smaller result, such as a sum.
-- **Register spill** — Compiler placement of thread-local values into local memory.
-- **ReLU** — Rectified linear unit; an element-wise activation that returns the larger of zero and its input.
-- **RMSNorm** — Normalization by root mean square, followed by learned scaling, without subtracting the mean.
-- **Shared memory** — Explicitly managed, block-scoped on-chip storage; on H100 its capacity shares a physical resource with L1, so it is not an extra serial cache level.
-- **SIMT** — Single instruction, multiple threads; warp instructions operate on participating lanes with per-thread values.
-- **SM** — Streaming multiprocessor, the GPU unit that schedules warps and contains registers, shared memory, and execution resources.
-- **SM90** — Baseline compute capability 9.0 target used for H100; future-device compatibility still depends on the included PTX/cubin and the CUDA compatibility contract.
-- **SM90a** — Architecture-accelerated Hopper target with non-forward-compatible features.
-- **Source package** — Source, headers, build instructions, tests and licensing that allow a consumer to build an implementation for a documented toolchain and GPU target.
-- **Stencil** — An operation that computes each output using a local neighborhood of input values.
-- **Synccheck** — Compute Sanitizer’s checker for invalid uses of supported synchronization primitives.
-- **Synchronization** — A dependency or wait that ensures required work has completed before dependent work proceeds.
-- **Tail wave** — A final partially filled grid wave; its idle fraction depends on the remaining blocks and resource-limited capacity.
-- **Tensor Core** — Specialized matrix-multiply-accumulate hardware used only when the operation and generated kernel select a supported path.
-- **Thread-block cluster** — A group of thread blocks guaranteed to be co-scheduled on one GPC, supporting cluster synchronization and distributed shared memory on Hopper.
-- **Tile** — A smaller region of data handled cooperatively by an implementation.
-- **TMA** — Tensor Memory Accelerator, Hopper hardware that moves supported tensor regions asynchronously using a descriptor that specifies their layout and dimensions.
-- **Warp** — 32 CUDA threads scheduled as an execution group on current NVIDIA GPUs covered by this course.
-- **Warp shuffle** — Direct register exchange among participating lanes in one warp, with an explicit participation mask, matching calls by named non-exited threads, and valid participating source lanes.
+- **Aliasing（指针别名）** — 两个指针或张量视图指向相互重叠的存储区域，从而影响安全的读写重排顺序。
+- **Atomic update（原子更新）** — 在原语支持的作用域内对同一内存位置执行的不可分割“读-改-写”操作；它不保证其他内存访问的任意排序关系。
+- **Bank conflict（存储体冲突）** — 同一 Warp 中不同线程访问同一共享内存 Bank 中的不同字地址时引发的访存串行化；受支持的同字广播访问不构成 Bank 冲突。
+- **Barrier（同步屏障）** — 用于协调所有参与线程执行进度，并在对应原语和作用域内建立内存可见性保证的同步点。
+- **Block（线程块）** — 共同调度到单个流多处理器（SM）上执行的一组 CUDA 线程；单个线程块不会被拆分到多个 SM 上运行。
+- **Boundary handling（边界处理）** — 当邻域或分块超出输入数组有效范围时，确保计算既无越界访问又符合数学语义的规则。
+- **Bounds mask（边界掩码）** — 用于在加载、存储或计算中排除越界元素的条件判断，尤其常见于末尾不完整分块。
+- **CCCL** — CUDA Core Compute Libraries；NVIDIA 面向 CUDA C++ 编程提供的核心计算库集合，包含 Thrust、CUB 与 libcu++。
+- **CMake** — 构建系统生成器，本课程用于配置 CUDA 编译目标并生成底层构建文件。
+- **Coalescing（合并访存）** — 硬件将同一 Warp 内各线程发出的相邻内存请求合并为更少、更高效全局内存事务的机制。
+- **Compute Sanitizer** — NVIDIA 提供的 CUDA 正确性诊断工具套件，用于检测受支持的访存错误、未初始化读取、同步缺陷与共享内存数据冒险。
+- **Constant memory（常量内存）** — 经由专用只读缓存访问的 CUDA 设备存储空间；Warp 内访问同一地址可高效广播，访问不同地址则需拆分服务。
+- **Cooperative Groups（协作组）** — 用于在 CUDA C++ 中显式定义线程分组并执行组内同步与协作操作的编程模型。
+- **CTest** — CMake 配套测试驱动器，本课程用于执行构建系统注册的各项校验测试。
+- **CUB** — 经过高度调优的 CUDA C++ 并行基础原语库。
+- **CUDA event（CUDA 事件）** — 记录在 CUDA Stream 中的标记，用于追踪任务完成状态或建立跨流依赖；启用计时功能时还可用于测量设备端耗时。
+- **CUDA stream（CUDA 流）** — 设备端操作的有序执行队列；调用方必须妥善维护跨流依赖，并确保缓冲区生命周期长于所有异步使用该缓冲区的操作。
+- **CUDA Tile** — NVIDIA 面向分块的 GPU 编程方法，由编译器将分块级操作映射到底层硬件；本课程将 CUDA Tile C++ 作为依赖特定工具链的可选专题课。
+- **CUTLASS** — CUDA Templates for Linear Algebra Subroutines；面向高性能线性代数与融合后处理（Epilogue）的可组合 CUDA C++ 模板库。
+- **DCGM** — NVIDIA Data Center GPU Manager；用于提供 GPU 健康状态监测与遥测采集的工具套件。
+- **Distributed shared memory（分布式共享内存）** — 允许同一线程块集群内的协作线程块跨块访问彼此共享内存区域的 Hopper 级存储机制。
+- **Epilogue（后处理）** — 在矩阵乘法累加结果最终写回显存之前施加的输出变换，如缩放、加偏置与激活函数。
+- **Epsilon** — 在 RMSNorm 求倒数平方根前加入分母的极小正常数，用于防止除零并稳定数值。
+- **FMA（融合乘加）** — 仅在末尾执行一次舍入的 `a × b + c` 运算；按惯例计作 2 次浮点运算（2 FLOPs）。
+- **FP32** — 32 位单精度浮点数；评估核函数时须分别明确输入、累加器与输出各自的数据类型。
+- **Fusion（算子融合）** — 将多个连续运算合并执行以减少中间显存流量或核函数启动开销的技术。
+- **GEMM（通用矩阵乘法）** — General Matrix Multiplication，通常包含对矩阵乘积与已有输出矩阵的 `alpha`/`beta` 缩放累加。
+- **Grid-stride loop（网格跨步循环）** — 让每个线程以整个网格的总线程数为步长循环处理多个元素的索引模式。
+- **Halo（光环区）** — 位于模板计算分块输出区域外侧、但计算边缘输出仍必需的相邻输入元素。
+- **HBM（高带宽显存）** — High-Bandwidth Memory；GPU 的大容量片外设备显存，与片上寄存器和共享内存分属不同存储层级。
+- **Host / device（主机端 / 设备端）** — 分别指 CPU 侧控制程序与 GPU 侧执行环境；典型 CUDA 应用由二者协同构成。
+- **Host-facing API（主机端接口）** — 供外部调用方向 GPU 实现传递数据指针、张量形状与执行 Stream 的可调用接口契约。
+- **ILP（指令级并行）** — Instruction-Level Parallelism；单个线程内互不依赖未完成结果的多条指令得以并行推进的并行度。
+- **Initcheck** — Compute Sanitizer 中用于捕获读取未初始化设备全局显存行为的检查器。
+- **Kernel（核函数）** — 以线程块网格形式在 GPU 上启动执行的设备函数；单个算子库 API 内部可能启动多个核函数，不能简单等同于单一核函数。
+- **Layout（内存布局）** — 从逻辑张量索引到线性物理存储地址的映射规则。
+- **Leading dimension（主维跨距）** — 在选定行主序或列主序布局下，访问相邻行或相邻列所需的物理存储步距。
+- **Maintained library（受维护算子库）** — 如 cuBLAS、cuDNN、CUB/CCCL 或 CUTLASS 等持续维护的成熟实现，在决定自研自定义核函数前应优先评估。
+- **Memcheck** — Compute Sanitizer 中用于检测越界访问、未对齐访问等访存错误及内存分配泄漏诊断的检查器。
+- **NaN** — Not a Number（非数字）；表示未定义数值运算结果（如 `0/0`）的特殊浮点值。
+- **Nsight Compute** — 面向单个选定核函数的深度性能剖析器，提供 Roofline、访存流量、指令混合、调度器停顿与占用率等硬件证据。
+- **Nsight Systems** — 系统级性能剖析器，用于检视 CPU 工作、CUDA API、核函数、内存拷贝、同步、NVTX 区间与分布式通信之间的时序关系。
+- **Numerical tolerance（数值容差）** — 计算输出与正确性参考答案之间契约允许的最大误差界限。
+- **`nvcc`** — NVIDIA 的 CUDA 编译器驱动，负责统筹编译 CUDA 设备源码与主机端代码。
+- **NVTX** — NVIDIA Tools Extension Library；用于在时间线上添加命名标记与区间的注释库，本身不执行同步也不计入硬件计时。
+- **Occupancy（占用率）** — 单个 SM 上活跃驻留 Warp 数与其最大可驻留 Warp 上限之比，受单块资源消耗制约；它并非性能评分。
+- **Pipeline stage（流水线阶段）** — 在异步数据搬运与计算交替推进过程中使用的一组共享内存缓冲区及其配套同步状态。
+- **PTX / SASS** — 分别指 Parallel Thread Execution（设备端中间虚拟指令集）与目标 GPU 架构专属的底层机器指令集。
+- **PTXAS** — CUDA PTX 汇编器组件，负责生成目标设备机器码并输出编译器静态资源使用报告。
+- **PyTorch Profiler** — 框架级剖析器，可将 CPU 与 CUDA 活动、调用次数、张量形状、显存变化与调用栈归因到具体 PyTorch 算子。
+- **Racecheck** — Compute Sanitizer 中用于检测共享内存数据访问冒险的检查器；通过检查并不构成通用无竞态的数学证明。
+- **RAII（资源获取即初始化）** — Resource Acquisition Is Initialization；将 C++ 资源所有权与自动释放绑定到对象生命周期的惯用法，但所有权对象仍须存活至所有异步使用结束。
+- **Reduction（归约）** — 将一组大量输入值合并为更少输出值（如求和或求极值）的并行运算。
+- **Register spill（寄存器溢出）** — 编译器因寄存器容量不足或动态索引需求，将线程局部值放入以显存为后备的局部内存中的现象。
+- **ReLU（线性整流单元）** — Rectified Linear Unit；逐元素返回零与输入两者较大值的激活函数。
+- **RMSNorm（均方根归一化）** — 按向量元素的均方根进行缩放并乘以学习权重的归一化算子，不执行去均值操作。
+- **Shared memory（共享内存）** — 由程序显式管理、作用域为单个线程块的片上高速存储；在 H100 上与 L1 缓存共享同一片物理 SRAM，并非串联其外的额外缓存层。
+- **SIMT（单指令多线程）** — Single Instruction, Multiple Threads；Warp 内同一条指令同时作用于多个参与线程通道并操作各自私有数据。
+- **SM（流多处理器）** — Streaming Multiprocessor；GPU 中负责调度 Warp 并集成寄存器文件、共享内存与计算管线的核心处理单元。
+- **SM90** — 面向 H100 的基础计算能力 9.0 编译目标；面向未来架构的兼容性仍取决于产物内嵌的 PTX/cubin 与 CUDA 兼容契约。
+- **SM90a** — 启用 Hopper 架构加速特性的专属编译目标，所启用特性不保证对后续架构向前兼容。
+- **Source package（源码包）** — 包含源代码、头文件、构建说明、测试用例与许可证的交付物，允许调用方按文档化工具链与目标 GPU 自行编译。
+- **Stencil（模板计算）** — 依据每个输出点周围局部邻域输入值计算结果的数值算子。
+- **Synccheck** — Compute Sanitizer 中用于检测受支持同步原语非法用法的检查器。
+- **Synchronization（同步）** — 确保前置工作已经完成后才允许依赖方继续执行的等待或事件依赖机制。
+- **Tail wave（尾波次）** — 网格末尾未填满全部 SM 驻留槽位的不完整执行波次；其算力闲置比例取决于剩余线程块数与单卡资源驻留上限。
+- **Tensor Core** — 专用的矩阵乘累加硬件单元，仅当算子形态与生成的机器码命中受支持通路时才会被启用。
+- **Thread-block cluster（线程块集群）** — Hopper 架构中保证协同调度到同一个 GPC 上的一组线程块，支持集群级同步与分布式共享内存。
+- **Tile（分块）** — 由一组线程协作加载、计算与写回的较小数据子区域。
+- **TMA（张量内存加速器）** — Tensor Memory Accelerator；Hopper 引入的硬件引擎，可依据描述布局与维度的张量描述符异步搬运张量区域。
+- **Warp（线程束）** — 本课程涵盖的现行 NVIDIA GPU 上作为基本调度与执行单元的 32 个 CUDA 线程组合。
+- **Warp shuffle（线程束洗牌）** — 同一 Warp 内参与通道之间直接交换寄存器值的原语，要求显式提供参与掩码、所有被点名且未退出线程执行匹配调用且源通道有效参与。

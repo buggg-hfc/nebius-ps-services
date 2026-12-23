@@ -1,35 +1,25 @@
 # Where to Go Next
 
-Choose an optional direction that matches the work you want to do next.
+根据你接下来想开展的工作，可以选择以下任意延伸方向：
 
-- **Continue with a GPU course**
+- **继续学习 GPU 系列课程**
 
-  Use the course switcher to read GPU Performance Tools, then
-  [PyTorch for GPU Performance Engineering](../pytorch-gpu-performance-engineering/index.html)
-  before GPU Fundamentals.
-  The tools reference introduces the profiler commands and evidence used in labs.
-  When you choose to run a practical lab, follow
-  [Lab Preparation](../lab-guide.html#lab-preparation) for the single setup command
-  and completion summary. Use the owning course's lab guides for exact resource
-  requests and performance investigations.
-  This introduction explains the scheduler behavior behind those commands.
+  在学习《GPU 基础》之前，可先通过课程切换器阅读《GPU 性能工具参考》，再阅读
+  [《PyTorch GPU 性能工程基础》](../pytorch-gpu-performance-engineering/index.html)。
+  工具参考课会介绍实验中用到的性能剖析命令与证据判读方式。
+  当你准备动手运行实操实验时，请参照
+  [实验准备（Lab Preparation）](../lab-guide.html#lab-preparation) 完成一键初始化和完成汇总检查，并按各门课程自己的实验指南设置准确的资源申请和性能分析步骤。
+  本导论课正是为了解释那些命令背后的调度器行为。
 
-- **Explore job arrays**
+- **探索作业数组（Job Arrays）**
 
-  For larger collections of similar independent jobs, study Slurm job arrays:
-  an array associates indexed instances with one submission, and a concurrency
-  limit bounds simultaneous execution. Ask how input selection and output naming
-  must change so instances do not overwrite one another.
+  若需要批量运行大量相似且相互独立的作业，可以进一步学习 Slurm 作业数组（job arrays）：
+  一个作业数组只需一次提交即可关联多个带索引的作业实例，并支持用并发上限控制同时运行的数量。思考：为了避免不同实例互相覆盖文件，输入选择和输出文件命名应该如何设计？
 
-- **Coordinate dependent jobs**
+- **编排依赖作业（Dependent Jobs）**
 
-  For pipelines, study Slurm dependencies: a downstream job can wait for an
-  upstream outcome instead of using a shell polling loop. Ask when successful
-  process exit is sufficient and when an application artifact must also be checked.
+  对于多阶段流水线任务，可以学习 Slurm 作业依赖（dependencies）：让下游作业等待上游作业的结果，而不是自己写 Shell 轮询死循环。思考：什么情况下上游进程正常退出就足够作为触发条件，什么情况下还必须额外核验产物文件？
 
-- **Read the administrator references**
+- **阅读管理员参考资料**
 
-  For cluster administrators, the versioned Soperator API and Helm chart sources
-  explain deployment options and reconciliation. Reading them does not require
-  changing a cluster. Keep user job investigation separate from administrative
-  changes to workers, partitions or accounts. Public references follow below.
+  面向集群管理员，带有版本号的 Soperator API 和 Helm Chart 源码详细解释了部署选项和调谐机制。阅读它们并不需要改动线上集群。请始终将“普通用户的作业排查”与“对工作节点、分区或账户的管理变更”区分开来。下方的官方参考资料可直接深入查阅。

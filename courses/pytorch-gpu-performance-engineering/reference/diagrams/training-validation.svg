@@ -1,39 +1,39 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 874" role="img" aria-labelledby="pt-training-validation-title pt-training-validation-desc" style="max-width: 390px; margin-inline: auto">
-  <title id="pt-training-validation-title">Train on batches, then validate after each epoch</title>
-  <desc id="pt-training-validation-desc">For every epoch, select training behavior and record forward calculations. Each training batch produces predictions and a loss against known targets; backward computes gradients and the optimizer updates weights and biases. After all training batches, select evaluation behavior and inference mode. Predict on separate validation inputs, compare with known targets and report loss without updating parameters. Repeat training for the next epoch.</desc>
+  <title id="pt-training-validation-title">按批次训练，每个周期结束后执行验证</title>
+  <desc id="pt-training-validation-desc">每个训练周期开始时先启用训练模式并记录前向计算。每个训练批次产生预测并与已知标签计算损失，随后反向传播求梯度并由优化器更新权重与偏置。遍历完所有训练批次后，切换到评估模式与推理模式，在独立的验证批次上预测并与已知标签对比报告损失，但不更新参数。接着进入下一周期重新开始训练。</desc>
   <defs><marker id="pt-training-validation-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M1 1 L7 4 L1 7" fill="none" stroke="#206757" stroke-width="1.8" /></marker></defs>
   <g font-family="system-ui, -apple-system, Segoe UI, sans-serif" text-anchor="middle">
-    <text x="170" y="27" font-size="22" fill="#24343d">Repeat for each epoch</text>
+    <text x="170" y="27" font-size="21" fill="#24343d">对每个训练周期重复以下流程</text>
     <rect x="16" y="47" width="308" height="116" rx="12" fill="#eef5fc" stroke="#245880" stroke-width="2" />
     <text x="170" y="77" font-size="22" fill="#245880" font-family="ui-monospace, monospace" font-weight="700">model.train()</text>
-    <text x="170" y="108" font-size="20" fill="#24343d">Dropout active</text>
-    <text x="170" y="140" font-size="20" fill="#24343d">Record for backward</text>
+    <text x="170" y="108" font-size="19" fill="#24343d">开启 Dropout</text>
+    <text x="170" y="140" font-size="19" fill="#24343d">记录前向计算以供反向传播</text>
     <path d="M170 165 V186" stroke="#206757" stroke-width="2" fill="none" marker-end="url(#pt-training-validation-arrow)" />
     <rect x="16" y="190" width="308" height="66" rx="12" fill="#eef5fc" stroke="#245880" stroke-width="2" />
-    <text x="170" y="218" font-size="20" fill="#24343d">Training batch → model</text>
-    <text x="170" y="244" font-size="20" fill="#24343d">Predictions</text>
+    <text x="170" y="218" font-size="19" fill="#24343d">训练批次 → 模型前向</text>
+    <text x="170" y="244" font-size="19" fill="#24343d">产出预测值</text>
     <path d="M170 258 V279" stroke="#206757" stroke-width="2" fill="none" marker-end="url(#pt-training-validation-arrow)" />
     <rect x="16" y="283" width="308" height="65" rx="12" fill="#eef5fc" stroke="#245880" stroke-width="2" />
-    <text x="170" y="311" font-size="20" fill="#24343d">Compare with known targets</text>
-    <text x="170" y="337" font-size="20" fill="#24343d">Loss</text>
+    <text x="170" y="311" font-size="19" fill="#24343d">与已知标签对比</text>
+    <text x="170" y="337" font-size="19" fill="#24343d">计算损失</text>
     <path d="M170 350 V371" stroke="#206757" stroke-width="2" fill="none" marker-end="url(#pt-training-validation-arrow)" />
     <rect x="16" y="375" width="308" height="90" rx="12" fill="#eef5fc" stroke="#245880" stroke-width="2" />
-    <text x="170" y="403" font-size="20" fill="#24343d">Backward → gradients</text>
-    <text x="170" y="429" font-size="20" fill="#24343d">Optimizer updates</text>
-    <text x="170" y="455" font-size="20" fill="#24343d">weights + biases</text>
-    <text x="170" y="496" font-size="19" fill="#24343d">Repeat for all training batches</text>
+    <text x="170" y="403" font-size="19" fill="#24343d">反向传播 → 计算梯度</text>
+    <text x="170" y="429" font-size="19" fill="#24343d">优化器更新</text>
+    <text x="170" y="455" font-size="19" fill="#24343d">权重 + 偏置</text>
+    <text x="170" y="496" font-size="18" fill="#24343d">遍历完所有训练批次</text>
     <path d="M170 508 V528" stroke="#206757" stroke-width="2" fill="none" marker-end="url(#pt-training-validation-arrow)" />
     <rect x="16" y="532" width="308" height="119" rx="12" fill="#eef8f2" stroke="#206757" stroke-width="2" />
     <text x="170" y="561" font-size="22" fill="#206757" font-family="ui-monospace, monospace" font-weight="700">model.eval()</text>
     <text x="170" y="590" font-size="20" fill="#206757" font-family="ui-monospace, monospace" font-weight="700">torch.inference_mode()</text>
-    <text x="170" y="617" font-size="20" fill="#24343d">Dropout inactive</text>
-    <text x="170" y="641" font-size="20" fill="#24343d">No backward recording</text>
+    <text x="170" y="617" font-size="19" fill="#24343d">关闭 Dropout</text>
+    <text x="170" y="641" font-size="19" fill="#24343d">不记录反向传播图</text>
     <path d="M170 653 V674" stroke="#206757" stroke-width="2" fill="none" marker-end="url(#pt-training-validation-arrow)" />
     <rect x="16" y="678" width="308" height="130" rx="12" fill="#eef8f2" stroke="#206757" stroke-width="2" />
-    <text x="170" y="705" font-size="20" fill="#24343d">For each validation batch:</text>
-    <text x="170" y="733" font-size="20" fill="#24343d">Inputs → model → predictions</text>
-    <text x="170" y="761" font-size="20" fill="#24343d">Compare with known targets</text>
-    <text x="170" y="790" font-size="20" fill="#24343d">Report loss; keep weights</text>
-    <text x="170" y="846" font-size="19" fill="#24343d">Next epoch: start training again</text>
+    <text x="170" y="705" font-size="19" fill="#24343d">对每个验证批次：</text>
+    <text x="170" y="733" font-size="19" fill="#24343d">输入 → 模型 → 预测值</text>
+    <text x="170" y="761" font-size="19" fill="#24343d">与已知标签对比</text>
+    <text x="170" y="790" font-size="19" fill="#24343d">报告损失；权重保持不变</text>
+    <text x="170" y="846" font-size="18" fill="#24343d">下一周期：重新进入训练</text>
   </g>
 </svg>

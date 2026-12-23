@@ -1,90 +1,90 @@
-# Glossary
+# 术语表
 
-- **Activation checkpointing** — Discarding selected forward activations and recomputing them during backward to trade compute for memory.
-- **AdamW** — An adaptive optimizer that tracks moving averages of gradients and squared gradients while applying weight decay separately from the gradient-based update.
-- **Attention mask** — A rule selecting which token positions may attend to which others, such as blocking future tokens or separating packed examples.
-- **Autocast** — PyTorch's operation-specific choice of computation dtype inside a mixed-precision region; it does not uniformly convert every operation to the same dtype.
-- **Autograd** — Automatic differentiation that records operations and computes gradients during the backward pass.
-- **Backward pass** — Propagating loss derivatives through recorded operations to compute gradients for trainable parameters.
-- **BF16** — Bfloat16, a 16-bit floating-point format with a wide exponent range and fewer significand bits than FP32.
-- **Checkpoint** — Saved training state used to restore and continue a computation.
-- **Collation** — Combining individual examples into the batch structure consumed by the model.
-- **Communication hook** — A registered DDP operation that transforms and communicates ready gradient buckets, returning their eventual result.
-- **Context parallelism** — Sharding long sequence context or attention work across ranks to reduce activation pressure, with communication of key/value or partial-attention state.
-- **Cross-entropy** — For a known target token, minus the natural logarithm of its predicted probability; aggregate over valid labels only.
-- **CUDA Graph** — A graph of operations and dependencies that can be instantiated and launched repeatedly. CUDA supports explicit construction and stream capture; these labs use PyTorch capture with its storage and operation constraints.
-- **DCGM** — NVIDIA Data Center GPU Manager; provides GPU health and telemetry facilities.
-- **DDP** — DistributedDataParallel; one model replica per rank with gradient synchronization, commonly by all-reduce.
-- **DP** — Data parallelism: replicas process different examples while synchronizing gradients to preserve the same global optimizer update.
-- **Effective batch** — All examples or tokens contributing to one optimizer update.
-- **Embedding** — A learned vector representation retrieved for a token ID before the model processes the sequence.
-- **EOS** — End-of-sequence token; a signal that may terminate generation, distinct from reaching a length limit.
-- **EP** — Expert parallelism; distributing the experts in a mixture-of-experts model across ranks and routing tokens to their owners.
-- **Epoch** — One complete pass through the training dataset under the declared sampling policy.
-- **Error feedback** — State that carries a previous compression residual into later gradient communication.
-- **Exposed communication** — Communication that remains on the critical path after useful overlap.
-- **FLOP / FLOP/s** — Floating-point operation / floating-point operations per second; a work count and a rate, respectively.
-- **Forward pass** — Computing model outputs from inputs using the current parameters.
-- **FP16** — 16-bit floating point; its limited exponent range can require gradient scaling during training.
-- **FP32** — 32-bit floating point; used here for reference calculations and selected parameter, gradient or optimizer state.
-- **FP8** — Eight-bit floating-point formats used with suitable scaling and supported arithmetic paths.
-- **FSDP2** — PyTorch fully sharded data parallel APIs based on per-parameter sharding, used to distribute parameter, gradient, and optimizer-state storage.
-- **Fusion** — Combining operations so intermediate traffic or launch overhead is reduced.
-- **GELU** — Gaussian error linear unit; a smooth nonlinear activation used in transformer feed-forward layers.
-- **Generalization** — Performance on relevant data not used to fit the evaluated model; lower training loss alone does not establish it.
-- **GQA** — Grouped-query attention; multiple query heads share a smaller set of key/value heads, changing the attention architecture and K/V storage.
-- **Gradient** — The derivative of loss with respect to a parameter, indicating its local sensitivity.
-- **Gradient accumulation** — Summing gradients from multiple microbatches before one optimizer step to increase effective batch size without storing all activations together.
-- **Gradient clipping** — Limiting gradient magnitude, for example by a maximum global norm, before the optimizer update.
-- **Gradient scaling** — Multiplying an FP16 loss before backward, then unscaling gradients before inspection or update, to reduce underflow risk while skipping unsafe updates.
-- **Grouped GEMM** — Grouped general matrix multiplication; executing several matrix products through one grouped implementation, for example to process local experts with fewer separate launches.
-- **GRPO** — Group relative policy optimization; a reinforcement-learning objective using relative rewards within sampled groups. The course's small objective lab is instructional, not a full production recipe.
-- **HBM** — High-bandwidth memory attached to the GPU and used for model state, activations, workspaces, and caches.
-- **HFU** — Hardware FLOP utilization; executed hardware FLOP/s divided by a declared aggregate peak. It can include recomputation or other work that does not increase useful model progress.
-- **Host-to-device transfer** — Copying input bytes from CPU-accessible memory into GPU memory; distinct from submitting the command that starts a kernel.
-- **KL divergence** — Kullback–Leibler divergence, a directional measure of the difference between probability distributions; a sampled estimator is not exact full-policy divergence.
-- **Learning rate** — The step-size factor in an optimizer's update, not a guaranteed rate of useful learning.
-- **Length bucketing** — Grouping examples or requests with similar token lengths to reduce padding while balancing extra batches and launches.
-- **LLM** — Large language model; a model trained to process and generate language tokens.
-- **Logit** — An unnormalized model score for a vocabulary candidate.
-- **LoRA** — Low-rank adaptation, which freezes base weights and trains small low-rank update matrices.
-- **Loss mask** — Labels set to an ignore value so padding or selected prompt positions do not contribute to training loss.
-- **MFU** — Model FLOP utilization; estimated useful model FLOP/s divided by a declared aggregate peak, with the model-FLOP formula and precision denominator disclosed.
-- **Microbatch** — A smaller group of examples processed in one forward/backward pass; several microbatches can accumulate gradients for one optimizer update.
-- **MLP** — Multilayer perceptron; learned linear layers with nonlinear activations that transform each token position’s representation.
-- **MoE** — Mixture of experts; a model layer that routes tokens to a subset of specialized expert networks.
-- **MSE** — Mean squared error; the average squared difference between predictions and targets.
-- **Nsight Compute** — A kernel profiler used for selected-kernel metrics, including roofline, traffic, instruction, scheduler, stall, and occupancy evidence.
-- **Nsight Systems** — A system profiler used to inspect the temporal relationship among CPU work, CUDA APIs, kernels, copies, synchronization, NVTX ranges, and communication.
-- **NVTX** — NVIDIA Tools Extension Library, an annotation API for named markers and ranges; it does not synchronize or time GPU work by itself.
-- **Old policy** — Frozen behavior policy used to sample the rollout whose probability ratios enter the update.
-- **Optimizer** — An update rule, such as SGD or Adam, that uses gradients and possibly stored state to change parameters.
-- **Padding** — Extra positions that make variable-length examples fit a common tensor shape; padded positions must be handled correctly by attention and loss masks.
-- **Parameter / weight** — A learned numeric value that affects a model's output; activations are intermediate values computed from inputs and parameters.
-- **PEFT** — Parameter-efficient fine-tuning; adapting a subset of parameters or added small parameter sets instead of updating every base weight.
-- **Pinned buffer** — Page-locked host memory used for asynchronous host/device transfers; pinning and allocation have costs.
-- **Policy ratio** — exp(new log probability minus old log probability) for a sampled action/token.
-- **PowerSGD** — Low-rank gradient compression for stochastic gradient descent (SGD), with configurable startup, rank, error feedback and warm start.
-- **PP** — Pipeline parallelism; placing different layer ranges on different ranks and scheduling microbatches through the stages.
-- **Prefetch** — Preparing future batches before the consumer requests them.
-- **PyTorch Profiler** — The framework profiler that attributes CPU and CUDA activity, calls, shapes, memory, and stacks to PyTorch operators.
-- **Queue depth** — The number of prepared batches waiting for consumption.
-- **Reference policy** — Separate anchor used by a recipe's divergence penalty; not necessarily the old policy.
-- **RNG** — Random-number generator; its state helps reproduce stochastic operations when saving and restoring training.
-- **RoPE** — Rotary positional embeddings; rotations of query/key components that encode position in attention.
-- **Sequence packing** — Placing multiple examples into less padded storage while preserving boundaries.
-- **SFT** — Supervised fine-tuning on prompt/target or instruction/response examples.
-- **SGD** — Stochastic gradient descent; an optimizer family that updates parameters using gradients estimated from sampled data.
-- **SHARP** — Scalable Hierarchical Aggregation and Reduction Protocol; NVIDIA networking technology that can offload supported reduction work into a qualified fabric.
-- **Softmax** — Transformation of scores into nonnegative probabilities summing to one.
-- **Starvation** — A wait caused by the next required input batch not being ready.
-- **Strong scaling** — Adding ranks while total useful work remains fixed.
-- **TF32** — TensorFloat-32; a reduced-mantissa compute mode for selected FP32 matrix operations on supported NVIDIA hardware, not a tensor storage dtype.
-- **Throughput** — Completed requests or tokens per second for a declared workload and boundary.
-- **Token** — A model’s unit of text representation, mapped to an integer by its tokenizer; it need not be a whole word.
-- **Token-weighted loss** — Loss aggregated by the number of valid labels rather than by equally averaging batches with different valid-token counts.
-- **Tokenization** — Converting text into token IDs using the selected vocabulary and tokenization rules.
-- **TP (tensor parallelism)** — Splitting selected tensor operations within model layers across ranks, requiring communication during inference or training.
-- **Training** — Adjusting model parameters using data and an objective, then checking whether the resulting model generalizes to examples not used for those updates.
-- **Transformer Engine** — NVIDIA library for optimized transformer layers and low-precision recipes.
-- **ZeRO** — Zero Redundancy Optimizer; techniques that partition optimizer states, gradients and, at later stages, parameters across data-parallel ranks.
+- **Activation checkpointing（激活检查点）** — 丢弃选定的前向传播中间激活值并在反向传播期间按需重计算，以额外计算换取显存空间。
+- **AdamW** — 一种自适应优化器，维护梯度与梯度平方的指数移动平均，并将权重衰减独立于基于梯度的自适应更新之外施加。
+- **Attention mask（注意力掩码）** — 决定哪些 Token 位置可以关注哪些其他位置的规则，例如屏蔽未来 Token 或隔离序列打包中的不同样本。
+- **Autocast（自动混合精度上下文）** — PyTorch 在混合精度区域内按算子自动选择计算数据类型的机制；它不会将所有算子统一转换为同一种数据类型。
+- **Autograd（自动微分）** — 记录受支持的前向计算算子并在反向传播阶段自动求导计算梯度的机制。
+- **Backward pass（反向传播）** — 将损失函数的导数沿记录的计算图反向传播，从而算出各可训练参数的梯度。
+- **BF16** — Bfloat16，一种 16 位浮点格式，具有与 FP32 相近的宽指数动态范围和更少的有效尾数位。
+- **Checkpoint（检查点）** — 保存下来的训练状态快照，用于恢复并继续先前的计算过程。
+- **Collation（拼批）** — 将多条独立样本组装成供模型消费的批次张量结构的过程。
+- **Communication hook（通信钩子）** — 注册到 DDP 中的回调操作，负责对就绪的梯度桶执行变换与通信，并返回代表最终结果的异步句柄（Future）。
+- **Context parallelism（上下文并行）** — 将长序列上下文或注意力计算跨 Rank 切分以降低单卡激活显存压力，并在分区间通信交换键/值或局部注意力状态。
+- **Cross-entropy（交叉熵）** — 针对已知目标 Token，取其预测概率的负自然对数；聚合时须仅统计有效标签位置。
+- **CUDA Graph** — 将一组 GPU 操作及其依赖关系实例化并可反复启动的执行图。CUDA 支持显式图构建与流捕获；本课程实验采用 PyTorch 流捕获及其相应的存储与算子约束。
+- **DCGM** — NVIDIA 数据中心 GPU 管理器（Data Center GPU Manager），提供 GPU 健康状态检测与遥测监控能力。
+- **DDP** — DistributedDataParallel（分布式数据并行）；每个 Rank 持有一份完整模型副本，并在反向阶段通过集合通信（常为 All-Reduce）同步梯度。
+- **DP（数据并行）** — Data Parallelism；各模型副本处理不同的数据样本，同时同步梯度以保持完全一致的全局优化器更新。
+- **Effective batch（有效批大小）** — 共同贡献给单次优化器参数更新的全部样本或有效 Token 总量。
+- **Embedding（词嵌入）** — 在模型处理序列之前，通过 Token ID 查表检索出来的可学习向量表示。
+- **EOS** — 序列结束（End-of-sequence）Token；用于指示模型主动终止生成的信号，与触发最大长度截断不同。
+- **EP（专家并行）** — Expert Parallelism；将混合专家（MoE）模型中的各个专家网络分布到不同 Rank 上，并将 Token 路由至其所属专家。
+- **Epoch（轮次）** — 在既定采样策略下完整遍历一次训练数据集的过程。
+- **Error feedback（误差反馈）** — 将上一步梯度压缩遗留的近似残差保存下来并叠加到后续梯度通信中的状态机制。
+- **Exposed communication（暴露通信）** — 扣除与有效计算重叠的部分后，仍然停留在关键路径上拖慢完成时间的通信时长。
+- **FLOP / FLOP/s** — 浮点运算次数 / 每秒浮点运算次数；分别表示计算工作总量与计算速率。
+- **Forward pass（前向传播）** — 使用当前模型参数根据输入计算模型预测输出的过程。
+- **FP16** — 16 位浮点格式；由于指数动态范围较窄，训练期间常需配合梯度缩放（Loss/Gradient Scaling）使用。
+- **FP32** — 32 位浮点格式；在本课程中用于数值参考计算，以及选定的参数、梯度或优化器状态存储。
+- **FP8** — 8 位浮点格式族，需配合适当的缩放策略及受支持的硬件算术路径使用。
+- **FSDP2** — 基于逐参数分片（Per-parameter Sharding）的 PyTorch 第二代全分片数据并行 API，用于将参数、梯度与优化器状态分散存储到各 Rank 上。
+- **Fusion（算子融合）** — 将多个独立算子合并执行，从而减少中间显存读写流量或核函数启动开销。
+- **GELU** — 高斯误差线性单元（Gaussian Error Linear Unit），Transformer 前馈网络中常用的平滑非线性激活函数。
+- **Generalization（泛化能力）** — 模型在未用于拟合该模型的目标评估数据上的表现；仅凭训练损失下降无法证明泛化能力提升。
+- **GQA（分组查询注意力）** — Grouped-Query Attention；多个查询头共享更少数量的键/值头，从而改变注意力结构并缩减 K/V 存储开销。
+- **Gradient（梯度）** — 损失函数相对于某一参数的偏导数，刻画损失对该参数微小变化的局部敏感度。
+- **Gradient accumulation（梯度累积）** — 在执行单次优化器步之前累加多个微批次算出的梯度，从而在不将全部激活同时装入显存的前提下扩大有效批大小。
+- **Gradient clipping（梯度裁剪）** — 在优化器参数更新之前对梯度幅值施加限制（例如按最大全局 L2 范数缩放）。
+- **Gradient scaling（梯度缩放）** — 在 FP16 反向传播前放大损失，并在梯度检查、裁剪或更新前将其等比缩小，以降低下溢风险并跳过非有限更新。
+- **Grouped GEMM（分组矩阵乘）** — Grouped General Matrix Multiplication；通过单一分组核函数实现批量执行多个独立矩阵乘法，例如以更少的核函数启动次数处理本地多个专家。
+- **GRPO** — 组相对策略优化（Group Relative Policy Optimization）；利用同一提示词下采样组内的相对奖励构造更新信号的强化学习目标。本课程的小型目标实验用于教学机制拆解，并非完整生产配方。
+- **HBM（高带宽显存）** — High-Bandwidth Memory；连接在 GPU 芯片旁的设备显存，用于存放模型状态、激活值、工作空间与缓存。
+- **HFU（硬件 FLOP 利用率）** — Hardware FLOP Utilization；实际执行的硬件 FLOP/s 除以声明的聚合硬件算力峰值。它可能包含激活重计算等并不直接增加有效模型进展的额外运算。
+- **Host-to-device transfer（主机到设备传输）** — 将输入数据字节从 CPU 可访问内存拷贝到 GPU 显存的过程；与主机提交核函数启动命令不同。
+- **KL divergence（KL 散度）** — Kullback–Leibler 散度，用于衡量两个概率分布之间差异的非对称度量；基于采样得到的估计值并非精确的全策略散度。
+- **Learning rate（学习率）** — 优化器更新规则中的步长缩放因子，而非有效学习速率的保证。
+- **Length bucketing（长度分桶）** — 将 Token 长度相近的样本或请求归为一组，在减少填充浪费与控制额外批次数及核函数启动之间取得平衡。
+- **LLM（大语言模型）** — Large Language Model；经过训练用于处理和生成语言 Token 序列的模型。
+- **Logit** — 模型针对词表某个候选条目输出的未归一化原始得分。
+- **LoRA（低秩适配）** — Low-Rank Adaptation；冻结底座模型权重并仅训练附加的小型低秩更新矩阵的参数高效微调方法。
+- **Loss mask（损失掩码）** — 将填充位或选定提示词位置的标签设为忽略值，使其不参与训练损失计算与分母统计。
+- **MFU（模型 FLOP 利用率）** — Model FLOP Utilization；估计的有效模型 FLOP/s 除以声明的聚合硬件算力峰值，同时必须披露所用的模型 FLOP 公式与精度分母。
+- **Microbatch（微批次）** — 单次前向/反向传播处理的一小批样本；多个微批次可累积梯度以完成一次优化器更新。
+- **MLP（多层感知机）** — Multilayer Perceptron；由可学习线性层与非线性激活函数构成的前馈网络，对每个 Token 位置的向量独立进行变换。
+- **MoE（混合专家）** — Mixture of Experts；将每个 Token 动态路由至一部分专用专家子网络进行处理的模型层结构。
+- **MSE（均方误差）** — Mean Squared Error；预测值与目标值之差的平方平均值。
+- **Nsight Compute** — 面向选定单个核函数的细粒度性能剖析器，提供 Roofline、显存流量、指令混合、调度器、停顿原因与占用率等硬件证据。
+- **Nsight Systems** — 系统级时间线剖析器，用于审视 CPU 工作、CUDA API 调用、GPU 核函数、内存拷贝、同步、NVTX 区间与分布式通信之间的时序关系。
+- **NVTX** — NVIDIA Tools Extension 库，用于标注命名标记与逻辑区间的注解 API；其本身不会触发 GPU 同步，也不独立执行 GPU 计时。
+- **Old policy（旧策略）** — 生成该批采样轨迹（Rollout）时所使用的冻结行为策略，其输出概率用于构造更新中的策略概率比。
+- **Optimizer（优化器）** — 依据梯度以及可能维护的历史状态来更新模型参数的算法规则，如 SGD 或 AdamW。
+- **Padding（填充）** — 为使变长样本对齐到统一张量形状而补入的额外占位符；填充位置必须由注意力掩码与损失掩码妥善处理。
+- **Parameter / weight（参数 / 权重）** — 影响模型输出的可学习数值；与之相对，激活值是由输入与参数在前向传播中计算出的中间数值。
+- **PEFT（参数高效微调）** — Parameter-Efficient Fine-Tuning；仅适配部分参数或少量新增参数集，而非更新底座模型的全部权重。
+- **Pinned buffer（页锁定缓冲区）** — 供异步主机/设备数据传输使用的锁页主机内存；锁页与分配操作本身存在开销。
+- **Policy ratio（策略概率比）** — 针对采样动作/Token 计算的 `exp(新策略对数概率 - 旧策略对数概率)`。
+- **PowerSGD** — 面向随机梯度下降（SGD）的低秩梯度压缩算法，支持可配置的启动步数、低秩维度、误差反馈与热启动。
+- **PP（流水线并行）** — Pipeline Parallelism；将模型不同区段的网络层放置在不同 Rank 上，并在各阶段之间流水调度微批次。
+- **Prefetch（预取）** — 在消费者（训练循环）发出请求之前提前准备后续批次数据的机制。
+- **PyTorch Profiler** — PyTorch 框架内置剖析器，用于将 CPU 与 CUDA 活动、算子调用、张量形状、显存变化与调用栈归因到具体 PyTorch 算子。
+- **Queue depth（队列深度）** — 当前已准备完毕、在缓冲队列中等待消费的数据批次数。
+- **Reference policy（参考策略）** — 策略优化配方中用于计算散度惩罚项的独立锚点策略；它未必等同于采样所用的旧策略。
+- **RNG（随机数生成器）** — Random-Number Generator；在保存与恢复训练检查点时，保留其内部状态有助于复现 Dropout 等随机操作。
+- **RoPE（旋转位置编码）** — Rotary Positional Embeddings；通过对注意力中的查询与键向量分量施加旋转来编码相对位置信息。
+- **Sequence packing（序列打包）** — 将多条短样本合并放入填充更少的张量存储行中，同时严格维护样本间的语义边界。
+- **SFT（监督微调）** — Supervised Fine-Tuning；基于提示词/目标或指令/回复示范样本进行的微调训练。
+- **SGD（随机梯度下降）** — Stochastic Gradient Descent；利用基于采样数据估计出的梯度来更新参数的优化器家族。
+- **SHARP** — 可扩展分层聚合与归约协议（Scalable Hierarchical Aggregation and Reduction Protocol）；NVIDIA 网络技术，可将受支持的集合归约计算卸载至具备该能力的交换网络架构中。
+- **Softmax** — 将任意实数得分向量转化为非负且总和为 1 的概率分布的归一化变换。
+- **Starvation（数据饥饿）** — 因下一条必需的输入批次未能按时准备就绪而导致加速器空闲等待的现象。
+- **Strong scaling（强扩展）** — 在保持全局有效计算工作量恒定不变的前提下增加并行 Rank 数量。
+- **TF32** — TensorFloat-32；受支持 NVIDIA 硬件上针对特定 FP32 矩阵乘法的降尾数计算模式，并非张量存储数据类型。
+- **Throughput（吞吐量）** — 在声明的工作负载与计时边界下，每秒完成的请求数或有效 Token 数。
+- **Token（词元）** — 模型表示文本的基本离散单元，由分词器映射为整数 ID；一个 Token 不必对应一个完整单词。
+- **Token-weighted loss（按有效 Token 加权损失）** — 按有效标签总数而非按批次个数平均汇总损失，避免有效 Token 数不等的微批次或 Rank 扭曲权重。
+- **Tokenization（分词）** — 依据选定词表与分词规则将原始文本转换为整数 Token ID 序列的过程。
+- **TP（张量并行）** — Tensor Parallelism；将模型单层内选定的张量运算沿维度切分到多个 Rank 上，在推理或训练期间引入层内通信。
+- **Training（训练）** — 利用数据和目标函数调整模型参数，并检验所得模型在未参与更新的样本上的泛化表现。
+- **Transformer Engine** — NVIDIA 推出的专用加速库，提供高度优化的 Transformer 算子层与低精度训练配方。
+- **ZeRO（零冗余优化器）** — Zero Redundancy Optimizer；沿数据并行 Rank 逐阶段切分优化器状态、梯度乃至模型参数的显存优化技术家族。

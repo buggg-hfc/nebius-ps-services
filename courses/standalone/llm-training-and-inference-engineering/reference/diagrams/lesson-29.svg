@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 188" role="img" aria-labelledby="fig-29-t fig-29-d" font-family="system-ui, sans-serif">
-<title id="fig-29-t">What gets refined or extended?</title>
-<desc id="fig-29-d">Text decoding. Append a token to a growing sequence. Latent diffusion. Refine a noisy representation over steps.</desc>
+<title id="fig-29-t">被逐步精炼还是被逐步延展？</title>
+<desc id="fig-29-d">文本解码：每次向不断变长的序列末尾追加一个新的 Token。潜在扩散：在多步迭代中反复去噪精炼同一份整体表示。</desc>
 <rect x="4" y="6" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
-<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Text decoding</text>
-<text x="15" y="52" font-size="17" fill="#24343d">Append a token to a growing</text>
-<text x="15" y="73" font-size="17" fill="#24343d">sequence.</text>
+<text x="15" y="30" font-size="17" font-weight="650" fill="#193f45">文本自回归解码</text>
+<text x="15" y="54" font-size="16" fill="#24343d">每一步向不断增长的序列</text>
+<text x="15" y="75" font-size="16" fill="#24343d">末尾追加一个新 Token。</text>
 <rect x="4" y="98" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
-<text x="15" y="122" font-size="18" font-weight="650" fill="#193f45">Latent diffusion</text>
-<text x="15" y="144" font-size="17" fill="#24343d">Refine a noisy representation</text>
-<text x="15" y="165" font-size="17" fill="#24343d">over steps.</text>
+<text x="15" y="122" font-size="17" font-weight="650" fill="#193f45">潜在空间扩散</text>
+<text x="15" y="146" font-size="16" fill="#24343d">在多步去噪中整体精炼</text>
+<text x="15" y="167" font-size="16" fill="#24343d">同一份含噪潜在表示。</text>
 </svg>

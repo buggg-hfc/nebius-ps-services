@@ -1,26 +1,24 @@
-# Cluster smoke-test runbook
+# 集群冒烟测试运行手册
 
-**Hardware scope:** local GPU checks use one full, non-MIG H100. A qualified advanced cluster can supply one-GPU allocations. Distributed work follows the advanced course's separate fabric qualification.
+**硬件范围：** 本地 GPU 检查使用一张完整、未启用 MIG 的 H100。通过验收的进阶集群也可提供单卡分配。分布式通信检查则归属进阶课程的独立互联验收流程。
 
-Run from the `gpu-fundamentals` course root with the prepared runtime described in [VERSIONS.md](../VERSIONS.md); launchers restore it automatically. Keep each Slurm output file and JSON result private; never overwrite an earlier run. Share only a sanitized summary that follows [evidence-security.md](evidence-security.md).
+请在 `gpu-fundamentals` 课程根目录下、配合 [VERSIONS.md](../VERSIONS.md) 所述的预配运行时执行（启动脚本会自动恢复该环境）。请私密保管所有 Slurm 输出日志与 JSON 结果，切勿覆盖历史运行记录；对外共享时仅可分享遵循 [evidence-security.md](evidence-security.md) 规范脱敏后的摘要。
 
-Complete shared software preparation in the [Lab Guide](../../lab-guide.html#lab-preparation). Review its completion summary and follow the Lab Guide’s guidance for any failures or hardware skips before submitting. Keep runtime evidence in those private result directories.
+请先完成共享[实验指南](../../lab-guide.html#lab-preparation)中的软件环境准备，仔细查看其完成摘要，并在提交作业前按实验指南说明处理所有失败项或硬件跳过项。请将运行时证据妥善保存在私有结果目录中。
 
-This runbook is a complete platform-qualification checklist, not the teaching
-order. Follow the [course](../index.html) for the learning route. Run Lab 10 before
-the first local experiment; later gates check the additional mechanisms you use.
+本手册是一份完整的平台验收核查清单，并非课程教学顺序。请按[主课程](../index.html)的章节顺序学习。在运行首个本地实验前务必先跑通 Lab 10；后续关卡再逐一核验新引入的机制。
 
-## Check the local runtime
+## 检查本地运行时
 
 ```bash
 sbatch slurm/10_compatibility_stack.sbatch --workload small
 ```
 
-Confirm successful completion and the recorded device/runtime before continuing.
+确认作业成功退出，且记录的设备型号与软件运行时符合预期后，再继续后续步骤。
 
-## Isolate one-GPU fundamentals
+## 逐项隔离验证单卡基础实验
 
-Submit in this order:
+按如下顺序依次提交：
 
 ```bash
 sbatch slurm/01_cpu_gpu_crossover.sbatch --workload small
@@ -33,36 +31,21 @@ sbatch slurm/08_operator_to_kernels.sbatch --workload small
 sbatch slurm/09_triton_launch_geometry.sbatch --workload small
 ```
 
-For each job, write the prediction first, require the lab's correctness result,
-and compare distributions rather than one sample. For Lab 04, preserve the
-logical layouts and strides, raw operation distributions, bandwidth estimates
-based on logical input/output bytes, repack-copy cost, and computed reuse break-even. A result where
-the packed operation is not faster is valid evidence and must report that no
-finite break-even exists.
+对于每一项作业，务必先写下预期判断、确认通过实验内置的正确性检查，并对比多次测量的分布统计而非单次样本。针对 Lab 04，需完整保留逻辑布局与步长、原始算子耗时分布、基于逻辑输入/输出字节估算的带宽、重排拷贝开销以及计算出的复用盈亏平衡点；若实验结果表明重排后的算子并未更快，这同样是有效证据，且必须如实报告“不存在有限盈亏平衡点”。
 
-## Broaden only after smoke passes
+## 冒烟通过后再扩大规模
 
-Repeat selected labs with their supported `small` or `large` profiles. Change one factor at a time. A changed dtype, shape, rank count, power state, process placement, or software version starts a new comparison series.
+使用受支持的 `small` 或 `large` 配置重复运行选定实验，每次仅改变一个变量。只要修改了数据类型、张量形状、Rank 数量、功耗状态、进程放置或软件版本，就必须开启一组新的对比序列。
 
-## Compatibility, scheduling, and read-only health
+## 兼容性、调度行为与只读健康监控
 
 ```bash
 sbatch slurm/11_scheduler_tail.sbatch --workload small
 sbatch slurm/12_read_only_health.sbatch --workload small
 ```
 
-Record the wheel/runtime/driver/toolkit roles separately. The lane-work model
-preserves total useful work; the grid-tail probe preserves work per program
-but varies total program count. Keep that distinction and the stated SM count
-with the result. Read-only health evidence must not
-change clocks, sharing modes, or error state. Missing operational fields mean
-unavailable evidence. Review health changes alongside timing rather than
-attributing a slow run to one isolated counter.
+请分别记录 Wheel、CUDA 运行时、驱动与 Toolkit 各自的角色。通道工作量模型保持总有效工作量不变，而网格尾部探针保持每个程序实例的工作量不变、仅改变总程序实例数——记录结果时请务必连同声明的 SM 数量一并保留这一区分。只读健康检查绝不能改动频率、共享模式或错误状态；缺失的运维字段代表“证据不可用”（而非数值为零）。请结合同一时间窗的计时数据综合审视健康信号，切勿将一次变慢草率归因于某个孤立计数器。
 
-## Distributed practice
+## 分布式实践检查
 
-Use [Advanced Labs](../../advanced-gpu-communication/index.html) for placement,
-transport, collective and application checks on its qualified two-worker,
-sixteen-H100 fabric. Follow its lab-specific acceptance criteria; two one-GPU
-TCP workers do not establish fabric performance. These checks are not gates
-for the local experiments above.
+请前往[《高级多卡通信实验》](../../advanced-gpu-communication/index.html)，在其验收通过的双节点、16 卡 H100 高速互联集群上完成设备放置、传输层、集合通信与应用级验证。请遵循各实验自身的验收标准；两台通过 TCP 互联的单卡节点不能代表高速互联性能。这些分布式检查不作为上述本地单卡实验的前置关卡。

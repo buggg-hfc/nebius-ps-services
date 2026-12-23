@@ -1,72 +1,72 @@
 {
   "slug": "pytorch-gpu-performance-engineering",
-  "title": "PyTorch for GPU Performance Engineering",
+  "title": "PyTorch GPU 性能工程基础",
   "profile": "lessons-only",
   "estimated_guided_hours": 3,
   "lessons": [
     {
       "id": 1,
-      "title": "A tensor is data with a description"
+      "title": "张量是附带元数据的数据容器"
     },
     {
       "id": 2,
-      "title": "Dimensions are indexed axes with sizes"
+      "title": "维度是带大小与索引的坐标轴"
     },
     {
       "id": 3,
-      "title": "Broadcasting reuses values across axes"
+      "title": "广播机制跨维度复用数值"
     },
     {
       "id": 4,
-      "title": "Element-wise work and matrix multiplication differ"
+      "title": "逐元素运算与矩阵乘法截然不同"
     },
     {
       "id": 5,
-      "title": "Reductions remove information and axes"
+      "title": "归约操作会聚合信息并减少维度"
     },
     {
       "id": 6,
-      "title": "Views change interpretation; copies move values"
+      "title": "视图改变解释方式，拷贝才搬运数据"
     },
     {
       "id": 7,
-      "title": "Dtype changes storage and numerical behavior"
+      "title": "数据类型同时影响存储占用与数值行为"
     },
     {
       "id": 8,
-      "title": "Device placement selects where work happens"
+      "title": "设备放置决定计算在哪里执行"
     },
     {
       "id": 9,
-      "title": "A model is a sequence of tensor operations"
+      "title": "模型是一系列张量运算的组合"
     },
     {
       "id": 10,
-      "title": "Training saves information for a backward pass"
+      "title": "训练会保存前向信息以供反向传播"
     },
     {
       "id": 11,
-      "title": "Switching from training to validation and inference"
+      "title": "从训练切换到验证与推理"
     },
     {
       "id": 12,
-      "title": "Transfers are part of the input pipeline"
+      "title": "数据传输是输入流水线的一部分"
     },
     {
       "id": 13,
-      "title": "Live tensors and reserved memory are different"
+      "title": "存活张量与预留显存并非一回事"
     },
     {
       "id": 14,
-      "title": "Batching groups samples; vectorization processes the batch"
+      "title": "批处理组织样本，向量化并行计算整批数据"
     },
     {
       "id": 15,
-      "title": "Measure GPU time with CUDA events"
+      "title": "使用 CUDA 事件准确测量 GPU 耗时"
     },
     {
       "id": 16,
-      "title": "torch.compile can combine GPU operations"
+      "title": "torch.compile 可将多个 GPU 操作融合"
     }
   ],
   "visual_manifest": "reference/visual-manifest.json"

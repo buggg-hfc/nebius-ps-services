@@ -1,89 +1,44 @@
-# Lab mechanisms and evidence
+# 实验机制与证据解读
 
-## A causal comparison worksheet for every optimization
+## 适用于每项优化的因果对比工作流
 
-Objective: turn a plausible performance explanation into a controlled decision.
-Use this procedure with the [library-first lab](../labs/16_library_first_decision.py)
-and [tail/load-balance lab](../labs/15_tail_load_balance.py), then apply it to
-the optimization capstone. The method also prepares you for the specialized
-courses without duplicating their labs.
+目标：将一条听上去合理的“性能猜想”转化为严谨受控的工程决策。请配合[库优先决策实验](../labs/16_library_first_decision.py)与[长尾与负载均衡实验](../labs/15_tail_load_balance.py)演练此套流程，随后将其应用到本课程的综合实验（Capstone）。这套方法也能帮助你顺利过渡到后续专题课程，而无需重复演练相同实验。
 
-### Start with one testable mechanism
+### 从唯一一条可证伪的机制假设起步
 
-Write three statements before running anything: what stays fixed, what changes,
-and what observation would contradict the proposed explanation. For launch
-overhead, hold tensor shape, dtype, result, and iteration count fixed while
-changing submission or fusion. For a memory-layout experiment, preserve logical
-values and include layout conversion cost when the application must pay it.
-For load imbalance, preserve total useful work and change its distribution.
-In every case, decide whether the primary boundary is a kernel, a repeated
-operation, or an application step.
+在提交任何作业前，请先白纸黑字写下三句话：哪些因素保持恒定、唯一改变了什么、以及出现何种观测现象将推翻当前解释。考察启动开销时，应锁定张量形状、dtype、数学结果与迭代次数，只改变提交或融合方式；考察内存布局实验时，须保留完全等价的逻辑数值，且只要真实应用绕不开布局转换，就必须把转换成本算进总账；考察负载不均时，须保持总有效工作量恒定，只调整任务分配方式。无论哪类实验，都要率先界定核心观测边界究竟是单个 Kernel、一段重复操作，还是完整应用迭代步。
 
-| Hypothesis | Supporting evidence | Control or counterexample to examine |
+| 性能假设 | 支持性证据 | 待检验的对照或反例 |
 | --- | --- | --- |
-| Launch-bound pointwise chain | Gaps between short kernels; fewer launches after fusion | Larger tensors remove most of the gain |
-| Memory traffic limits the region | Fewer intermediate writes and lower measured traffic | More arithmetic without less traffic does not help |
-| Final wave wastes capacity | Few blocks remain while most SMs are idle | Comparable work with a better-balanced grid removes the tail |
-| Register pressure limits latency hiding | Resource/stall evidence changes with launch choice | Higher occupancy with spills is slower |
+| 逐点操作链受限于算子启动开销 | 多个短小 Kernel 之间存在明显空隙；融合后启动次数大幅减少 | 增大张量尺寸后，大部分加速收益随之消失 |
+| 目标区间受限于显存访存流量 | 中间张量写入次数减少，且实测访存流量下降 | 仅增加计算量却未削减流量时性能毫无改善 |
+| 末尾波次浪费 SM 算力 | 仅剩寥寥几个线程块运行，其余大量 SM 处于空闲 | 同等工作量下换用更均衡的网格划分即可消除拖尾 |
+| 寄存器压力限制了延迟隐藏 | 调整启动配置后，硬件资源与停顿（Stall）指标同步变化 | 盲目拉高占用率却诱发寄存器溢出时反而变慢 |
 
-Do not derive a hardware diagnosis from one aggregate number. Occupancy says
-how much work can be resident, not whether it is eligible to issue. Bandwidth
-depends on the memory level and traffic definition. Utilization may be modeled
-or measured, and a high value can coexist with a poor end-to-end design.
+切忌仅凭某一个汇总数字就匆忙下硬件定论。占用率（Occupancy）只代表 SM 上能同时驻留多少工作，并不代表这些 Warp 随时都就绪可发射；带宽数值高度取决于所指的存储层级与流量口径；利用率（Utilization）既可能是模型估算值也可能是采样值，极高的利用率读数完全可能与糟糕的端到端系统设计并存。
 
-### Worked decision
+### 决策演算示例
 
-Given a 10-millisecond application step containing a 2-millisecond candidate
-region, halving only that region saves at most one millisecond: the new step
-is nine milliseconds, or about 1.11 times the original throughput. If the
-optimization requires a 1.5-millisecond conversion each step, the total becomes
-10.5 milliseconds and should be rejected under the original boundary. These
-are arithmetic predictions, not H100 measurements. They show why the region
-and application must both be measured.
+假设一个完整应用迭代步耗时 10 毫秒，其中拟优化的候选区间占 2 毫秒。即便把该区间耗时直接砍半，最多也只能省下 1 毫秒：整步总耗时降至 9 毫秒，整体吞吐提升约为 1.11 倍。但如果这项优化每步都需要额外付出 1.5 毫秒的布局转换代价，整步耗时反而会涨到 10.5 毫秒——在原定测量边界下就必须果断回退。以上只是算术推演而非 H100 实测数据，它们直白地说明了为什么局部区间与端到端应用必须双双测量。
 
-1. Run the relevant smoke lab and validate the output before retaining timings.
-2. Use warm-up plus repeated CUDA-event samples for the microbenchmark; retain
-   minimum, median and tail statistics rather than one favorable number.
-3. Inspect a short profiler region to test the mechanism. Keep profiling and
-   primary timing runs separate because instrumentation changes execution.
-4. Change only one factor. Repeat the comparison in counterbalanced order,
-   holding work, correctness tolerances, environment, and data preparation fixed.
-5. Record a keep, reject, or investigate decision in the
-   [benchmark worksheet](benchmark-record.md). Include a slower candidate if it
-   disproved the original hypothesis; that is a useful engineering result.
+1. 先运行对应的冒烟实验并核验输出正确性，再留存计时数据。
+2. 微基准测试必须结合预热与多次重复的 CUDA Event 采样；务必保留最小值、中位数与慢尾统计，切勿只挑最快的一次数字。
+3. 截取一段精简的剖析区间验证底层机制。由于插桩会改变执行行为，性能剖析与核心计时运行必须严格分离。
+4. 每次只改变单一因素，并按平衡交替顺序（Counterbalanced Order）重复对比，同时确保工作量、正确性容差、运行环境与数据准备完全一致。
+5. 将“保留、回退或继续调查”的最终决策登记至[基准测试记录表](benchmark-record.md)。如果某项变慢的候选方案成功证伪了原先的猜想，同样应当如实记入——那是一笔极有价值的工程证据。
 
-### Library-first escalation and scope
+### 库优先升级策略与适用边界
 
-Check framework operators, compilation, tensor layout, and supported library
-paths before proposing a custom kernel. A kernel is justified by a missing
-operation or demonstrated limitation, not by a desire to increase a benchmark
-number. The proof burden includes reference correctness, sanitizers, kernel
-timing, total application impact, and maintenance across shapes and versions.
+在提议手写自定义算子之前，务必依次核查框架算子、编译优化、张量布局与官方维护数值库路径。编写自定义 Kernel 的唯一正当理由是现有路径缺失关键功能或存在经实测证实的硬性局限，绝不是为了盲目刷高某个微基准数字。其举证门槛极高，必须覆盖高精度参考校验、内存与竞态检查工具（Sanitizer）、算子级计时、端到端应用收益，以及跨张量形状与软件版本的长期维护成本。
 
-The Fundamentals lane model predicts inactive-lane opportunities; its GPU tail
-probe measures a different scheduling effect. Training FLOP estimates count the
-backward GEMMs actually requested. Inference scheduling models explain policy
-but cannot supply real TTFT. CUDA logical arithmetic intensity excludes hidden
-traffic. The general lesson is the same: name the numerator, denominator,
-assumptions and excluded costs before interpreting any ratio.
+《GPU 基础》的线程通道模型预测的是闲置通道带来的潜在优化空间，而其 GPU 尾部探测实验测到的则是另一类调度效应；《LLM 训练》的 FLOP 估算统计的是反向传播实际请求的 GEMM 运算量；《LLM 推理》的调度模型用于解释排队策略，却无法替代真实的 TTFT 实测；CUDA 逻辑算术强度估算往往会漏算隐式搬运流量。贯穿所有课程的核心准则高度一致：在解读任何比率或指标前，先明确写出其分子、分母、隐含假设以及被排除在外的成本。
 
-Review answer: a locally faster kernel is a candidate, not an accepted change.
-Accept it only when equivalent work is correct and the chosen end-to-end
-boundary improves under the stated constraints. If a result conflicts with the
-model, refine the model using evidence instead of discarding the measurement.
+复习要点：局部跑得更快的 Kernel 只是一个候选方案，而非已被接受的优化。只有当等价工作量通过正确性校验、且在既定约束下切实改善了选定的端到端边界时，才应予以采纳。若实测结果与心智模型相悖，请用证据修正模型，而非丢弃不合心意的实测数据。
 
-## Read profiler results at their captured scope
+## 严格按捕获作用域解读剖析报告
 
-Systems timelines establish overlap; one Compute kernel cannot. Compute captures
-for Labs 07, 19 and 20 select a warmup matrix operation with default arguments.
-Lab 15 selects only the first measured grid. Use the owning source's range and
-kernel filters to identify the captured work before interpreting counters.
+系统时间线（Nsight Systems）用于证实执行重叠，而单个算子的 Nsight Compute 报告无法证明重叠。在默认参数下，Lab 07、Lab 19 与 Lab 20 的 Nsight Compute 抓取选中的是一次预热阶段的矩阵运算；Lab 15 仅抓取第一个被测网格。解读任何硬件计数器前，务必核对源码中的区间标注与算子过滤条件，确认自己看到的究竟是哪一段工作。
 
-Lab 14's compute comparison deliberately changes FP32 to BF16 while keeping
-width, scaling and useful operations fixed. Lab 16 compares both BF16 paths
-against an independent FP64 reference with its declared rounding budget. Keep
-these correctness contracts with any performance decision.
+Lab 14 的计算（compute）用例有意在锁定矩阵宽度、缩放比例与有效运算量的前提下，将精度从 FP32 切换至 BF16。Lab 16 则将两条 BF16 实现路径分别与独立的 FP64 参考值按声明的舍入误差预算进行校验。任何性能决策都必须与这些正确性契约紧密绑定。
 
-For Labs 09, 16 and 19, the run-labs campaign uses three independent jobs per
-variant and workload, reversing order in the middle repetition. Lab 09's rounds
-inside one process are additional observations, not independent trials.
+对于 Lab 09、Lab 16 与 Lab 19，自动化实操验证流程会为每种变体与工作负载档位提交三次彼此独立的 Slurm 作业，并在中间那轮反转执行顺序；需注意，Lab 09 在单进程内循环多轮得到的是同一进程内的额外采样观测，并不能替代跨作业的独立重复试验。

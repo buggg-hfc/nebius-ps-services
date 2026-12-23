@@ -1,14 +1,14 @@
-# Lab 28: Compare full-prefill and chunked scheduling
+# Lab 28: 对比完整 Prefill 与分块调度策略
 
-Long prompt processing can delay requests that are ready to generate another token. This lab models how full non-preemptible prefill and bounded prefill chunks affect admission opportunities under fixed arrivals.
+长提示词处理可能会阻塞已经就绪、等待生成下一个 Token 的其他请求。本实验在固定请求到达序列下，建模不可抢占的完整 Prefill 与受限分块 Prefill 对准入机会的影响。
 
 ## Run
 
 ```bash
-# Normal execution
+# 常规执行
 sbatch slurm/28_continuous_batching.sbatch --workload small
 
-# Optional profiling
+# 可选性能剖析
 sbatch slurm/28_continuous_batching.sbatch --workload small --profiler all
 ```
 
@@ -19,4 +19,4 @@ sacct -j <JOB_ID> --format=JobID,State,ExitCode
 cat results/28_continuous_batching/jobs/<JOB_ID>/result.json
 ```
 
-Scheduling changes who waits as well as aggregate progress.
+调度策略既决定系统的整体推进效率，也决定了哪些请求需要等待。

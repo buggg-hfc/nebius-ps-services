@@ -1,14 +1,14 @@
-# Lab 24: Reproduce the next update after checkpoint restoration
+# Lab 24: 在检查点恢复后复现下一步更新
 
-Saving weights alone does not guarantee that resumed training follows the same trajectory. Optimizer state and random-number generators also affect the next batch and update.
+仅保存模型权重并不能保证恢复后的训练沿着相同轨迹继续演进。优化器状态与随机数生成器（RNG）同样会直接影响下一个输入批次与参数更新结果。
 
 ## Run
 
 ```bash
-# Normal execution
+# 常规执行
 sbatch slurm/24_checkpoint_resume.sbatch --workload small
 
-# Optional profiling
+# 可选性能剖析
 sbatch slurm/24_checkpoint_resume.sbatch --workload small --profiler all
 ```
 
@@ -19,4 +19,4 @@ sacct -j <JOB_ID> --format=JobID,State,ExitCode
 cat results/24_checkpoint_resume/jobs/<JOB_ID>/result.json
 ```
 
-Checkpoint correctness is a reproduced state transition, not merely a saved file.
+检查点的正确性体现为精确复现状态转移，而不仅仅是成功保存了文件。

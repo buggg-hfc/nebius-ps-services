@@ -1,56 +1,43 @@
-# Version qualification
+# 版本与环境合格性说明
 
-## Completed prepared-environment runs
+## 已完成的预配置环境验证运行
 
-All 22 practical labs completed both `small` and `large` profiles (44 verified exports) on the prepared NVIDIA H200 cluster. See [lab results](reference/lab-results/) and the [catalog validation record](../docs/profiling-validation.md) for evidence scope and limitations.
+全部 22 个实操实验均已在预配置的 NVIDIA H200 集群上跑通 `small` 与 `large` 两套规模配置（共 44 份经核验的导出结果）。有关证据范围与适用边界，请参阅[实验结果记录](reference/lab-results/)以及[课程总目录验证记录](../docs/profiling-validation.md)。
 
-Recorded mechanics runs include PyTorch `2.14.0+cu130` and `2.13.0+cu130`, both with CUDA runtime `13.0`. Serving profiles use their own prepared environments; an empty software field in an export is not evidence of a particular engine or framework version. CPU-only lessons remain CPU evidence.
+已记录的机制实验运行涵盖 PyTorch `2.14.0+cu130` 与 `2.13.0+cu130`，两者均基于 CUDA 运行时 `13.0`。推理服务配置使用各自独立的预配置环境；导出结果中某个软件字段为空，并不代表该运行使用了特定的引擎或框架版本。纯 CPU 课时仍仅构成 CPU 侧证据。
 
-The observed profiler CLI/viewer pairs were Nsight Systems `2026.4.1` and Nsight Compute `2026.2.1`; the scheduler reported Slurm `25.11.3`. These runs qualify the recorded experiments in their prepared environments. They do not establish a clean installation, every optional extension, or performance on H100.
+实际观测到的性能剖析命令行工具与可视化查看器版本组合为 Nsight Systems `2026.4.1` 与 Nsight Compute `2026.2.1`，集群调度器版本为 Slurm `25.11.3`。上述运行仅验证了对应预配置环境中的已记录实验，并不能证明全新纯净安装、全部可选扩展功能或在 H100 上的性能表现。
 
-## H100 target and installation candidates
+## H100 目标环境与候选安装版本
 
-The following targets and pending checks describe the H100 teaching environment. Keep them separate from the completed H200 evidence above.
+下表列出的目标组件与待验证检查项用于描述 H100 教学目标环境，请勿将其与上文已完成的 H200 验证证据混为一谈。
 
-The introductory Lab 35 was executed locally on CPU with an existing PyTorch
-2.13.0 environment. This is algorithmic smoke evidence only: it does not
-qualify the separate mechanics/serving environments, authorize a dependency
-fallback or establish CUDA/H100 behavior. It downloads no model or engine.
+入门实验 Lab 35 已在本地 CPU 上基于现有 PyTorch 2.13.0 环境完成运行。该结果仅属于算法级冒烟证据：它既不能验证独立的机制/服务运行时环境，也不能作为降级替代依赖的授权依据，更不代表 CUDA/H100 上的行为。该实验无需下载任何模型或推理引擎。
 
-| Component | Course target | Evidence status |
+| 组件 | 课程目标版本 | 证据状态 |
 | --- | --- | --- |
-| Python | 3.12 | Local serving environment exists; cluster parity pending |
-| PyTorch | 2.14.0 mechanics-manifest authority | Clean Linux/H100 install and qualification pending; no fallback approved |
-| Transformers | Pinned mechanics candidate set | Target installation and joint compatibility pending |
-| Native vLLM | 0.28.0 | Linux/H100 install and engine activation pending |
-| TensorRT-LLM and Triton | Pinned container for an optional exercise; included in default preparation | Installation and target qualification are separate |
-| Native AIPerf | 0.12.0 | Target qualification pending |
-| Dynamo container preflight | Pinned container for an optional exercise; included in default preparation | Deferred pending transport/topology qualification |
+| Python | 3.12 | 本地推理服务环境已就绪；集群环境一致性待核验 |
+| PyTorch | 2.14.0（机制实验依赖清单权威版本） | Linux/H100 全新安装与合格性验证待完成；未批准任何回退版本 |
+| Transformers | 锁定的机制实验候选版本集 | 目标环境安装与联合兼容性验证待完成 |
+| 原生 vLLM | 0.28.0 | Linux/H100 安装与推理引擎激活验证待完成 |
+| TensorRT-LLM 与 Triton | 可选练习专用锁定容器；已纳入默认准备 | 安装完成与目标硬件合格性验证相互独立 |
+| 原生 AIPerf | 0.12.0 | 目标环境合格性验证待完成 |
+| Dynamo 容器预检 | 可选练习专用锁定容器；已纳入默认准备 | 待互联传输与拓扑合格性验证完成后推进 |
 
-For optional containers, do not substitute an unqualified “latest” image. Once validated, record the
-full immutable digest, model revision, driver, runtime, and launch arguments.
+对于可选容器镜像，严禁使用未经锁定的 `latest` 标签替代。镜像通过验证后，务必记录完整的不可变摘要（digest）、模型修订版本、驱动版本、运行时版本及完整启动参数。
 
-## KV-retention policy qualification
+## KV 保留策略模型合格性边界
 
-Lab 36 uses only Python standard-library code and course result helpers. Its
-capacities, transfer rates and prefill costs are declared modeling inputs, not
-measurements. Running the model does not qualify CUDA, a serving engine,
-persistent KV recovery or a GPUDirect Storage path.
+Lab 36 仅依赖 Python 标准库与课程结果辅助模块。其缓存容量、传输带宽与 Prefill 耗时均为人为声明的建模输入，而非硬件实测值。运行该模型既不验证 CUDA 或任何推理引擎，也不证明持久化 KV 恢复或 GPUDirect Storage 路径已经生效。
 
-## Shared profiling qualification
+## 共享性能剖析工具验证说明
 
-Use the [Lab Guide](../lab-guide.html#lab-preparation) for the preparation
-and cluster-managed profiling route. Keep the matching CLI/viewer identities
-recorded with each run. Installation does not qualify the driver, either worker,
-the selected native runtime or optional container, or hardware-counter access;
-those claims require the relevant canaries and report inspections. Keep the
-existing AI runtime identities above; changing a profiler does not authorize
-changing those environments or adding collectors and metrics databases.
+请遵循[实验指南](../lab-guide.html#lab-preparation)完成环境准备并接入集群托管的性能剖析工作流，且每次运行均需记录相匹配的命令行工具与查看器版本标识。完成工具安装并不等同于证明显卡驱动、任一计算节点、所选原生运行时/可选容器或硬件性能计数器访问权限均已合格；这些结论必须依赖对应的探针（canary）测试与报告核查。请保持上述 AI 运行时版本标识不变；更换性能剖析器并不授权修改既有 AI 环境或额外引入采集器与指标数据库。
 
-Prepared H200 runtime and applicable live profiler captures are recorded above. This campaign did not rerun the complete infrastructure installer or qualify the H100 target.
+上文已记录预配置 H200 运行时及适用的在线性能剖析采集结果。本轮验证活动并未重新执行完整的基础设施安装程序，也未对 H100 目标环境完成合格性验证。
 
-## Advanced fabric qualification
+## 进阶多机互联集群验证说明
 
-The documented base target uses two one-H100 workers; all distributed GPU experiments now belong to the separate two-eight-H100 route. Eight-/sixteen-rank launchers require full devices with MIG disabled, NVLink peer paths and active InfiniBand. Physical topology checks do not replace Fabric Manager health, MPI/NCCL compatibility or GPUDirect registration qualification. No live 16-H100 qualification is claimed by these source changes.
+本课程文档记载的基础目标环境包含两个单卡 H100 节点；所有分布式 GPU 实验现均已归入独立的双节点、每节点 8 卡 H100 进阶路线。8 卡与 16 卡启动器要求使用关闭 MIG 的完整物理 GPU、健康的 NVLink 节点内互联通路以及处于活跃状态的 InfiniBand 网络。仅靠物理拓扑检查无法替代 Fabric Manager 健康状态检查、MPI/NCCL 兼容性核验或 GPUDirect 内存注册验证。本源码变更不构成对 16 卡 H100 线上环境的合格性声明。
 
-The advanced course owns these fabric experiments and their selected native tool dependencies. Use the Lab Guide for preparation, retain the component build receipts, and qualify the same runtime on both nodes before accepting a comparison.
+这些多机互联实验及其选定的原生工具依赖由进阶通信实验课程统一维护。请通过实验指南完成准备，保留各组件构建回执，并在采信任何跨机对比结果前，先在两个节点上分别验证同一套运行时的正确性。

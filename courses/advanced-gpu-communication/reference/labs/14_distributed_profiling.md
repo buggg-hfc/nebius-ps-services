@@ -1,14 +1,14 @@
-# Lab 14: Correlate PyTorch and Systems traces across ranks
+# Lab 14: 跨 Rank 关联 PyTorch 与 Nsight Systems 时间线
 
-Independent compute can overlap an asynchronous all-reduce only until a dependent consumer needs its result. In this experiment you will measure a baseline, inspect the evidence, and change one control while keeping useful work fixed.
+独立计算只有在下游消费方尚未依赖归约结果的那段窗口期内，才能与异步 All-Reduce 重叠执行。在本实验中，你将先测得关闭重叠的基线、核查跨 Rank 时间线证据，再在保持有效工作量固定不变的前提下切换单一重叠开关。
 
 ## Run
 
 ```bash
-# Normal execution
+# 常规执行
 sbatch slurm/14_distributed_profiling.sbatch --workload small --overlap off
 
-# Optional profiling
+# 可选性能剖析
 sbatch slurm/14_distributed_profiling.sbatch --workload small --overlap off --profiler all
 ```
 
@@ -19,4 +19,4 @@ sacct -j <JOB_ID> --format=JobID,State,ExitCode
 cat results/14_distributed_profiling/jobs/<JOB_ID>/result.json
 ```
 
-Use the trace to locate communication relative to compute; diagnostic duration is not clean benchmark evidence.
+请借助时间线追踪定位通信相对于计算的真实起止时刻；带诊断插桩的运行耗时不可当作干净的基准测试证据。

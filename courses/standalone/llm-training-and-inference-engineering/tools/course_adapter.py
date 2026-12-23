@@ -20,6 +20,12 @@ MAX_FILE_BYTES = None
 MAX_SITE_BYTES = None
 MARKDOWN = MarkdownIt("commonmark", {"html": False})
 FIELDS = ("Objective", "How it works", "Practice", "Mental model")
+FIELD_LABELS = {
+    "Objective": "学习目标",
+    "How it works": "工作原理",
+    "Practice": "随堂练习",
+    "Mental model": "心智模型",
+}
 FIELD_CLASSES = ("lesson-outcome", "how-it-works", "practice-links", "mental-model")
 
 
@@ -32,7 +38,7 @@ def markdown_body(root: Path, name: str, title: str) -> str:
 
 
 def rendered_resources(root: Path) -> str:
-    body = markdown_body(root, "RESOURCES.md", "Official references")
+    body = markdown_body(root, "RESOURCES.md", "官方参考资料")
     tokens = MARKDOWN.parse(body)
     for token in tokens:
         if token.type in ("heading_open", "heading_close"):
@@ -103,18 +109,21 @@ def render_lesson(root: Path, body: str, number: int, lesson: dict, diagrams: li
         if field == "How it works":
             rendered = render_illustrated_text(root, value, diagrams)
         elif field == "Practice":
-            question, marker, answer = value.partition("\n\n**Answer.** ")
+            if "\n\n**参考答案：** " in value:
+                question, marker, answer = value.partition("\n\n**参考答案：** ")
+            else:
+                question, marker, answer = value.partition("\n\n**Answer.** ")
             if not marker or not answer.strip() or not question.strip():
                 raise ValueError(f"Lesson {number} needs a question and worked answer")
             rendered = (
                 MARKDOWN.render(question)
-                + "<details><summary>Read the answer</summary>"
+                + "<details><summary>查看参考答案</summary>"
                 + MARKDOWN.render(answer)
                 + "</details>"
             )
         else:
             rendered = MARKDOWN.render(value)
-        markup.append(f'<div class="{css_class}"><h3>{field}</h3>{rendered}</div>')
+        markup.append(f'<div class="{css_class}"><h3>{FIELD_LABELS[field]}</h3>{rendered}</div>')
     return "\n".join([*markup, "</section>"])
 
 
@@ -138,12 +147,13 @@ def table_of_contents(subjects: list[dict], lessons: list[dict]) -> str:
 def glossary_html(root: Path) -> str:
     rows = []
     keys = []
-    for line in markdown_body(root, "GLOSSARY.md", "Glossary").splitlines():
+    for line in markdown_body(root, "GLOSSARY.md", "术语表").splitlines():
         match = re.fullmatch(r"- \*\*(.+?)\*\* — (.+)", line)
         if not match:
             raise ValueError(f"Invalid glossary entry: {line}")
         key, definition = match.groups()
-        keys.append(key.casefold())
+        base_key = key.split("（", 1)[0].strip().casefold()
+        keys.append(base_key)
         rows.append(f"<dt>{escape(key)}</dt><dd>{MARKDOWN.renderInline(definition)}</dd>")
     if keys != sorted(set(keys)):
         raise ValueError("Glossary keys must be unique and sorted")
@@ -183,7 +193,7 @@ def plan_outputs(project_root: Path) -> dict[str, bytes]:
         "LESSON_TOC": table_of_contents(metadata["subjects"], lessons),
         "ORIENTATION_HTML": MARKDOWN.render(parts[0]),
         "LESSONS_HTML": "\n".join(rendered),
-        "NEXT_STEPS_HTML": MARKDOWN.render(markdown_body(root, "NEXT-STEPS.md", "Where to Go Next")),
+        "NEXT_STEPS_HTML": MARKDOWN.render(markdown_body(root, "NEXT-STEPS.md", "后续学习方向")),
         "GLOSSARY_HTML": glossary_html(root),
         "RESOURCES_HTML": rendered_resources(root),
     }

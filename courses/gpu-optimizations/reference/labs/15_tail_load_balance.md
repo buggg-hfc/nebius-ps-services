@@ -1,14 +1,14 @@
-# Lab 15: Distinguish task imbalance from partial grid waves
+# Lab 15: 区分任务负载不均与部分网格波次
 
-A long final task can delay completion even when most work has finished, while a partial grid wave can leave SM capacity unused. This lab explores those effects separately with concurrent GEMMs and a Triton wave probe.
+即使大部分任务已经完成，一个耗时过长的末尾任务仍会拖慢整体结束时间；而部分网格波次（Partial Grid Wave）则会在最后阶段让部分 SM 算力处于闲置状态。本实验通过并发 GEMM 与 Triton 波次探测分别考察这两种效应。
 
 ## Run
 
 ```bash
-# Normal execution
+# 常规执行
 sbatch slurm/15_tail_load_balance.sbatch --workload small
 
-# Optional profiling
+# 可选性能剖析
 sbatch slurm/15_tail_load_balance.sbatch --workload small --profiler all
 ```
 
@@ -19,4 +19,4 @@ sacct -j <JOB_ID> --format=JobID,State,ExitCode
 cat results/15_tail_load_balance/jobs/<JOB_ID>/result.json
 ```
 
-The modeled makespan is an optimistic estimate; this diagnostic does not prove a causal regrouping speedup.
+模型推算的完工总时长（Makespan）仅是乐观估计；这一诊断实验本身不能直接证明重新分组必然带来因果加速。

@@ -1,14 +1,14 @@
-# Lab 08: Compare cached attention with full recomputation
+# Lab 08: 对比缓存注意力与全量重计算
 
-Autoregressive generation repeatedly needs keys and values for earlier positions. A KV cache preserves those tensors so each new step can reuse them instead of recomputing the entire prefix.
+自回归生成在每一步都需要读取之前所有位置的键（Key）和值（Value）。KV Cache 会保留这些历史张量，使每个新步骤都能直接复用，而不必对整段前缀执行全量重计算。
 
 ## Run
 
 ```bash
-# Normal execution
+# 常规执行
 sbatch slurm/08_kv_cache.sbatch --workload small
 
-# Optional profiling
+# 可选性能剖析
 sbatch slurm/08_kv_cache.sbatch --workload small --profiler all
 ```
 
@@ -19,4 +19,4 @@ sacct -j <JOB_ID> --format=JobID,State,ExitCode
 cat results/08_kv_cache/jobs/<JOB_ID>/result.json
 ```
 
-Caching exchanges repeated computation for persistent state and growing reads.
+缓存机制以常驻显存状态和持续增长的显存读取为代价，换取免去重复投影与计算开销。

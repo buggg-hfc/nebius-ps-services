@@ -1,40 +1,20 @@
-# Visual plan
+# 图示规划
 
-The table defines this course's overview diagrams. The
-[visual manifest](visual-manifest.json) links additional detailed diagrams to
-their conceptual lessons. Each figure has an explicit Markdown image marker immediately after its topic-specific explanation inside the declared lesson or lab section,
-with accessible labels, captions, and fit-to-width sizing.
+下表定义了本课程的概览示意图。[图示清单（visual-manifest.json）](visual-manifest.json) 则将更多详细图示关联至对应的概念课程。每张图都在声明的课程或实验章节中紧随对应主题原理解析的显式 Markdown 图片标记处渲染，并具备无障碍标签、图注以及自适应宽度布局。
 
-The opening detailed H100 overview is inside **How it works** in Lesson 1. It
-separates physical HBM/L2/SM/L1/shared/register resources from logical
-grid/block/warp/thread work, including the four subpartitions inside one SM.
-It is a conceptual teaching map, not a die floorplan or fixed-SKU inventory.
+开篇的 H100 详细总览图位于第 1 课的 **How it works** 中，将物理资源（HBM、L2、SM、L1/共享内存、寄存器）与逻辑工作单元（网格、线程块、Warp、线程）清晰分开，并展示了单个 SM 内部的四个子分区（SMSP）。它是一张教学概念图，而非芯片物理版图或固定 SKU 硬件清单。
 
-The detailed matrix multiplication figure has its primary home at the explicit
-Markdown image reference in Lesson 1's Work hierarchy subsection. Read it
-downward: input matrices with row 0 of A and column 1 of B highlighted for
-the worked dot product yielding 28, a one-block grid with four output assignments, a
-resident block's partial 32-lane warp on one SM, then output writes. Four
-active lanes and 28 unused lanes remain distinct. Color and thread labels
-preserve output ownership; arrows between panels show conceptual work and result
-flow, not elapsed cycles. The output panel's coordinate arrows show x increasing
-rightward across columns and y increasing downward across rows. Its row/column
-indices align with the four result cells; the explicit notation
-`C[row, column] = C[y, x]` and `(x=1, y=0) → C[0,1] = 28` explain this kernel's
-chosen mapping. Input matrices use identical cell and numeral sizes; titles,
-section headings, body labels and annotations use a restrained hierarchy within
-a bounded display width. The numerical example does not imply optimized-kernel
-dispatch or an emitted instruction count.
+矩阵乘法详细图示的主归属位于第 1 课“工作层次结构”小节中的显式 Markdown 图片引用处。请自上而下阅读：首先展示输入矩阵，以蓝色高亮 A 的第 0 行与 B 的第 1 列以演示点积得出 28 的过程；随后是含四个输出映射的单线程块网格；接着是单个 SM 上常驻线程块的部分填充 32 通道 Warp；最后是输出写入。四个激活通道与 28 个未使用通道清晰区分。配色与线程标签贯穿始终以保持输出归属一致；面板间的箭头表达概念上的工作与结果流向，不代表经过的时钟周期。输出面板中的坐标箭头表明 x 沿列向右递增、y 沿行向下递增，行列索引与四个结果单元格一一对应；显式记法 `C[row, column] = C[y, x]` 与 `(x=1, y=0) → C[0,1] = 28` 说明了该内核选定的映射方式。输入矩阵采用一致的单元格与数字尺寸；标题、分节标题、正文标签与注释在限定显示宽度内保持克制的视觉层级。该数值示例不暗示优化内核的调度方式或实际发射的指令数量。
 
 | Title | First stage | Second stage | Third stage | Explanation | Lesson | After | Layout | Home |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Software compatibility stack | Packaged kernel or PTX | CUDA driver loads code | GPU executes kernel | Read downward: a framework or library supplies device code, the CUDA driver loads or translates a compatible version, and the GPU executes it. The toolkit compiler prepares code earlier; installing it is not a substitute for a compatible driver. | 2 | How it works | flow | lesson |
-| H100 execution hierarchy | H100 GPU | Streaming multiprocessor | Execution resources | Each enclosing box contains the one inside it: an H100 contains SMs, and each SM contains scheduling and execution resources. Logical blocks and warps are work assigned to this hardware, not additional hardware containers. | 3 | How it works | hierarchy | lesson |
-| SIMT and divergence | Threads choose paths | Execute each required path | Continue after the branch | Read downward through a divergent branch. Each path runs for the lanes that need it; inactive lanes do not perform useful work for that path. The arrows show execution order, not a measured timeline. | 5 | How it works | flow | lesson |
-| Occupancy and latency hiding | Resources admit blocks | Eligible warps can issue | Other work covers waits | Read downward: registers, shared memory and hardware limits bound resident work. A scheduler can select a ready warp while another waits. More resident warps help only if they supply useful ready work. | 6 | How it works | flow | lesson |
-| Memory hierarchy | HBM and caches | Block shared memory | Thread registers | Compare three storage roles without treating them as a mandatory path. Caches retain data automatically, shared memory is explicitly coordinated by a block, and registers hold thread working values. | 4 | How it works | comparison | lesson |
-| Coalesced access | A warp requests addresses | Requests group into sectors | Less unused data is fetched | The arrows connect lane addresses to memory traffic. Adjacent aligned requests can share fetched regions; large strides spread the same useful values across more regions. Fewer logical values alone does not guarantee fewer transactions. | 7 | How it works | flow | lesson |
-| Roofline classification | Bandwidth ceiling | Ridge point | Compute ceiling | The horizontal axis is operations per byte and the vertical axis is operations per second. The sloped bandwidth ceiling meets the flat compute ceiling at the ridge point. This is a schematic bound with no measured workload points. | 10 | How it works | roofline | lesson |
-| Sharing modes | Full-GPU allocation | MIG or MPS sharing | Scheduler time-slicing | Compare allocation and sharing choices. MIG partitions supported hardware; MPS coordinates CUDA processes; time-slicing alternates access. A full-GPU scheduler allocation alone does not prove that no other process uses the device. | 11 | How it works | comparison | lesson |
-| Health context | ECC and Xid | Power and clocks | Trial correlation | Compare reliability signals with operating-state signals, then relate both to the same trial interval. ECC/Xid changes, power and clocks provide context; temporal correlation alone does not identify the cause of a slowdown. | 11 | How it works | comparison | lesson |
-| Two-node topology | Local H100 and attachment | NICs and network fabric | Remote attachment and H100 | Double-ended arrows represent communication in either direction between the nodes. The GPU-to-NIC attachment and network are part of the path; this schematic does not establish RDMA use or NVSwitch scaling. | 12 | How it works | topology | lesson |
+| 软件兼容性栈 | 打包内核或 PTX | CUDA 驱动加载代码 | GPU 执行内核 | 自上而下阅读：框架或计算库提供设备代码，CUDA 驱动加载或即时编译兼容版本，最后由 GPU 执行。CUDA Toolkit 编译器用于更早期的构建阶段；安装 Toolkit 不能替代兼容的驱动程序。 | 2 | How it works | flow | lesson |
+| H100 执行层次结构 | H100 GPU | 流式多处理器（SM） | 调度与执行资源 | 每个外层方框包含内层组件：一块 H100 包含多个 SM，每个 SM 包含调度与执行资源。逻辑线程块与 Warp 是分配到这些硬件上的工作单元，而非额外的硬件容器。 | 3 | How it works | hierarchy | lesson |
+| SIMT 与分支发散 | 各线程选择路径 | 依次执行各条必需路径 | 分支结束后汇合继续 | 自上而下阅读一次分支发散过程。每条路径仅为需要执行它的通道（Lane）运行；未激活的通道在该路径上不产生有效计算。箭头表示执行顺序，不代表实测耗时。 | 5 | How it works | flow | lesson |
+| 占用率与延迟隐藏 | 资源决定常驻线程块 | 就绪 Warp 可发射指令 | 其他工作掩盖等待开销 | 自上而下阅读：寄存器、共享内存与硬件上限共同约束常驻工作量。当一个 Warp 等待时，调度器可选取另一个就绪 Warp 发射指令。更多常驻 Warp 只有在提供有效就绪工作时才有助于提升性能。 | 6 | How it works | flow | lesson |
+| 存储层次结构 | HBM 与多级缓存 | 线程块共享内存 | 线程寄存器 | 对比三种存储角色，切勿将其视为每条数据必须依次经过的路径。缓存由硬件自动保留数据，共享内存由线程块显式协同管理，寄存器则保存线程当前的工作值。 | 4 | How it works | comparison | lesson |
+| 合并访存 | Warp 发起地址请求 | 请求合并至内存扇区 | 减少无效字节拉取 | 箭头连接各通道请求的地址与实际内存流量。相邻且对齐的请求可共享所拉取的内存区域；大跨步访问会将同样数量的有效数据分散到更多区域。逻辑元素更少并不自动意味着内存事务更少。 | 7 | How it works | flow | lesson |
+| Roofline 性能分类 | 带宽上限 | 拐点 | 算力上限 | 横轴为每字节运算量（算术强度），纵轴为每秒运算量。倾斜的带宽上限与水平的算力上限相交于拐点（Ridge Point）。此图为概念边界示意图，不含实测工作负载散点。 | 10 | How it works | roofline | lesson |
+| GPU 共享模式 | 整卡独占分配 | MIG 或 MPS 共享 | 调度器时间片轮转 | 对比不同资源分配与共享机制。MIG 在支持的硬件上进行物理分区；MPS 协调多个 CUDA 进程共享执行资源；时间片轮转则交替使用硬件。仅靠调度器层面的整卡分配并不能证明没有其他进程正在使用该设备。 | 11 | How it works | comparison | lesson |
+| 健康状态上下文 | ECC 与 Xid 信号 | 功耗与时钟频率 | 同时间窗实验关联 | 将可靠性信号与运行状态信号对照分析，并把两者同时关联到同一实验时间窗。ECC/Xid 变化、功耗与频率提供关键上下文，但仅凭时间相关性不足以断定性能下降的根因。 | 11 | How it works | comparison | lesson |
+| 双节点互联拓扑 | 本地 H100 与互连路径 | 网卡与网络互联架构 | 远端互连路径与 H100 | 双向箭头表示两个节点之间的双向通信。GPU 到网卡（NIC）的连接方式及网络本身均属于通信路径的一部分；此示意图并不等同于已启用 RDMA 或具备 NVSwitch 扩展能力。 | 12 | How it works | topology | lesson |

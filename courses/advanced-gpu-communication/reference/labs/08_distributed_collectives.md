@@ -1,14 +1,14 @@
-# Lab 08: Measure a two-node NCCL all-reduce
+# Lab 08: 实测双节点 NCCL All-Reduce 性能
 
-Distributed work cannot progress faster than its required data exchanges allow. This lab reduces a known tensor across two nodes and measures how message size affects completion time. For the Fundamentals assignment, read through Lesson 12 and complete Lab 02's placement and correctness checks on the prepared, qualified sixteen-H100 fabric before running this lab. Optimization, a specialization, Lab 01 and Labs 03–07 are not prerequisites. The supplied launcher reserves the fabric while two ranks participate; afterward, return to Fundamentals to complete Lesson 12.
+分布式作业的推进速度不可能快于其必需数据交换的速度上限。本实验跨两台工作节点对已知张量执行 All-Reduce 归约，并测量消息尺寸如何影响完成耗时。如果你是从《GPU 基础架构与执行原理》第 12 课跳转而来，请先读完该课正文，并在已准备且经验证的十六卡 H100 互联网络上完成 Lab 02 的排布与正确性校验后再运行本实验；《GPU 性能优化工程》、专题方向课程、Lab 01 与 Lab 03–07 均非前置要求。启动脚本会预留十六卡网络并启用 2 个参与 Rank；完成本实验后，请返回《GPU 基础架构与执行原理》继续完成第 12 课。
 
 ## Run
 
 ```bash
-# Normal execution
+# 常规执行
 sbatch slurm/08_distributed_collectives.sbatch --workload small --payload-mib 4
 
-# Optional profiling
+# 可选性能剖析
 sbatch slurm/08_distributed_collectives.sbatch --workload small --payload-mib 4 --profiler all
 ```
 
@@ -19,4 +19,4 @@ sacct -j <JOB_ID> --format=JobID,State,ExitCode
 cat results/08_distributed_collectives/jobs/<JOB_ID>/result.json
 ```
 
-Collective rates are meaningful only with topology, message size, and the timed operations specified.
+只有在明确给出物理拓扑、消息尺寸与所计时操作边界的前提下，集合通信速率才具备实际解读意义。

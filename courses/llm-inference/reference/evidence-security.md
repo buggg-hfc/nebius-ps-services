@@ -1,68 +1,36 @@
-# Evidence security and safe sharing
+# 证据安全与合规共享指南
 
-The course source is designed to be public, but runtime evidence is sensitive
-by default. Slurm output, checkpoints, model-cache paths, server logs, metrics,
-and request traces can contain infrastructure identifiers, filesystem paths,
-model names, prompts, or environment details.
+本课程源码面向公开教学设计，但实际运行产生的实验证据默认属于敏感数据。Slurm 输出日志、检查点文件、模型缓存路径、推理服务端日志、监控指标与请求追踪记录均可能暴露基础设施标识、文件系统路径、模型名称、提示词内容或运行环境细节。
 
-## Collect privately
+## 私密采集规范
 
-1. Use synthetic or explicitly public prompts, datasets, and models. Do not use
-   customer prompts, credentials, proprietary model inputs, or regulated data.
-2. Complete software preparation in the [Lab Guide](../../lab-guide.html#lab-preparation)
-   and review its completion summary. Follow the Lab Guide’s guidance for any failures or hardware skips before submitting.
-   Its private parent directories protect scheduler logs even when Slurm opens
-   them before the job body starts.
-3. Keep `results/`, checkpoints, model caches, metrics, server logs, and Slurm
-   output in storage that only approved course participants can read.
-4. Do not pass credentials on command lines or enable shell tracing. Remove
-   unrelated secret-bearing environment variables according to site policy.
-5. Never commit generated evidence. The course `.gitignore` is not an access-control
-   or redaction boundary.
+1. 仅使用合成数据或明确公开的提示词、数据集与模型。严禁输入客户提示词、凭据密钥、专有模型数据或受监管数据。
+2. 按照[实验指南](../../lab-guide.html#lab-preparation)完成软件环境准备并核对完成摘要。提交作业前，请依照实验指南妥善处理任何失败项或硬件跳过项。该流程创建的私有父目录能够在 Slurm 启动作业主体打开日志文件之前即提供访问权限保护。
+3. 将 `results/`、检查点、模型缓存、监控指标、服务端日志与 Slurm 输出存放在仅限经批准课程参与人员可读的受控存储路径中。
+4. 切勿通过命令行参数传递凭据或开启 Shell 命令追踪（`set -x`）。按照所在站点的安全策略清理无关的敏感环境变量。
+5. 严禁将运行生成的实验证据提交至代码仓库。课程中的 `.gitignore` 文件既不是访问控制边界，也不能充当数据脱敏手段。
 
-## Shared viewer copies
+## 共享查看器副本说明
 
-A successful profiling stage automatically delivers a verified copy of its native
-reports to the installed Nsight viewer directory. These copies are readable by
-the existing shared viewer audience; the viewer does not provide per-user report
-isolation. Submit only workloads whose report contents are approved for that
-audience. Private originals, logs and other results remain in the job directory.
-Check `viewer_delivery` and use the exact viewer paths printed by the job;
-no manual copy or permission change is needed after `sbatch`.
+成功完成性能剖析阶段后，流水线会自动将一份经校验的原生报告副本投递至已安装的 Nsight 查看器目录。这些副本对现有共享查看器的所有受众可见，查看器本身不提供按用户隔离的报告权限控制。因此，请仅提交报告内容获准面向该受众共享的工作负载。原始私密报告、日志及其他实验产物仍保留在各自作业目录中。作业结束后检查 `viewer_delivery` 字段，并使用作业打印的确切查看器路径即可，无需在 `sbatch` 后手工拷贝或修改权限。
 
-## Share summaries, not raw artifacts
+## 仅共享脱敏汇总，严禁外发原始产物
 
-Before material leaves the approved environment, create a separate summary
-that excludes:
+任何材料在离开经批准的受控环境前，必须另行整理一份独立汇总报告，并彻底剔除以下信息：
 
-- hostnames, node lists, job IDs, GPU UUIDs, serial numbers, and account or
-  project identifiers;
-- usernames, home directories, executable paths, internal endpoints, and
-  private repository or model-cache paths;
-- environment-variable values, tokens, cookies, request headers, credentials,
-  and command lines that expose them;
-- customer data, private prompts, unpublished model names, raw traces, raw
-  server logs, and generated text that is not explicitly public.
+- 主机名、节点列表、Slurm 作业 ID、GPU UUID、硬件序列号以及账户或项目标识符；
+- 用户名、家目录路径、可执行文件路径、内部服务端点地址以及私有代码仓库或模型缓存路径；
+- 环境变量值、访问令牌（token）、Cookie、请求头、认证凭据及可能暴露上述内容的完整命令行；
+- 客户数据、私密提示词、未公开发布的模型名称、原始追踪文件、原始服务端日志以及未明确获准公开的生成文本。
 
-Report only the evidence needed for the learning decision: anonymized run ID,
-node count, GPU family, software versions, public workload definition,
-correctness result, aggregate training or serving metrics, and a written
-interpretation. Redact by creating a new file; do not overwrite the private
-original.
+对外仅汇报支撑工程决策所必需的脱敏证据：匿名化运行 ID、节点数量、GPU 型号系列、软件版本、公开工作负载定义、正确性校验结果、聚合后的训练或推理指标及书面分析结论。执行脱敏时请新建独立文件，切勿直接覆盖私密原始记录。
 
-## Course-specific safeguards
+## 本课程内置安全防护机制
 
-- JSON, checkpoints, client results, server logs, and metrics use a random run
-  ID instead of a Slurm job ID.
-- New private artifacts are created exclusively with owner-only permissions;
-  verified viewer copies use the shared access described above.
-- Serving endpoints are loopback-only; distributed worker traffic still
-  requires a trusted private fabric and site-approved network controls.
-- The normal course validator performs static validation and does not execute
-  Python labs, load models, start servers, or submit Slurm launchers.
-- The portable tree rejects generated caches, and launchers disable Python
-  bytecode creation before Python starts.
+- JSON 结果、检查点、客户端输出、服务端日志与指标文件均采用随机运行 ID，而非直接暴露 Slurm 作业 ID。
+- 新生成的私密产物默认以仅所有者可读写的独占权限创建；经校验的查看器副本遵循上述共享访问规则。
+- 本地推理服务端点严格绑定至本地回环地址（loopback-only）；分布式多节点工作进程通信仍须依托受信任的私有高速互联网络及站点批准的网络访问控制策略。
+- 常规课程校验脚本仅执行静态检查，不会运行 Python 实验、加载模型、启动推理服务或提交 Slurm 作业。
+- 便携分发目录会拒绝包含运行生成的缓存文件，且作业启动器在 Python 启动前即禁用字节码文件写入。
 
-Live site policy remains authoritative. If model access, serving, or evidence
-collection is not approved, record a sanitized blocker and ask the cluster
-owner rather than weakening permissions.
+线上站点的现行安全策略具有最高权威性。若某项模型访问、在线推理服务或证据采集行为尚未获批，请记录一条脱敏后的阻塞项并联系集群管理员，切勿擅自放宽权限。

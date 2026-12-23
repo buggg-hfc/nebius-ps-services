@@ -1,649 +1,637 @@
-# Custom CUDA Kernels for GPU Optimization
+# 面向 GPU 优化的自定义 CUDA 核函数
 
-Custom CUDA Kernels teaches when writing a kernel is justified and how to prove
-its correctness, safety and end-to-end value. Build CUDA C++20 implementations,
-inspect their hardware behavior and compare them with mature library operations
-before deciding which implementation to keep.
+《面向 GPU 优化的自定义 CUDA 核函数》系统讲授何时值得手写核函数，以及如何严谨证明其正确性、安全性与端到端工程价值。你将亲手编写 CUDA C++20 实现，剖析底层硬件行为，并在决定留用哪套方案前与成熟算子库进行客观对比。
 
-Read [GPU Performance Tools](../gpu-performance-tools/index.html) before practical work.
-Complete GPU Fundamentals and GPU Performance Optimization first, or bring their
-execution, memory and profiling skills, together with basic C++ knowledge. Neither
-LLM specialization is a prerequisite. The course progresses from a correct vector
-kernel through memory, fusion and reduction techniques to a measured optimization
-decision.
+进入实操前，请先阅读[GPU 性能分析工具参考](../gpu-performance-tools/index.html)。建议先修完《GPU 基础架构与执行原理》和《GPU 性能优化工程》，或已具备相应的执行模型、显存层级与性能剖析能力以及基础 C++ 编程经验。大语言模型专题方向并非本课程的先修要求。课程循序渐进，从构建一个边界安全的向量核函数出发，依次深入显存布局、算子融合与并行归约等核心技术，最终落脚到基于实测证据的留用或淘汰决策。
 
-All executable labs use one full H100; even Hopper thread-block clusters operate
-within one GPU. Optional extensions retain their own prerequisites. Start with
-[Lab Preparation](../lab-guide.html#lab-preparation) in the shared Lab Guide.
-Read the single setup command's completion summary, then follow the course's
-readiness checks and lab order. Setup builds software; GPU jobs check correctness.
+全部可执行实验均在单张完整 H100 GPU 上运行；即便是 Hopper 线程块集群（Thread-Block Cluster）也在单卡内部运作。可选扩展内容保留其各自的先修条件。请从共享实验指南中的[实验准备（Lab Preparation）](../lab-guide.html#lab-preparation)开始，仔细阅读单条环境准备命令输出的完成摘要，再按本课程的就绪检查与实验顺序推进。环境准备阶段负责编译软件，GPU 作业则负责验证执行正确性。
 
-For a tensor-reading refresher, use [PyTorch for GPU Performance Engineering](../pytorch-gpu-performance-engineering/index.html), a concise visual course with commented examples and no labs.
+如需快速复习张量运算的心智模型，可阅读[面向 GPU 性能工程的 PyTorch 基础](../pytorch-gpu-performance-engineering/index.html)——这是一门配有图示与精简注释示例、无需实验集群的纯阅读课程。
 
-## 1. Custom kernel decision making
+## 1. 自定义核函数的技术决策
 
 **Objective**
 
-Test framework, compiler, cuBLAS, cuDNN, CUB/CCCL, and CUTLASS options before committing to handwritten CUDA.
+在决定手写 CUDA 代码之前，先系统评估框架算子、编译器、cuBLAS、cuDNN、CUB/CCCL 与 CUTLASS 等成熟路径。
 
 **How it works**
 
-### What a GPU kernel is
+### 什么是 GPU 核函数
 
-A kernel is a function whose device code executes across many GPU threads. The host application launches that function with a grid and block configuration; each thread identifies its own part of the work. For vector addition, one thread might calculate one output element, while a matrix-multiplication kernel assigns cooperating threads to tiles. A kernel is not the whole application, a GPU core, or a Python function that automatically moved to another processor.
+核函数（Kernel）是指设备端代码在大量 GPU 线程上并行执行的函数。主机端应用程序通过网格（Grid）与线程块（Block）配置启动该函数，每个线程据此识别自身负责的工作切片。例如，在向量加法中，每个线程可能计算一个输出元素；而在矩阵乘法核函数中，相互协作的一组线程会共同处理一个数据分块（Tile）。核函数并非整个应用程序，也不是物理 GPU 核心，更不是自动迁移到另一颗处理器上执行的 Python 函数。
 
-This course teaches CUDA C++20: C++ host code plus CUDA device functions for NVIDIA GPUs. GPU Fundamentals explains threads, memory and execution; GPU Optimizations explains how to identify a worthwhile hotspot. You can study this opening without already having a performance problem. Before attempting production specialization, however, you must establish a correct reference and measured reason for the change.
+本课程采用 CUDA C++20：即面向 NVIDIA GPU 的 C++ 主机端代码与 CUDA 设备端函数组合。《GPU 基础架构与执行原理》讲解线程、显存与硬件执行模型；《GPU 性能优化工程》讲解如何定位值得投入的热点。即便手头尚未遇到具体性能瓶颈，也可以先学习本开篇内容。但在真正面向生产环境定制算子之前，必须先建立可信参考实现并获得支持改动的实测依据。
 
-### Why use library kernels or write a custom one
+### 为何优先复用算子库或何时手写自定义核函数
 
-Most applications should begin with maintained implementations. cuBLAS provides dense linear algebra; cuDNN provides deep-learning primitives; CUB, part of CUDA Core Compute Libraries (CCCL), supplies reusable parallel primitives such as reductions; CUTLASS provides composable templates for high-performance linear algebra. Obtain their documented APIs, examples and supported releases from the official resources at the end of this course. A library call may select and launch several internal kernels; there is no single universal collection of source files called the standard CUDA kernels.
+绝大多数应用都应从受维护的成熟实现起步。cuBLAS 提供稠密线性代数算子；cuDNN 提供深度学习原语；作为 CUDA Core Compute Libraries（CCCL）组成部分的 CUB 提供归约等可复用并行原语；CUTLASS 提供用于高性能线性代数的可组合模板。你可以在本课程末尾的官方参考资料中获取它们的文档化 API、示例与受支持版本。一次算子库调用内部可能会选择并启动多个核函数；并不存在某个统一源代码集合称为“标准 CUDA 核函数”。
 
-Custom means you own the device implementation or a specialized composition. It can help when an important operation has unsupported semantics, unusual shapes, or avoidable intermediate memory traffic that the existing framework/compiler/library path cannot remove. It also makes you responsible for races, out-of-bounds access, numerics, portability and maintenance. A small local speedup is not enough if integration slows the overall application or excludes required inputs.
+“自定义”意味着你自行拥有并维护设备端实现或某种特定组合。当关键运算存在现有路径不支持的语义、非常规张量形状，或是现有框架/编译器/算子库路径无法消除的中间显存流量时，自定义核函数能够发挥作用。但与此同时，数据竞争、越界访存、数值精度、跨架构可移植性与长期维护责任也将全部落到你肩上。如果集成到完整应用后拖慢了整体速度或排除了必需的输入场景，局部的微小加速并无意义。
 
-The first decision example uses general matrix multiplication (GEMM), which combines rows and columns through multiply-and-sum operations. Its epilogue is output processing performed after the matrix product, such as adding a bias offset and applying the rectified linear unit (ReLU), which replaces negative values with zero. Later lessons implement these stages; here they give a concrete example of separating maintained library work from a possible customization.
+本课程的第一个决策案例采用通用矩阵乘法（GEMM），即通过对行与列执行乘加求和来计算矩阵乘积。其后处理（Epilogue）指矩阵乘积完成后紧接的输出变换，例如加上偏置（Bias）并应用线性整流单元（ReLU，将负值置零）。后续课程将亲手实现这些阶段；这里先借助该具体示例，演示如何区分受维护算子库负责的部分与可能需要定制的部分。
 
-### How the application chooses CPU or GPU execution
+### 应用程序如何选择 CPU 或 GPU 执行路径
 
-Ordinary host C++ executes on the CPU. A CUDA kernel is marked with `__global__` and launched with CUDA launch syntax; it does not run on the CPU as an ordinary function call. A host reference implementation uses a separate CPU path. The application chooses which implementation to invoke, allocates accessible storage, arranges transfers when needed, and waits before consuming an unfinished result. Compiling with nvcc does not automatically parallelize every C++ loop or copy every host object to device memory.
+普通主机端 C++ 代码在 CPU 上运行。CUDA 核函数以 `__global__` 标记并通过 CUDA 启动语法提交执行，它不能像普通函数那样直接在 CPU 上调用。主机端参考实现则走独立的 CPU 代码路径。应用程序负责决定调用哪一种实现、分配对应可访问的存储空间、按需组织数据传输，并在消费尚未完成的结果前执行同步等待。使用 `nvcc` 编译并不会自动并行化所有 C++ 循环，也不会自动将主机对象拷贝至设备显存。
 
-For the ordinary explicit-memory path, allocate host inputs and device buffers, copy inputs to the device, launch the kernel in a stream, check submission errors, and wait for the required GPU work and output transfers before inspecting results on the host. Device buffers can remain resident across many launches. Production wrappers usually accept existing device pointers and a stream so they do not force unnecessary copies or device-wide synchronization.
+在常规显式显存管理路径下，应用程序需先分配主机端输入与设备端缓冲区，将输入拷入设备，在指定 CUDA Stream 中启动核函数，检查提交阶段是否报错，并在主机端读取结果前等待所需 GPU 计算与输出回传完成。设备端缓冲区可以在多次核函数启动之间持续驻留显存。面向生产的封装接口通常直接接收已有的设备指针与 Stream，从而避免强制引入多余拷贝或全局设备同步。
 
-### How another application can reuse your kernel
+### 其他应用程序如何复用你的核函数
 
-Expose a host-facing application programming interface (API) rather than asking every consumer to reproduce launch geometry. Its contract names supported shapes, strides, dtypes, alignment, pointer/device ownership, stream ordering, error reporting and numerical tolerance. It should reject unsupported inputs explicitly. A consumer is simply another program that calls that API.
+应当对外暴露清晰的主机端应用程序编程接口（Host-facing API），而不要让每个调用方自己重算启动几何配置。该接口契约需要明确列出受支持的形状、步长（Stride）、数据类型（dtype）、内存对齐、指针与设备所有权、Stream 序关系、错误报告方式以及数值容差，并对不受支持的输入显式报错拒绝。所谓调用方（Consumer），就是任何调用该 API 的其他程序。
 
-A source package lets consumers compile for their declared toolkit and GPU targets. A compiled static/shared library needs matching headers, linkage and an explicit binary support matrix. A framework extension additionally needs operator registration and, where applicable, gradient and compiler integration; wrapping a pointer is not sufficient. Shipping an sm_90a binary does not promise forward compatibility. A license, documented build, examples, clean consumer test and correctness/sanitizer evidence are release requirements, not optional polish. Later lessons return to these decisions after the kernel has been validated; nothing in this course publishes an artifact on your behalf.
+以源码包形式交付时，调用方可按其声明的工具链与目标 GPU 架构自行编译；若交付已编译的静态库或动态库，则必须提供配套头文件、链接规范以及明确的二进制兼容矩阵。若进一步封装为深度学习框架扩展，还需处理算子注册，并在适用场景下接入反向梯度与编译器生态——仅仅把设备指针包一层远远不够。分发 `sm_90a` 二进制产物并不承诺向后或向前架构兼容。许可证、构建文档、使用示例、独立调用方测试以及正确性与 Sanitizer 证据都属于发布必备要件，而非可有可无的润色。后续课程会在完成核函数验证后再回头探讨这些交付决策；本课程不会替你对外发布任何构建产物。
 
-The diagram connects the host-facing API and application orchestration to the kernel's device work.
+下图将主机端 API、应用层编排与设备端核函数执行串联在一起。
 
-![From a CPU application to a reusable GPU kernel](reference/diagrams/host-api-and-device-kernel.svg)
+![从 CPU 应用到可复用的 GPU 核函数](reference/diagrams/host-api-and-device-kernel.svg)
 
-### Execution and dependencies
+### 执行前提与依赖边界
 
-Fundamentals explains SM90 execution and GPU Optimizations proves a hotspot. The introductory explanation can be studied first; production customization begins only after an end-to-end profile identifies missing semantics or performance that maintained framework and library paths cannot supply.
+《GPU 基础架构与执行原理》解析了 SM90 硬件执行机制，《GPU 性能优化工程》确立了热点定位方法。入门概念可以先单独研读，但生产级定制工作必须在端到端剖析明确指出受维护框架与算子库路径无法补齐的语义或性能缺口之后才应启动。
 
-A custom kernel is useful when a required operation leaves an important gap after maintained paths have been considered. The starting point is the operation's contract: supported shapes and value ranges, layouts/strides, dtypes and accumulation, broadcasting, masks, boundaries, aliasing/mutation, determinism, synchronization and numerical tolerances. Without that contract, a faster implementation may simply compute something different.
+只有当现有受维护路径均被评估后，所需运算仍存在显著缺口时，自定义核函数才具备工程意义。一切决策都应从运算契约出发：受支持的形状与取值范围、内存布局与步长、数据类型与累加精度、广播规则、掩码、边界条件、指针别名（Aliasing）与原地修改（Mutation）约束、确定性要求、同步约定以及数值容差。缺乏明确契约时，跑得更快的实现很可能只是算出了别的东西。
 
-The missing work determines the next option. Batching or vectorization can remove repeated small calls. Existing PyTorch operators, compiler fusion or graph replay may remove dispatch or intermediates. cuBLAS, cuDNN and CUB/CCCL provide maintained algorithms, while a CUTLASS composition can specialize an epilogue without replacing the matrix-multiply structure. Handwritten CUDA is the remaining option for the smallest important region those paths cannot supply.
+缺失的能力决定了下一步该选哪条路径。批处理（Batching）或向量化可以消除反复发起的小规模调用；现有的 PyTorch 算子、编译器融合或 CUDA Graph 重放可以削减调度开销与中间张量；cuBLAS、cuDNN 与 CUB/CCCL 提供了长期维护的算法实现；而 CUTLASS 模板组合允许在不重写矩阵乘法核心结构的前提下定制后处理。手写 CUDA 应始终作为最后一层选项，仅用于覆盖上述路径均无法解决的最小关键区域。
 
-![Library-first decision](#diagram-1-library-first-decision)
+![算子库优先决策路径](#diagram-1-library-first-decision)
 
-Each candidate should have an explicit reason to help: fewer launches, less data movement, more useful parallel work or support for otherwise unavailable semantics. Its application value depends on how much of the end-to-end critical path that work occupies. A kernel that halves a negligible stage has negligible overall value.
+每一个候选方案都必须具备明确的性能改善机制：减少核函数启动次数、削减数据搬运、暴露更多有效并行度，或提供其他路径缺失的运算语义。其真实应用价值取决于该环节在端到端关键路径中占多大比例。把一个原本占比极低的阶段提速一倍，对整体应用几乎毫无价值。
 
-The decision also assigns ownership. Shape coverage, supported architectures, fallback behavior, implementation effort, tests, portability and future maintenance belong beside the expected gain in the worksheet. Accepting a custom path means taking responsibility for those obligations, not merely selecting the fastest microbenchmark row.
+技术决策同时意味着责任归属。形状覆盖范围、受支持架构、回退策略、研发投入、测试集、可移植性与后续维护成本，都应与预期收益并列写进评估工作表。采纳自定义路径意味着承担起这些长期义务，而不仅仅是挑选微基准测试表里最快的哪一行。
 
-A custom kernel transfers ownership of indexing, masking, synchronization, launch geometry, resource use, numerical behavior, profiling, portability, and version maintenance to your team. A microbenchmark win is insufficient if the hotspot contributes little to application time.
+自定义核函数会把索引计算、边界掩码、线程同步、启动几何配置、硬件资源占用、数值语义、性能剖析、跨代移植与版本维护的全部责任转移给你的团队。如果热点在整体应用耗时中微不足道，微基准测试上的胜出毫无说服力。
 
-### Try a small example
+### 动手看一个小例子
 
-For inputs [1, 2, 3] and [4, 5, 6], both a CPU loop and a GPU kernel should produce [5, 7, 9]. For only three elements, launch and transfer overhead can dominate; the example teaches indexing and correctness, not a speedup. For larger arrays, measure the complete path as well as resident kernel time.
+对于输入 `[1, 2, 3]` 和 `[4, 5, 6]`，CPU 循环与 GPU 核函数都应当产出 `[5, 7, 9]`。在仅有三个元素时，核函数启动与数据传输开销会彻底占主导地位；这个例子旨在阐明索引映射与正确性校验，而非展示加速效果。面对更大规模数组时，除了常驻显存的纯核函数耗时，还必须测量端到端完整路径耗时。
 
 **Practice**
 
-Use Lab 01’s operation as a library-first worksheet: identify the maintained baseline and the gap a custom kernel would need to close. Build in Lesson 2 and execute this kernel in Lesson 3.
+将 Lab 01 的向量加法运算作为“算子库优先”决策工作表的演练对象：明确对应的受维护基线，并分析自定义核函数需要填补怎样的缺口。你将在第 2 课完成构建，并在第 3 课执行该核函数。
 
-- [Lab 01: Launch and validate a bounds-safe vector kernel](reference/labs/01_vector_add.md)
+- [Lab 01: 启动并校验边界安全的向量核函数](reference/labs/01_vector_add.md)
 
 **Mental model**
 
-A custom kernel adds numerical, architecture, toolchain, maintenance, and integration responsibilities. It is justified only for an important residual gap that narrower supported paths do not solve.
+自定义核函数会引入数值语义、硬件架构、工具链、持续维护与系统集成等多重责任。只有当更窄的受维护路径无法解决显著的残余缺口时，自研核函数才站得住脚。
 
-## 2. CUDA compilation and execution targets
+## 2. CUDA 编译构建与执行目标
 
 **Objective**
 
-Compile CUDA C++20 for compute capability 9.0 and verify the selected H100 and toolchain.
+面向计算能力 9.0 编译 CUDA C++20 程序，并验证所分配的 H100 设备与工具链配置。
 
 **How it works**
 
-A CUDA build translates a program into CPU code and GPU code, then links the pieces and required libraries into an executable. A compiler performs that translation; nvcc is NVIDIA's CUDA compiler driver. CMake describes and organizes the build, including source files, language standards, libraries and target architectures. C++20 names a language-standard version, while SM90 names the GPU machine-code target associated with compute capability 9.0; these version labels describe different things.
+CUDA 构建过程负责将源码翻译为 CPU 代码与 GPU 代码，再将各目标模块与所需库文件链接为可执行程序。编译器完成翻译工作，其中 `nvcc` 是 NVIDIA 的 CUDA 编译器驱动；CMake 用于描述和组织整个构建流程，包括源文件列表、语言标准、链接库与目标 GPU 架构。C++20 指的是语言标准版本，而 SM90 指的是对应计算能力（Compute Capability）9.0 的 GPU 机器码目标——两者描述的是完全不同的维度。
 
-Parallel Thread Execution (PTX) is intermediate device instruction code, the PTX assembler (`ptxas`) translates it into target machine code, and SASS is the target's machine-instruction representation. A cubin contains compiled device code. An application can also carry PTX for just-in-time translation by a compatible driver. A successful host build therefore does not prove that the right device implementation exists or can run on the intended H100. Toolchain preflight checks those separate layers before performance work begins.
+Parallel Thread Execution（PTX）是设备端中间指令表示，PTX 汇编器（`ptxas`）将其翻译为目标架构机器码，而 SASS 则是目标 GPU 的底层机器指令表示。cubin 文件封装了已编译的设备端机器码。可执行文件还可以内嵌 PTX，供兼容的 GPU 驱动在运行时执行即时编译（JIT）。因此，主机端编译通过并不能证明目标设备上存在正确的设备代码，也不能证明它能在指定的 H100 上正常运行。工具链预检（Preflight）正是在开展性能实验前逐层核实这些独立环节。
 
-The operation contract states the architecture and software support boundary. A reproducible build turns `.cu` source into PTX/cubin code the H100 driver can load.
+运算契约界定了架构与软件支持边界。可复现构建则把 `.cu` 源码转化为 H100 驱动能够正确加载的 PTX/cubin 代码。
 
-CMake first configures the program's languages, compiler tools, build options and architecture targets. Building then asks `nvcc` to process CUDA source. It separates host and device compilation, uses the host toolchain for CPU code, and invokes device compilation including PTXAS when producing GPU machine code. Linking combines the resulting objects and required CUDA runtime libraries into an executable.
+构建时，CMake 首先配置项目的编程语言、编译器工具、编译选项与目标架构；随后的编译阶段调用 `nvcc` 处理 CUDA 源码。`nvcc` 会拆分主机端与设备端编译流程：借助主机端工具链编译 CPU 代码，并调用设备端编译器（含 `ptxas`）生成 GPU 机器码。最终的链接阶段把生成的目标文件与所需 CUDA 运行时库组装成可执行程序。
 
-Architecture selection determines what device code the artifact contains. SM90 is the ordinary H100 target. Architecture-accelerated features have narrower compatibility requirements, so generating an SM90 executable does not establish support for every optional Hopper feature. PTX carried with an application also needs a driver capable of translating it for the target.
+目标架构选项决定了产物中包含哪类设备代码。SM90 是 H100 的常规目标架构。带架构加速后缀的特性拥有更窄的兼容性约束，因此生成 SM90 可执行文件并不意味着自动支持所有可选 Hopper 特性。随程序携带的 PTX 同样需要具备相应翻译能力的驱动才能在目标卡上顺利加载。
 
-![CUDA build and load](#diagram-13-cuda-build-and-load)
+![CUDA 编译构建与设备加载](#diagram-13-cuda-build-and-load)
 
-CTest is a later stage: it runs the checks registered by the CMake project. Configuration succeeding, the executable building and tests running answer different questions. A correct host build alone cannot prove that the intended device code loaded and executed on an H100, and registered tests do not replace sanitizer checks.
+CTest 处于后续阶段：它负责运行 CMake 项目注册的测试用例。配置成功、程序构建完成与测试通过各自回答不同的问题。仅靠主机端编译成功无法证明预期的设备代码已在 H100 上加载并执行，而且已注册的功能测试也不能替代 Sanitizer 内存与同步检查。
 
-A container can package the compiler, headers and libraries under an immutable image digest. The GPU driver still comes from the host environment. Reproducibility therefore requires both a defined build artifact and a compatible execution environment; one compiler-version string cannot stand in for both.
+容器可以通过不可变镜像摘要（Immutable Image Digest）将编译器、头文件与依赖库封装在一起，但 GPU 驱动仍然来自宿主机环境。因此，真正的可复现性同时取决于明确定义的构建产物与兼容的运行环境，单靠一个编译器版本号无法代表全部运行条件。
 
-Successful host compilation does not prove device code was generated for SM90, loaded on an H100, or linked against the expected runtime and libraries. Native-only flags also make artifacts irreproducible across build hosts.
+主机端编译成功并不证明已为 SM90 生成设备代码、已在 H100 上正确加载，或已链接到预期的运行时与算子库。依赖本机自动探测（native-only）的编译标志同样会破坏跨构建机的产物可复现性。
 
 **Practice**
 
-After preparation builds the SM90 program, use Lab 13 to verify the allocated target before attempting the vector kernel.
+在环境准备步骤完成 SM90 程序构建后，运行 Lab 13 核实实际分配到的 GPU 执行目标，再着手运行向量核函数。
 
-- [Lab 13: Build and identify the H100 CUDA execution target](reference/labs/13_h100_preflight.md)
+- [Lab 13: 构建并识别 H100 CUDA 执行目标](reference/labs/13_h100_preflight.md)
 
 **Mental model**
 
-CMake selects CUDA language, host compiler, toolkit, and architectures. The driver loads compatible code on the device; architecture-accelerated `sm_90a` features are not forward-compatible.
+CMake 负责选定 CUDA 语言标准、主机编译器、工具包与目标架构；运行时则由 GPU 驱动在设备上加载兼容代码。需要牢记，架构加速目标 `sm_90a` 所启用的特性并不具备向前兼容性。
 
-## 3. Kernel indexing and execution safety
+## 3. 核函数索引映射与执行安全
 
 **Objective**
 
-Implement indexing, bounds checks, launch geometry, error checks, and CUDA-event timing.
+掌握核函数索引计算、边界检查、启动几何配置、错误检查与基于 CUDA Event 的设备计时。
 
 **How it works**
 
-A vector kernel applies work to elements of an array. In vector addition, element i of the output is the sum of element i from each input. The programmer maps these logical elements onto GPU threads. Launch geometry specifies the number of blocks and threads per block; a global index combines a thread's block position and its local position within that block. A bounds check prevents extra threads in the final block from accessing elements outside the array.
+向量核函数将同一运算作用于数组中的各个元素。在向量加法中，输出的第 i 个元素等于两个输入数组第 i 个元素之和。开发者需要将这些逻辑元素映射到 GPU 线程上。启动几何配置（Launch Geometry）指定了线程块数量与每块线程数；全局索引结合线程所在线程块的位置与块内局部编号计算得出。边界检查则用来防止最后一个不完整线程块中的多余线程访问越界地址。
 
-A grid-stride loop lets each thread handle more elements at regular intervals when the grid is smaller than the input. Pointer aliasing means two names refer to overlapping storage; the restricted-pointer promise allows optimizations only when its non-overlap conditions hold. CUDA submission and execution are asynchronous, so checking whether a launch was accepted differs from waiting to learn whether its device accesses completed correctly.
+网格跨步循环（Grid-stride Loop）允许在网格总线程数小于数组长度时，让每个线程按固定步距处理多个元素。指针别名（Pointer Aliasing）指两个指针指向存在重叠的存储区域；只有当非重叠前提严格成立时，受限指针（`__restrict__`）承诺才能安全启用编译器优化。CUDA 任务提交与设备执行是异步的，因此检查启动请求是否被接受，与等待并确认设备端访存是否安全完成，是两件截然不同的事。
 
-The build produces a kernel, but correctness depends on the mapping from logical elements to grid, blocks, threads, and memory. This vector lab establishes the safety pattern reused by every later kernel.
+构建流程生成了可执行核函数，但结果正确与否取决于从逻辑元素到网格、线程块、线程以及显存地址的精确映射。本节的向量实验奠定了后续所有核函数都会复用的安全范式。
 
-The host first prepares initialized input buffers and device storage, then transfers any inputs not already resident. It chooses a thread count per block and computes `blocks = ceil_div(n, threads)`, providing enough threads to cover n elements even when n is not an exact multiple of the block size.
+主机端首先准备好已初始化的输入缓冲区与设备存储空间，并将尚未驻留显存的输入拷入设备。接着选定每块线程数，按 `blocks = ceil_div(n, threads)` 计算所需线程块数，确保即便数组长度 `n` 不是线程块大小的整数倍，也具备足够线程覆盖全部元素。
 
-Inside the kernel, a thread forms `i = blockIdx.x * blockDim.x + threadIdx.x`. Only threads with `i < n` load inputs and write an output. Extra threads in the final block therefore perform no invalid access. A grid-stride loop can extend this mapping so a deliberately bounded grid covers more than one element per thread.
+在核函数内部，每个线程计算全局索引 `i = blockIdx.x * blockDim.x + threadIdx.x`。仅当 `i < n` 时，线程才读取输入并写回输出，从而保证最后一个线程块里的多余线程不会触发越界访存。借助网格跨步循环，还可以将这一映射模式扩展为由刻意限定大小的网格让单线程处理多个元素。
 
-The GPU places blocks on streaming multiprocessors (SMs), which execute their threads in groups of 32 called warps. Those threads issue memory accesses as they load inputs and store outputs. The diagram connects the logical index mapping to these execution and memory resources; it does not assign each thread its own physical core.
+GPU 将线程块调度到流多处理器（SM）上，SM 再以 32 个线程为一组——即线程束（Warp）——来执行指令，由这些线程向显存发出加载输入与写回输出的请求。下图展示了逻辑索引映射与硬件执行及访存资源之间的对应关系，而不是将每个软件线程一对一绑定到物理核心。
 
-![CUDA execution](#diagram-2-cuda-execution)
+![CUDA 执行层级映射](#diagram-2-cuda-execution)
 
-Submission and execution have separate error boundaries. The host checks launch errors immediately, then waits for the required work to complete to surface errors from device execution. It cannot inspect an unfinished result merely because the launch call returned. `__restrict__` adds a non-aliasing promise only when the caller truly guarantees that the relevant pointer ranges do not overlap.
+任务提交与设备执行各自对应独立的错误边界。主机端应在启动调用后立即检查提交错误，再等待所需设备工作完成以捕获执行期异常；绝不能因为核函数启动函数已经返回就直接读取尚未算完的输出。只有当调用方切实保证相关指针所指内存区间绝不重叠时，附加 `__restrict__` 承诺才是合法的。
 
-Resource Acquisition Is Initialization (RAII) ties C++ cleanup to an owning object's lifetime. That owner must outlast all asynchronous users of the allocation. Keeping it alive does not prevent an early overwrite, so lifetime and execution ordering remain separate responsibilities.
+资源获取即初始化（RAII）将 C++ 资源释放绑定到所有权对象的生命周期。拥有设备缓冲区的对象必须在所有异步使用该缓冲区的操作全部结束后才能销毁。此外，保持对象存活并不能防止后续操作过早覆写同一缓冲区，因此资源生命周期管理与执行顺序同步依然是两项独立职责。
 
-Correctness compares every output with a trusted CPU or maintained CUDA reference, including empty, one-element, prime, partial-block and alignment-relevant cases within the declared application programming interface (API). Warm-up precedes steady kernel timing. CUDA events measure the device interval, while synchronized end-to-end timing includes the orchestration and transfers required by the application.
+正确性校验需要将每一个输出元素与可信 CPU 或受维护 CUDA 参考实现逐一比对，覆盖接口契约内声明的空数组、单元素、质数长度、不完整线程块及内存对齐敏感场景。正式核函数计时前需执行预热（Warm-up）。CUDA Event 用于度量纯设备端执行间隔，而包含同步的端到端计时则囊括应用程序所需的全部编排与数据传输耗时。
 
-Most first kernels fail at non-multiple sizes, asynchronous error reporting, aliasing assumptions, or incomplete timing rather than at the arithmetic expression itself.
+绝大多数初学者核函数的缺陷并非算术公式写错，而是出在非整倍尺寸处理、异步错误漏检、指针别名误判或计时口径不完整上。
 
-`ceil_div(N, B)` means divide N by B and round up to the next whole block. For 1,003 elements and 256 threads per block, four blocks launch 1,024 threads. Indices 0 through 1,002 are valid; the last 21 threads must not access the array. Their output guard must still respect any block-wide synchronization required by the algorithm.
+`ceil_div(N, B)` 表示用 N 除以 B 并向上取整到完整线程块数。以 1,003 个元素和每块 256 个线程为例，启动 4 个线程块共 1,024 个线程。索引 0 到 1,002 有效，末尾 21 个线程绝不能访问数组；同时，若算法包含块级同步屏障，对这些线程的越界防护也绝不能破坏同步参与要求。
 
 **Practice**
 
-Run Lab 01 and trace the element-to-thread mapping, including a size that requires the final block’s bounds check.
+运行 Lab 01，完整追踪从数据元素到线程的映射关系，并重点观察需要触发尾块边界检查的非整倍数组长度。
 
-- [Lab 01: Launch and validate a bounds-safe vector kernel](reference/labs/01_vector_add.md)
+- [Lab 01: 启动并校验边界安全的向量核函数](reference/labs/01_vector_add.md)
 
 **Mental model**
 
-Blocks cover the problem in tiles of threads. A ceiling division creates enough blocks, and a bounds check protects the partial final block. A grid-stride loop lets a deliberately bounded grid cover larger arrays; `__restrict__` can expose optimization opportunities only when the caller truly guarantees that the named pointer ranges do not alias.
+线程块以线程分块的形式覆盖问题空间：向上取整除法保证线程数充足，边界检查保护末尾不完整线程块。网格跨步循环使受限规模的网格也能处理更大数组；而 `__restrict__` 只有在调用方严格确保各指针范围无别名重叠时，才允许暴露额外优化机会。
 
-## 4. Kernel correctness and performance evidence
+## 4. 核函数正确性与性能证据
 
 **Objective**
 
-Use memcheck, racecheck, initcheck, synccheck, Nsight Systems, and Nsight Compute in a deliberate order.
+按审慎有序的工程流程依次使用 memcheck、racecheck、initcheck、synccheck、Nsight Systems 与 Nsight Compute。
 
 **How it works**
 
-A correctness test compares results with an expected answer. A sanitizer observes execution to detect classes of invalid behavior that might accidentally produce the right answer in one test. NVIDIA Compute Sanitizer contains several checkers: memcheck examines memory-access validity, racecheck examines shared-memory hazards, initcheck looks for uses of uninitialized device memory, and synccheck examines synchronization usage. A race occurs when conflicting accesses are not correctly ordered; a barrier coordinates a defined group of participating threads.
+正确性测试将计算输出与预期答案进行比对；而 Sanitizer 在运行期监视程序执行，用于捕获那些在单次测试中恰好算出正确答案、但本质上属于非法行为的隐患。NVIDIA Compute Sanitizer 内含多个专项检查器：`memcheck` 检测访存合法性，`racecheck` 检测共享内存数据竞争冒险，`initcheck` 查找对未初始化设备显存的读取，`synccheck` 核查同步原语使用是否合规。所谓数据竞争（Race），指相互冲突的访存操作缺乏正确排序；屏障（Barrier）则用于协调规定范围内所有参与线程的执行与可见性。
 
-Profilers answer a different question. Nsight Systems records the application's execution timeline; Nsight Compute examines selected kernels and hardware counters. A counter is a measurement of hardware activity, not necessarily an elapsed time. Instrumentation and replay can slow or rerun work, so tools explain behavior while separate clean runs supply acceptance timing. Passing a checker supports the exercised inputs and paths, not every possible execution.
+性能剖析器（Profiler）回答的是另一类问题。Nsight Systems 记录整个应用的系统级执行时间线，Nsight Compute 则深入剖析指定核函数及其底层硬件计数器。硬件计数器反映的是硬件活动频次，未必等价于墙钟耗时。插桩与核函数重放会拖慢或重复执行计算，因此剖析工具负责解释行为成因，而用于验收对比的耗时数据必须来自独立的无剖析干净运行。任何检查器通过都只证明本次覆盖到的输入与执行路径，而非穷尽所有可能执行情形。
 
-Lab 01 now provides a compiled vector kernel, a complete CPU-reference check and event timing. Use that simple program to learn memory checking and focused profiling before optimizing more complex kernels. The shared-memory race and synchronization examples below are previews to revisit with transpose, reduction and stencil.
+至此，Lab 01 已经提供了一个可编译运行的向量核函数、完整的 CPU 参考校验与 CUDA Event 计时。先借助这个结构简单的程序熟悉访存检查与聚焦剖析，再着手优化更复杂的核函数。下文提到的共享内存竞态与同步检查示例，将在后续转置、归约与模板计算实验中再次深入实践。
 
-A reference test first checks that every required output agrees with the intended operation. It can miss invalid behavior that happens to produce the correct answer on the tested schedule, so execution checks add a different form of evidence.
+第一步始终是通过参考测试确认所有必需输出都与目标运算一致。但由于非法内存或同步行为在特定调度下仍可能碰巧得到正确结果，运行期安全检查提供了另一维度不可或缺的证据。
 
-Compute Sanitizer's memcheck detects classes of invalid memory access, including out-of-bounds or misaligned accesses and device exceptions; configured leak checking adds allocation-lifetime evidence. Racecheck examines shared-memory hazards, initcheck examines uninitialized device-memory use, and synccheck examines invalid barrier or warp synchronization. Memory errors should be repaired before interpreting later checker findings, because one bad access can contaminate subsequent behavior. A pass establishes only the exercised paths and each checker's scope.
+Compute Sanitizer 的 `memcheck` 能够发现越界访问、未对齐访问与设备端异常等访存缺陷，开启泄漏检查后还可补充显存分配生命周期证据。`racecheck` 专注于共享内存访问冒险，`initcheck` 捕获未初始化设备显存的读取，`synccheck` 检查无效的线程块屏障或 Warp 同步调用。一旦发现访存错误，必须先修复再解读其他检查器的输出，因为单次非法写入就可能污染后续全部行为。任何检查通过都仅代表本次覆盖到的路径以及对应检查器的检测边界。
 
-A sentinel helps detect omitted work. If every valid output must be finite, initializing output storage to not a number (NaN) means an unwritten element remains non-finite and fails validation. A wrong finite write still replaces the sentinel, so every written value must also be compared with the independent reference. Sentinel initialization belongs outside kernel-only timing unless it is part of the measured operation.
+哨兵值（Sentinel）有助于揪出漏写元素的缺陷。如果每个有效输出都必须是有限数值，先将输出缓冲区初始化为非数字（NaN），那么任何未被写入的位置都会保留非有限值并在校验中立即暴露。当然，写入了错误的有限值同样会覆盖哨兵，因此每一个写入结果仍须与独立参考答案逐一核对。除非哨兵初始化本身就是待测业务的一部分，否则不应计入纯核函数计时。
 
-Once correctness is established, Nsight Systems locates launches, copies, gaps and synchronization on the application timeline. Nsight Compute then examines a selected kernel with focused metrics. Instrumentation and replay can alter execution, so final acceptance timing comes from a separate unprofiled run. Tool version, command, exit status and sanitized findings define the evidence without exposing raw private traces.
+在正确性与安全性站稳之后，使用 Nsight Systems 在系统时间线上定位核函数启动、内存拷贝、空档期与同步等待，再用 Nsight Compute 针对选定核函数采集聚焦硬件指标。由于插桩与重放会扰动运行表现，最终验收耗时必须来自独立的无剖析运行。工具版本、完整命令、退出状态与脱敏后的分析结论共同构成可复审证据，无需暴露原始私有追踪文件。
 
-![Kernel evidence sequence](#diagram-14-kernel-evidence-sequence)
+![核函数验证与剖析证据链](#diagram-14-kernel-evidence-sequence)
 
-A kernel with a race can pass thousands of runs and fail under another schedule or GPU. Profiling incorrect code wastes effort, and profiler overhead must not be mistaken for application timing.
+存在数据竞争的核函数可能连续通过数千次测试，却在换一种调度时机或另一款 GPU 上突然崩溃。对错误代码做性能剖析纯属徒劳，把剖析器自身的插桩开销误当成应用耗时更是大忌。
 
 **Practice**
 
-Revisit Lab 01 with the lab launcher’s sanitizer and profiler selections; establish correctness and memory safety before interpreting kernel counters.
+结合实验启动脚本的 Sanitizer 与 Profiler 选项重新运行 Lab 01；务必在解读任何核函数硬件计数器之前，先确立结果正确性与访存安全。
 
-- [Lab 01: Launch and validate a bounds-safe vector kernel](reference/labs/01_vector_add.md)
+- [Lab 01: 启动并校验边界安全的向量核函数](reference/labs/01_vector_add.md)
 
 **Mental model**
 
-Correctness tests compare outputs with expected results; sanitizers detect invalid behavior; Systems locates the critical path; Compute explains a selected kernel's resource, memory, and instruction behavior.
+正确性测试校验输出是否符合预期；Sanitizer 揪出非法访存与同步行为；Nsight Systems 锁定系统级关键路径；Nsight Compute 则解释选定核函数的资源占用、显存流量与指令执行瓶颈。
 
-## 5. Elementwise kernel fusion
+## 5. 逐元素算子核函数融合
 
 **Objective**
 
-Compare a scale/bias kernel followed by a ReLU kernel with one fused kernel.
+对比“缩放/加偏置核函数紧接 ReLU 核函数”的双阶段方案与单个融合核函数。
 
 **How it works**
 
-An elementwise operation applies a formula independently to corresponding input elements. Scaling multiplies a value, bias adds an offset, and the rectified linear unit (ReLU) activation replaces negative results with zero. Kernel fusion implements several such stages in one kernel. For scale → bias → ReLU, a thread can load an input, carry its intermediate value in a register, and write only the final result. Separate kernels instead communicate through stored intermediate arrays.
+逐元素运算（Elementwise Operation）将同一公式独立应用于对应位置的输入元素。缩放（Scale）执行乘法，偏置（Bias）加上偏移量，线性整流单元（ReLU）激活则把负值替换为零。核函数融合（Kernel Fusion）将多个这类连续阶段合并在同一个核函数中完成。以 scale → bias → ReLU 为例，每个线程加载输入后即可将中间结果保存在寄存器中，最终只写回一次结果；而拆分的核函数则必须通过显存中的中间数组传递数据。
 
-Fusion is an implementation change, not permission to change the formula or numerical behavior. Its potential benefit is fewer launches and less intermediate memory traffic, not removal of the required arithmetic. If another operation still needs an intermediate, or the larger kernel uses too many resources, the trade-off changes. This lesson implements fusion in CUDA after the earlier courses introduced its performance rationale.
+融合是一种实现层面的变换，绝不意味着可以擅自改动数学公式或数值语义。其潜在收益来自减少核函数启动次数与中间显存流量，而非删减必要的算术运算。如果下游还有其他算子需要该中间结果，或者合并后的大核函数消耗过多寄存器等片上资源，整体权衡就会发生变化。此前课程已经阐明了融合的性能动因，本课正式进入 CUDA 代码实现层面。
 
-The vector kernel established two input reads, one addition, and one output write. Fusion combines a producer-consumer chain so intermediate values remain in registers instead of returning to high-bandwidth memory (HBM).
+向量核函数建立了“两次输入读取、一次加法、一次输出写回”的基础模式。融合进一步把生产者-消费者链路收拢到单核函数内部，使中间值留在寄存器中而不必往返高带宽显存（HBM）。
 
-Follow one element through the supplied Lab 02 expression, `y = relu(scale*x + bias)`. The first kernel combines scale and bias, then writes one intermediate array. The second kernel reads that array, applies ReLU and writes the final output. This baseline uses two launches and one intermediate; the fused path uses one launch and keeps that intermediate value in a register.
+沿着 Lab 02 提供的表达式 `y = relu(scale*x + bias)` 追踪单个元素的流向。基线方案中，第一个核函数计算缩放与偏置并将结果写入一个中间数组；第二个核函数重新读取该中间数组，应用 ReLU 后写回最终输出。这条基线路径包含两次核函数启动与一次中间数组落盘；而融合路径仅需一次启动，全程在寄存器中传递该中间值。
 
-A fused kernel loads the required inputs, carries the intermediate value in registers, performs the same stages and writes the final output once. The saving is the removed launches and intermediate reads/writes. It is valid only if broadcasting, aliasing, not a number (NaN)/Inf, signed-zero, precision and activation behavior still satisfy the operation's contract and no external consumer requires the removed intermediate.
+融合核函数加载所需输入，把中间值留在寄存器里依次完成全部计算阶段，最后一次性写回输出。节省下来的开销正是被消除的核函数启动与中间数组读写。但融合只有在广播规则、指针别名、NaN/Inf、带符号零（Signed Zero）、精度及激活行为全部满足运算契约，且没有任何外部调用方依赖被消除的中间结果时才是合法的。
 
-![Fusion traffic](#diagram-3-fusion-traffic)
+![融合前后的访存流量](#diagram-3-fusion-traffic)
 
-Logical bytes and physical traffic need separate accounting. Global-memory intermediates are backed by HBM, but some accesses may hit caches. Eliminating a logical write or reread therefore does not guarantee an equal reduction in measured dynamic random-access memory (DRAM) bytes. A byte/launch ledger explains the intended change; profiler traffic and unprofiled timing establish its effect.
+逻辑字节数与物理显存流量需要分开核算。虽然全局内存中的中间数组以 HBM 为后备存储，但部分访问可能会命中片上缓存（Cache）。因此，消除一次逻辑上的写入与重读，并不保证实测 DRAM 字节流量按同等比例下降。字节与启动次数台账负责说明设计意图，而 Profiler 采集的真实流量与独立无剖析计时才决定实际收益。
 
-Fusion can also change rounding. A fused multiply-add computes `a*b+c` with one final rounding, while separate multiplication and addition round the product first. Fused multiply-add (FMA) counts as two floating-point operations under this course's convention. Compiler contraction may select that path, so the reference comparison needs the allowed numerical result rather than automatic bitwise equality. Register use, occupancy and end-to-end contribution reveal whether the larger kernel introduced a cost that offsets the saving.
+融合还可能改变舍入行为。融合乘加（FMA）计算 `a*b+c` 时只在最终结果处舍入一次，而拆分的乘法与加法会先对乘积舍入一次。按本课程统一口径，一次 FMA 计作两次浮点运算（2 FLOPs）。编译器自动指令合并（Contraction）也可能选用 FMA 路径，因此参考校验应遵循契约允许的数值容差，而非盲目要求逐比特完全相等。寄存器占用、占用率与端到端耗时占比共同揭示扩大后的核函数是否引入了足以抵消收益的新瓶颈。
 
-Low-intensity elementwise chains often spend more time launching and moving intermediates than computing. Fusion is valuable only when the intermediate has no required external consumer and resource growth does not create a larger limit.
+低算术强度的逐元素算子链往往把绝大部分时间消耗在启动调度与搬运中间数组上，而不是算术计算本身。只有当中间张量没有必需的外部消费者，且资源增长没有引发更严重的瓶颈时，融合才具备真实价值。
 
 **Practice**
 
-Run Lab 02 to compare separate and fused elementwise work, checking both removed traffic and the complete result.
+运行 Lab 02，对比拆分与融合的逐元素计算实现，同时核验被消除的数据流量与完整的输出正确性。
 
-- [Lab 02: Remove an intermediate with elementwise fusion](reference/labs/02_fused_elementwise.md)
+- [Lab 02: 通过逐元素算子融合消除中间数组](reference/labs/02_fused_elementwise.md)
 
 **Mental model**
 
-Separate elementwise kernels write intermediate arrays to global memory and require multiple launches. Those arrays are backed by HBM, but accesses may be served by caches. Fusion can keep intermediate values in registers between operations.
+拆分的逐元素核函数需要多次启动并将中间数组写入全局显存；虽然这些数组以 HBM 为底层存储且部分访问可能命中缓存，但融合可以将中间值直接留在寄存器中流转，消除多余往返。
 
-## 6. Memory layout and tiled transposition
+## 6. 显存布局与分块矩阵转置
 
 **Objective**
 
-Turn strided writes into coalesced transactions with a shared-memory tile.
+借助共享内存分块，将跨步全局写回转化为合并访存事务。
 
 **How it works**
 
-A matrix transpose exchanges rows and columns: the value at input position [row, column] belongs at output [column, row]. A tile is a smaller rectangular region processed by a cooperating block. Coalescing combines nearby addresses requested by a warp into efficient global-memory transactions. A transpose is interesting because a simple mapping that reads neighboring input values can write widely separated output values.
+矩阵转置互换矩阵的行与列：输入中位于 `[row, column]` 的元素应放到输出的 `[column, row]` 位置。分块（Tile）是指由一个协作线程块处理的较小矩形子区域。合并访存（Coalescing）将同一个 Warp 内各线程请求的相邻地址合并为高效的全局内存事务。转置之所以成为经典教学案例，是因为最直觉的线程映射在按连续地址读取输入时，往往会导致写入输出时地址跨距极大。
 
-Shared-memory tiling first stages the tile on chip, then lets threads read it in a different order before writing the transposed result. Shared memory is organized into banks that serve accesses; different addresses contending for the same bank can cause a bank conflict. Padding adds an unused storage column to change that mapping without changing the logical matrix. A block barrier makes the staged values available before other threads consume them. Correct handling of edge tiles is part of the algorithm, not an optional performance detail.
+共享内存分块先将数据暂存至片上共享内存，再让线程按另一维度的顺序读出并连续写回转置结果。共享内存按多个存储体（Bank）组织以并行服务访问；如果同一 Warp 内不同线程访问映射到同一 Bank 的不同字地址，就会引发 Bank 冲突（Bank Conflict）并造成访问串行化。填充（Padding）通过增加一列不存放有效数据的冗余列来改变存储映射，而不改变逻辑矩阵尺寸。线程块屏障确保分块数据全部就绪后才允许其他线程读取。正确处理边缘不完整分块是算法正确性的有机组成部分，绝非可选的性能微调。
 
-Fusion removes unnecessary trips to high-bandwidth memory (HBM). Tiling changes the lane-to-address mapping and creates deliberate on-chip reuse or reordering for traffic that must remain.
+算子融合消除了不必要的高带宽显存（HBM）往返；分块技术则针对不可消除的流量，通过重构线程通道到地址的映射，在片上显式创造数据复用或顺序重排。
 
-A naive transpose gives neighboring lanes neighboring input columns, so their loads are coalesced. Those values belong to different output rows, however, so the same lane mapping produces strided stores. One mapping cannot make both sides contiguous without rearranging the data between load and store.
+在朴素转置实现中，相邻线程通道对应相邻的输入列，因此全局加载是合并访存的。但这些元素落到输出矩阵中却分布在不同的行上，导致同一映射产生严重跨步的全局存储。如果不借助加载与写回之间的数据重排，单一静态映射无法让读写两端同时连续。
 
-The tiled kernel uses shared memory for that rearrangement. Threads cooperatively load a `32×32` region through contiguous global addresses, then all reach `__syncthreads()`. After the barrier, threads read transposed shared indices and write a contiguous output row. The barrier ensures each value has been written before another thread consumes it.
+分块核函数利用共享内存完成这一重排。线程协作以连续全局地址加载一块 `32×32` 区域到共享内存，随后全体到达 `__syncthreads()` 同步屏障。越过屏障后，线程按转置后的索引读取共享内存，并以连续行地址写回全局输出。屏障保证了每个值在被另一线程消费前已经写入完毕。
 
-Shared-memory layout matters too. In the 32-bit-word case, H100 shared memory has 32 banks. Reading a column of `tile[32][32]` steps by 32 words, sending different addresses to the same bank. Padding to `tile[32][33]` changes that stride to 33 words: modulo 32, successive accesses advance one bank. The padding changes storage mapping without adding a logical matrix column.
+共享内存内部布局同样关键。在 32 位字（FP32）场景下，H100 共享内存划分为 32 个 Bank。按列读取 `tile[32][32]` 时相邻线程的地址步距恰好为 32 个字，使得全部访问撞向同一个 Bank。将其填充为 `tile[32][33]` 后，列方向步距变为 33 个字；对 32 取模，连续访问依次落到下一个相邻 Bank，从而消除冲突。该填充仅改写底层存储映射，并不增加逻辑矩阵列数。
 
-![Coalesced transpose](#diagram-4-coalesced-transpose)
+![合并访存矩阵转置](#diagram-4-coalesced-transpose)
 
-Edge tiles still need the full synchronization protocol. Predicate invalid loads and stores instead of letting some threads return before the block barrier. Correctness must cover the partial edges, while sectors/requests, bank-conflict evidence and effective bandwidth distinguish global-access savings from shared-memory costs.
+边缘不完整分块依然必须严格遵守同步协议。应使用条件谓词屏蔽越界的加载与存储，而绝不能让部分线程在块级屏障之前提前 `return`。正确性测试必须覆盖非整倍矩形边缘；同时，结合全局访存扇区/请求比（Sectors per Request）、Bank 冲突指标与有效带宽，才能把全局访存优化与共享内存内部开销区分清楚。
 
-A naive transpose has coalesced reads but strided writes, wasting global-memory transactions. A shared tile can make both sides coalesced, yet its own bank mapping can serialize accesses.
+朴素转置读合并而写跨步，白白浪费全局显存事务；共享内存分块可以让读写两端都实现合并，但若忽略共享内存自身的 Bank 映射，仍可能陷入片上串行化瓶颈。
 
-CUDA constant memory is a device memory space that kernels read through a dedicated cache. When participating lanes request the same address, one value can be broadcast to them; different addresses require separate servicing. This suits read-only, warp-uniform values, while divergent addresses or large working sets can favor another path.
+CUDA 常量内存（Constant Memory）是一种经由专用缓存读取的设备存储空间。当同一 Warp 中参与执行的线程请求完全相同的地址时，硬件可通过广播机制一次送达所有通道；但若各通道请求不同地址，则须拆分为多次独立服务。因此，常量内存适合只读且 Warp 内一致的标量参数，而地址发散或大工作集场景往往更适合其他访存路径。
 
 **Practice**
 
-Use Lab 03 to compare global access patterns and shared-memory conflicts on the supplied rectangular edge shapes while preserving the transpose mapping.
+运行 Lab 03，在给定的非整倍矩形边缘形状上对比全局访存模式与共享内存 Bank 冲突，同时严格保持转置映射正确。
 
-- [Lab 03: Coalesce a transpose and reduce shared-memory conflicts](reference/labs/03_tiled_transpose.md)
+- [Lab 03: 实现合并访存转置并消除共享内存 Bank 冲突](reference/labs/03_tiled_transpose.md)
 
 **Mental model**
 
-Threads load contiguous rows into a shared tile, wait for the tile to be ready, then read it in transposed order for contiguous output stores. Padding changes bank mapping; guards and barriers preserve correctness.
+线程先按连续行将数据加载进共享内存分块，等待分块同步就绪，再按转置顺序读取并以连续行写回输出。列填充改写共享内存 Bank 映射，而边界保护与同步屏障守住正确性底线。
 
-## 7. Parallel reductions
+## 7. 并行归约算法
 
 **Objective**
 
-Compare synchronization and aggregation strategies against a maintained library reference.
+横向对比不同同步与分层聚合策略，并与成熟受维护的算子库归约基线进行评估。
 
 **How it works**
 
-A reduction combines many input values into fewer outputs, such as summing an array into one number. An atomic update performs a read-modify-write indivisibly with respect to competing updates to that location, preventing lost contributions; it does not make all threads finish together or guarantee a chosen floating-point addition order. A hierarchical reduction combines values within a warp, then a block, before combining block results. This reduces the number of workers contending for one global output.
+归约（Reduction）将大量输入汇聚为极少数输出，例如将整个数组求和为单个数值。原子更新（Atomic Update）相对于同一内存地址上的其他竞争更新以不可分割的方式完成“读-改-写”，避免更新丢失；但它并不会让所有线程同时完成，也不保证特定的浮点加法结合顺序。分层归约先在 Warp 内部合并，再在线程块内部合并，最后汇总各线程块结果，从而大幅减少争抢同一全局输出地址的并发线程数。
 
-Warp shuffle operations exchange register values between participating lanes without storing them in shared memory. The shuffle's mask names participating lanes; every named, non-exited thread must execute the matching operation with the same mask. This participation mask is distinct from `__activemask()`, which reports currently active lanes at that instruction. Block-level cooperation may require shared storage and a barrier. CUB, part of CUDA Core Compute Libraries (CCCL), supplies maintained parallel primitives including device-wide reduction. It is a baseline to compare with, not merely a slower reference implementation to replace.
+Warp 洗牌指令（Warp Shuffle）允许参与通道直接在寄存器之间交换数值，无需经由共享内存中转。洗牌指令的参与掩码（Mask）显式声明哪些通道参与通信；所有被点名且尚未退出的线程都必须以相同的掩码执行匹配操作。这种显式参与掩码与 `__activemask()` 截然不同——后者仅仅报告当前指令时刻碰巧活跃的通道。跨 Warp 的块级协作则往往需要借助共享内存与块级屏障。隶属于 CUDA Core Compute Libraries（CCCL）的 CUB 提供了包括设备级归约在内的受维护并行原语；它是应当认真对标的生产级基线，而不是供自研代码随意替代的慢速参考。
 
-Tiling coordinates threads through shared memory. Reduction coordinates many input contributions into fewer outputs, introducing ordering, synchronization, and floating-point reproducibility questions.
+分块转置利用共享内存协调线程重排数据；归约则把海量输入贡献汇聚为少量输出，进而引入了结合顺序、跨层级同步与浮点可复现性等新挑战。
 
-The simplest sum reduction lets each thread atomically add its contribution to one global result. Atomicity prevents lost updates, but all those updates compete for the same location. It also does not impose a reproducible floating-point addition order.
+最简单的并行求和让每个线程直接对同一个全局结果执行原子加。原子性虽然避免了丢数，但海量线程争抢同一地址会引发严重串行化，同时也无法保证可复现的浮点相加顺序。
 
-A hierarchical reduction combines values before they reach that bottleneck. Threads first accumulate local values in registers. Participating lanes exchange and combine partials with warp shuffles. Their explicit mask defines participation; every named lane must follow the primitive's rules, and an inactive source cannot be treated as a valid contribution.
+分层归约则在触及全局瓶颈之前逐级收拢结果。线程先在寄存器中完成局部累加，随后参与通道利用 Warp 洗牌交换并合并部分和。洗牌的显式掩码定义了参与集合：每个被点名的通道都必须满足原语调用契约，绝不能把非活跃源通道的未定义值当成有效贡献参与求和。
 
-Next, warp representatives write their partial sums to shared memory. A block barrier makes those writes visible before the consuming warp combines them. The block then issues one global atomic or writes one partial for a later reduction kernel. Warp synchronization cannot replace a block barrier when values cross warp boundaries.
+接下来，各 Warp 的代表线程把部分和写入共享内存。在汇总 Warp 读取这些部分和之前，必须插入线程块级屏障以确保写入对块内所有线程可见。最后，整个线程块只发起一次全局原子累加，或写出一个块级部分和交由下一阶段核函数继续归约。一旦数据跨越 Warp 边界，Warp 级同步就绝不能替代块级屏障。
 
-![Hierarchical reduction](#diagram-5-hierarchical-reduction)
+![分层并行归约](#diagram-5-hierarchical-reduction)
 
-CUB/CCCL `DeviceReduce` supplies a maintained implementation and is often the appropriate production choice. Comparisons include non-power-of-two, empty/small and multiple-block cases, plus the declared not a number (NaN) behavior. Because floating-point addition is not associative, different valid trees can differ numerically. A higher-precision reference and magnitude-aware tolerance check the result, while deterministic versus nondeterministic ordering remains an explicit part of the contract.
+CUB/CCCL 的 `DeviceReduce` 提供了久经调优的受维护实现，通常也是生产环境的首选方案。完整对比必须覆盖非 2 的幂长度、空数组、极小数组与多块情形，以及明确约定的 NaN 处理规则。由于浮点加法不满足结合律，不同但同样合法的归约树会产生细微数值差异。因此需使用更高精度的参考实现与量级感知的误差容差来检验正确性，并将“是否要求确定性相加顺序”明确写入运算契约。
 
-Having every thread atomically update one value is simple but can serialize. A fast tree can still be wrong if inactive lanes, barriers, or numerical order are mishandled.
+让所有线程直接原子更新同一地址虽然代码极简，却极易因竞争而串行化；而一棵看似高速的归约树，只要在非活跃通道掩码、同步屏障或浮点结合顺序上出一处纰漏，结果就会失真。
 
-For a four-value reduction, start with [1, 2, 3, 4]. Two independent pairs produce 3 and 7; the next level adds those partials to produce 10. A larger reduction repeats that tree across thread, warp and block scopes. Every parent must wait until its inputs exist. Integer arithmetic makes this small illustration exact; floating-point regrouping can change rounding, so correctness uses the declared tolerance.
+以四元素归约 `[1, 2, 3, 4]` 为例：第一层两对独立元素分别相加得到 3 与 7，下一层再把两个部分和相加得到 10。更大规模的归约只需在线程、Warp 与线程块三个层级上重复这一树状结构，且每一父节点必须等待其子节点结果就绪。整数加法在此小例中结果精确一致；而浮点运算改变结合顺序会影响舍入误差，因此校验必须依据契约声明的容差。
 
 **Practice**
 
-Use Lab 04 to compare atomic, hierarchical and maintained-library aggregation with the same reduction and numerical limits.
+运行 Lab 04，在一致的归约定义与数值容差下，横向对比全原子操作、分层归约与受维护算子库实现。
 
-- [Lab 04: Compare atomic, hierarchical, and CUB reductions](reference/labs/04_reduction.md)
+- [Lab 04: 对比原子操作、分层归约与 CUB 归约](reference/labs/04_reduction.md)
 
 **Mental model**
 
-Reduce locally in registers and warps, combine per block, and minimize global atomics. Synchronize at the narrowest correct scope: a warp primitive is not a substitute for a block barrier when multiple warps exchange shared data. CUB provides a production baseline with tuned algorithms.
+先在寄存器与 Warp 内部就地归约，再在线程块内汇总，将全局原子争用压到最低。始终在满足正确性的最窄作用域内执行同步：当多个 Warp 通过共享内存交换数据时，Warp 原语绝不能替代块级屏障。CUB 则是经深度调优的生产级基准实现。
 
-## 8. Neighborhood reuse and boundary handling
+## 8. 邻域数据复用与边界处理
 
 **Objective**
 
-Load a tile and halo safely, reuse neighbors, and handle boundaries.
+安全加载分块及其光环区（Halo），高效复用邻域输入并正确处理数组边界。
 
 **How it works**
 
-A stencil computes each output from a small neighborhood of input values. A one-dimensional radius-one stencil reads the left neighbor, center and right neighbor for each output; an image filter extends the idea to a two-dimensional neighborhood. Neighboring outputs often need some of the same inputs, creating an opportunity for reuse. A tile is the set of outputs assigned to a block. Its halo contains the additional neighboring inputs just outside that output region that the calculation still needs.
+模板计算（Stencil）依据每个元素周围的一小片邻域输入来计算输出。一维半径为 1 的模板需要读取左邻、中心与右邻三个值；图像滤波则将这一概念推广至二维邻域。相邻输出往往共用大部分相同输入，从而带来了片上数据复用的机会。分块（Tile）指分配给单个线程块负责计算的连续输出集合，而光环区（Halo）则是紧邻该输出区域外侧、但计算边缘输出仍必需的额外输入元素。
 
-Boundary conditions specify what happens where a neighbor lies beyond the global input, such as substituting zero or copying an edge value. They are part of the mathematical operation. Shared-memory staging loads a tile and its halo once for block-local reuse; all participating threads must follow the synchronization protocol even if some have no valid output to write.
+边界条件规定了当所需邻居超出全局输入范围时该如何取值，例如补零或延拓边缘值；边界条件是数学运算定义不可分割的一部分。共享内存暂存机制将分块及其光环区一次性加载到片上供块内复用；所有参与线程——即便某些线程并不负责写出有效输出——都必须遵守完整的同步协议。
 
-The transpose uses shared memory for reordering. A stencil uses it for overlapping neighborhood reuse, adding halo ownership and boundary conditions.
+矩阵转置利用共享内存实现访存重排；模板计算则利用共享内存实现重叠邻域复用，并在此基础上引入了光环区加载分工与边界条件处理。
 
-For a radius-one stencil, each output needs its left neighbor, center and right neighbor. A block owns a tile of outputs, but computing its first and last outputs also needs one input outside each end of that tile. Those extra values form the left and right halo.
+对于半径为 1 的一维模板，每个输出依赖左邻、中心与右邻三个输入。单个线程块负责一段连续输出分块，但计算该分块首尾两个输出时，还需要用到分块左右外侧各一个额外输入——这两个额外元素就构成了左右光环区。
 
-The block first loads its interior inputs and halos into shared memory. Threads responsible for out-of-range global positions write the values required by the boundary condition instead of making invalid reads. Once staging is complete, every participating thread reaches the barrier. Valid output threads can then read their three shared values and compute their result.
+线程块先将分块内部输入与两侧光环区协作加载进共享内存。对应全局越界位置的加载线程不执行非法全局读取，而是按边界条件写入规定的边界值。暂存完成后，全部参与线程到达同步屏障；随后负责有效输出的线程直接从共享内存读取三个相邻数值并算得输出。
 
-![Stencil tile](#diagram-6-stencil-tile)
+![模板计算分块与光环区](#diagram-6-stencil-tile)
 
-Threads with no output in a partial block may still be needed for staging or synchronization. Returning before the block-wide barrier can therefore break the algorithm even if that thread would never store an output. In higher dimensions, edge and corner halo ownership must be assigned just as explicitly.
+在末尾不完整线程块中，没有有效输出任务的线程仍可能承担光环加载或参与同步的职责。如果让这些线程在块级屏障之前提前返回，即便它们原本不需要写输出，也会导致死锁或破坏算法。在二维及更高维度场景中，边与角区域的光环区加载归属同样必须显式指派。
 
-Cooperative staging reduces repeated global requests for overlapping neighborhoods, but caches may already serve some naive rereads. Logical request counts, measured high-bandwidth memory (HBM) traffic and shared-memory cost answer different questions. Boundary and small-shape reference checks establish correctness first; any naive-versus-tiled performance comparison needs separately timed implementations rather than an assumed speedup from the traffic model.
+协作暂存能够减少重叠邻域引发的重复全局访存请求，但需要意识到硬件缓存本身也可能已经命中了一部分朴素实现的重复读取。逻辑请求次数、实测 HBM 流量与共享内存管理开销各自回答不同的问题。因此应先用边界与小尺寸参考测试确立正确性；至于朴素实现与分块实现谁更快，必须通过独立计时实测验证，不能仅凭逻辑流量模型臆断加速。
 
-Neighboring outputs repeatedly read the same inputs. Cooperative staging can reduce repeated global-memory requests and, when those requests miss the caches, HBM traffic, but one incorrect boundary or divergent barrier can deadlock or corrupt rare shapes.
+相邻输出反复读取相同输入，协作暂存可减少重复全局请求，并在这些请求未命中缓存时削减 HBM 流量；但哪怕一处边界处理失误或分支导致的屏障发散，都可能在罕见尺寸下引发死锁或结果静默损坏。
 
 **Practice**
 
-Run Lab 05 and verify interior and boundary values before attributing a change to shared-memory reuse.
+运行 Lab 05，先验证内部元素与边界元素的计算结果全部准确，再分析共享内存复用带来的流量与耗时变化。
 
-- [Lab 05: Reuse neighboring values with a shared-memory halo](reference/labs/05_tiled_stencil.md)
+- [Lab 05: 利用共享内存光环区复用邻域数据](reference/labs/05_tiled_stencil.md)
 
 **Mental model**
 
-A block cooperatively loads its interior and halo into shared memory, synchronizes, and computes several outputs from reused values.
+线程块协作将分块内部元素与光环区加载到共享内存，经过块级同步后，让多个相邻输出直接复用这些片上数据完成计算。
 
-## 9. Kernel resource use and occupancy
+## 9. 核函数资源占用与占用率
 
 **Objective**
 
-Sweep launch and compiler resource choices and explain the fastest configuration.
+系统扫描启动几何配置与编译器资源选项，并从底层机制解释为何某组配置跑得最快。
 
 **How it works**
 
-Resource tuning changes how a kernel uses the finite execution state on each streaming multiprocessor (SM). Registers store per-thread working values, and shared memory supports block-local cooperation. Occupancy is active resident warps per SM divided by its maximum supported active warps. Theoretical occupancy is the resource-limited maximum for a launch; achieved occupancy is measured during execution. Neither is the fraction of peak arithmetic performance achieved. Register pressure describes demand for register storage. A spill places values into device-backed thread-local memory when they cannot remain in registers.
+资源调优调整的是核函数对每个流多处理器（SM）有限片上执行状态的消耗方式。寄存器（Register）保存每线程的活跃工作值，共享内存支撑线程块内部的协作存储。占用率（Occupancy）定义为单个 SM 上活跃驻留 Warp 数与该 SM 支持的最大活跃 Warp 数之比。理论占用率是由静态资源上限推算出的最大值，实测占用率（Achieved Occupancy）则是运行期间实际观测到的比例；两者都不等于实测算力占硬件峰值算力的百分比。寄存器压力反映对寄存器文件的需求程度；当活跃变量无法全部留在寄存器中时，编译器会将其溢出（Spill）到以设备显存为后备的线程局部内存（Local Memory）中。
 
-A stack holds thread-local call or temporary state. Instruction-level parallelism (ILP), introduced in Fundamentals, means several instructions can proceed without depending on one another's unfinished results. Updating independent accumulators (variables holding separate running results) exposes this freedom; repeatedly updating one accumulator retains a dependency chain. Loop unrolling expands loop iterations into instructions, which can expose independent work but increase code size and register demand. Launch bounds provide compiler information about intended launch constraints; a register cap limits register use and may induce spills. The kernel's block size changes how these resources are grouped. These choices interact, so a larger occupancy percentage can accompany slower execution rather than indicating a successful optimization.
+调用栈（Stack）用于存放线程私有的函数调用或临时状态。在《GPU 基础架构与执行原理》中介绍过的指令级并行（ILP），指单线程内多条互不依赖未完成结果的指令得以并行推进。交替更新多个独立累加器能够充分暴露指令级并行，而反复更新同一个累加器则会形成串行依赖链。循环展开（Loop Unrolling）将多次迭代展开为连续指令流，有助于暴露独立操作，但同时会增大代码体积与寄存器需求。启动边界提示（Launch Bounds）向编译器传达预期的线程块尺寸与最小驻留块数约束；而强行设置寄存器上限会压缩寄存器使用量，却可能诱发寄存器溢出。线程块尺寸改变的是这些资源的打包粒度。由于各因素相互掣肘，更高的占用率百分比完全可能伴随更慢的实际运行速度，绝不能简单视作优化成功的标志。
 
-The vector, transpose, reduction and stencil kernels established launch blocks, registers, shared memory and barriers. Now connect their per-block resource use to resident blocks and warps. This capacity model is the prerequisite for interpreting the next lesson's partial grid waves.
+此前实现的向量、转置、归约与模板核函数已经引入了线程块、寄存器、共享内存与同步屏障。本课将这些单块资源消耗与 SM 上的驻留块数及驻留 Warp 数定量关联起来；这一容量模型也是下一课理解网格尾波次的前提。
 
-A compiled kernel requests resources before its blocks can become resident. PTXAS reports register use, stack storage, spill loads/stores and shared memory. Combined with a chosen block size, those demands compete with the SM's thread, warp, register, shared-memory and block-slot limits. The first exhausted resource bounds residency; CUDA occupancy APIs apply those limits to the actual kernel.
+编译后的核函数在线程块入驻 SM 前会提出明确的静态资源需求。`ptxas` 报告每个线程的寄存器数量、栈空间、溢出加载/存储量以及共享内存用量。结合选定的线程块大小，这些需求将与 SM 的最大线程数、最大 Warp 数、寄存器文件总量、共享内存容量及最大线程块槽位展开竞争。最先触顶的那项资源决定了实际驻留上限；CUDA Occupancy API 正是将这套硬件规则直接套用到真实编译出的核函数上。
 
-Residency only provides possible work. A resident warp may be stalled on a dependency and unable to issue. Eligible/issued-warp observations and stall metrics help explain whether the scheduler has useful choices, while unprofiled CUDA-event timing determines whether a variant completes sooner. Theoretical occupancy and achieved execution activity are different quantities.
+高驻留率仅仅提供了“潜在可调度工作”。驻留的 Warp 仍可能因等待数据依赖而停顿，无法发射指令。就绪/已发射 Warp 观测值与停顿原因（Stall）指标能够说明调度器手头究竟有没有可用指令，而无剖析的 CUDA Event 计时则裁定哪个变体实际更快。理论占用率与真实执行活跃度是两项不同的物理量。
 
-Changing block size, tile size, unrolling, launch bounds or a register cap can move several costs at once. More live values may improve reuse or instruction-level parallelism but reduce resident blocks. A forced register cap, or some dynamically indexed local arrays, can introduce device-backed local-memory traffic. That added traffic can overwhelm the benefit of higher occupancy, which is why variants change one factor at a time.
+调整线程块大小、分块尺寸、循环展开度、Launch Bounds 或寄存器上限，往往会同时牵动多项开销。保留更多活跃值或许能提升局部复用或指令级并行，但会挤占驻留块数；而强制限制寄存器数量或动态索引局部数组，则可能引入以全局显存为后备的局部内存流量，这种额外流量很容易彻底抵消高占用率带来的好处。正因如此，调优变体必须严格遵循单变量控制原则。
 
-![Resource tradeoff](#diagram-8-resource-tradeoff)
+![资源占用与驻留权衡](#diagram-8-resource-tradeoff)
 
-A persisting L2 (level-two cache) access window addresses a separate resource. It gives a bounded memory region preferential cache-retention treatment, not guaranteed residency in L2. That region competes with other data and needs its own reuse evidence; the policy does not repair register spills or alter the SM's occupancy limits.
+持久化 L2 缓存访问窗口（Persisting L2 Access Window）管理的是另一层独立资源。它为一段受限内存区域赋予更高的 L2 缓存留存优先级，但并不保证该数据一定常驻 L2。这片区域同样需要与其他数据竞争缓存容量并拿出复用实证；L2 策略既不能修复寄存器溢出，也不会改变 SM 的占用率上限。
 
-Occupancy is an input to latency hiding, not a score. Forcing more occupancy can spill registers to local memory, shrink tiles, or reduce instruction-level parallelism.
+占用率只是用来隐藏延迟的手段之一，绝不是评分指标。一味追求更高占用率可能导致寄存器溢出到局部内存、被迫缩小分块或削弱指令级并行。
 
 **Practice**
 
-Use Lab 07 to relate block size and compiler resource use to occupancy and spills; accept only an improvement in the measured operation.
+运行 Lab 07，将线程块尺寸与编译器资源占用定量关联到占用率及溢出行为，并只采纳在实测目标运算中确实带来提速的配置。
 
-- [Lab 07: Relate block size, live state, and occupancy limits](reference/labs/07_resource_sweep.md)
+- [Lab 07: 关联线程块大小、活跃状态与占用率上限](reference/labs/07_resource_sweep.md)
 
 **Mental model**
 
-Threads, warps, registers, shared memory, and block slots constrain occupancy. Extra registers may improve local reuse until they reduce residency or spill.
+线程数、Warp 数、寄存器、共享内存与块槽位共同决定占用率上限。适度增加每线程寄存器可能提升局部复用与指令级并行，直到开始挤压驻留度或触发寄存器溢出为止。
 
-## 10. Parallel workload balance
+## 10. 并行工作负载均衡
 
 **Objective**
 
-Distinguish warp divergence, task imbalance and tail waves, then evaluate the supplied work-regrouping experiment.
+准确区分 Warp 分支发散、任务耗时不均与网格尾波次，并客观评估实验提供的工作重排方案。
 
 **How it works**
 
-Divergence, task imbalance and tail waves describe different kinds of uneven execution. Warp divergence occurs when lanes in one warp need different control-flow paths. Task or block imbalance occurs when some independent groups have more work than others. A tail wave occurs near the end of a grid when too few blocks remain to fill the available resident-block slots. None is the same as percentile tail latency across repeated runs.
+分支发散、任务不均与尾波次描述的是三种不同层次的执行不均衡。Warp 分支发散（Warp Divergence）发生在同一个 Warp 内部不同通道走了不同的控制流分支；任务或线程块不均衡（Task/Block Imbalance）指彼此独立的线程块之间承担的工作量悬殊；尾波次（Tail Wave）则出现在整个网格临近结束时，剩余线程块数量不足以填满全部可用 SM 驻留槽位。需要特别注意，这三者都与多次重复运行测量到的百分位长尾延迟（Tail Latency）不是一回事。
 
-Regrouping puts similar tasks together, but packing moves their inputs and scattering restores outputs to their original order. A persistent queue lets running workers request more tasks; work stealing lets an idle worker take work from another queue. These scheduling techniques add their own memory and coordination costs. The important question is which level creates the waste, followed by whether a remedy preserves every task and repays its preparation cost.
+工作重排（Regrouping）把耗时相近的任务归拢到一起执行，但前提是先打包搬运输入（Packing），并在计算完成后把输出离散回写至原本位置（Scattering）。持久化队列（Persistent Queue）让常驻工作线程块不断领取新任务，工作窃取（Work Stealing）则允许空闲工作单元从其他队列接管未完成任务。这些动态调度手段自身都会带来访存与同步协调成本。关键在于先定位究竟是哪一个层级制造了算力浪费，再判断补救方案是否完整保留了每一项任务，且收益足以覆盖全部准备与回写开销。
 
-The resource sweep established how many blocks can reside at once. Now diagnose whether remaining waste comes from active lane masks, unequal block durations or the final partial wave; each is a different scheduling problem.
+上一课的资源扫描确定了单卡同时能够驻留多少个线程块。现在进一步排查残余性能浪费究竟来自活跃通道掩码缩水、线程块时长悬殊，还是末尾不完整波次——这三者对应截然不同的调度难题。
 
-Unused capacity can arise at three different levels. Within a warp, divergent control paths execute under different active-lane masks. Across blocks, unequal iteration counts, contention or data-dependent work let some blocks finish earlier than others. At the end of a grid, even equal-duration blocks can leave a partial wave with too few blocks to fill the available SM slots.
+闲置算力可能出现在三个不同粒度上。在 Warp 内部，分叉的控制流路径必须在不同的活跃通道掩码下依次串行执行；在线程块之间，不均等的循环次数、锁竞争或数据相关的分支工作量会导致部分线程块提前退出；而在网格收尾阶段，即便每个线程块耗时完全一致，最后残余的少量线程块也会形成填不满全部 SM 槽位的尾波次。
 
-![Imbalance diagnosis](#diagram-7-imbalance-diagnosis)
+![负载不均衡诊断](#diagram-7-imbalance-diagnosis)
 
-Each explanation predicts a different control. Uniform branch work versus mixed lanes isolates divergence. Equal task lengths versus skewed lengths isolates block imbalance. Grid sizes near a full-wave boundary expose the scheduling tail, while requiring care about changed total work. Active-lane metrics, task-duration proxies and grid/residency counts should be interpreted at their matching level.
+每一种假说都对应不同的对照实验。均匀分支工作量与混合通道工作量对比可隔离 Warp 发散；等长任务与偏斜任务长度对比可隔离线程块不均；把网格规模设在整数波次边界附近则能暴露调度尾波次效应（同时需谨慎区分总工作量变化）。活跃通道指标、任务时长代理指标以及网格/驻留块计数，各自必须在对应层级上进行解读。
 
-A remedy must remove more cost than it adds. Regrouping similar tasks may reduce divergence but requires packing inputs and scattering outputs back to their original positions. Splitting heavy tasks can balance durations but adds coordination. Persistent queues or work stealing supply remaining tasks to ready workers while introducing queue and atomic overhead. Changing granularity can reduce a partial wave yet alter resource use.
+任何优化措施都必须做到“消除的开销大于新增的开销”。按工作量重排任务固然能缓解发散，但需要付出输入打包与输出回写的代价；拆分重型任务可以拉平块时长，却增加了跨块协作成本；持久化队列或工作窃取能把剩余任务喂给闲置单元，却引入了队列管理与原子操作开销；调整任务粒度可以减小尾波次比例，但也可能改变单块资源占用与驻留率。
 
-Kernel and end-to-end distributions show whether the complete remedy helps. Preserving every task, its output position and its numerical result is part of that comparison; dropping expensive work or omitting regrouping time changes the question.
+必须同时查看纯核函数与端到端计时分布，才能判断整套补救方案是否真正有效。完整保留每一项任务、其原始输出位置与数值结果，是对比成立的先决条件——丢弃耗时任务或将重排耗时排除在计时之外，都会彻底偷换对比问题。
 
-Divergence, irregular work, and tail waves can look similar in average utilization while requiring different remedies. One generic “load balance” fix often moves rather than removes cost.
+分支发散、不规则任务与尾波次在平均利用率指标上可能看起来颇为相似，但各自需要完全不同的治理方案。套用笼统的“负载均衡”技巧，往往只是把开销从一处挪到了另一处，而非真正消除。
 
-Suppose a hypothetical device can keep eight equally sized blocks resident for this kernel and the grid has 18 blocks. Under the simplifying assumption that block durations match, two groups of eight can fill those slots, while the final two blocks occupy only two of the eight. This last group is a tail wave. It is different from divergence inside a block and from one block running longer than its peers; the device need not schedule real blocks in perfectly separated waves.
+假设一台理想化设备针对该核函数最多同时驻留 8 个同等规模的线程块，而整个网格包含 18 个线程块。在各块耗时相同的简化假设下，前两批各 8 个块可填满全部槽位，最后剩下的 2 个块却仅占用了 8 个槽位中的 2 个——这最后一批就构成尾波次。它既不同于块内分支发散，也不同于个别块执行偏慢；同时需注意，真实硬件并不必然以严格整齐的离散波次调度线程块。
 
 **Practice**
 
-Run Lab 06 to compare work grouping while preserving output order, then distinguish imbalance from a partial final wave.
+运行 Lab 06，对比不同工作分组策略在保持输出顺序不变前提下的表现，并清晰区分工作负载不均与末尾尾波次。
 
-- [Lab 06: Group unequal work while preserving output order](reference/labs/06_divergence_tail.md)
+- [Lab 06: 保持输出顺序重排不等长工作负载](reference/labs/06_divergence_tail.md)
 
 **Mental model**
 
-Branch divergence changes active lane masks; work imbalance changes block duration; a partial tail wave leaves some execution slots idle after full waves complete; the idle fraction depends on remaining work.
+分支发散影响活跃通道掩码，任务不均拉大线程块耗时差距，而尾波次则使满载波次之后的剩余执行槽位处于空转状态——其闲置比例取决于剩余工作量与单卡驻留容量的相对关系。
 
-## 11. Asynchronous memory pipelines
+## 11. 异步内存流水线
 
 **Objective**
 
-Overlap tile movement with computation using asynchronous copies and double buffering.
+利用异步拷贝与双缓冲机制，将片上分块数据搬运与当前分块计算重叠执行。
 
 **How it works**
 
-An asynchronous copy starts a data movement operation without requiring its issuer to wait immediately for completion. A software pipeline divides repeated work into stages, such as loading a tile and computing from it. Double buffering uses two storage regions so one tile can be consumed while another is being produced. This lesson concerns device-side global-to-shared movement inside a kernel, not CPU-to-GPU input transfer.
+异步拷贝（Asynchronous Copy）发起一次数据搬运后，无需发起方立即原地等待传输结束即可继续执行后续指令。软件流水线（Software Pipeline）将重复性迭代拆分为多个阶段，例如加载分块与计算分块。双缓冲（Double Buffering）开辟两块独立的片上存储区，使得计算消费当前分块的同时可以并行填充下一分块。需要明确，本课聚焦的是核函数内部设备端“全局内存到共享内存”的异步搬运，而非主机 CPU 到 GPU 显存的数据传输。
 
-A producer fills a buffer; consumers may read it only after the copy completes, and the buffer can be overwritten only after all readers finish. Priming fills the initial stage, steady state overlaps independent stages, and draining finishes remaining work. These are descriptions of the pipeline's operation. The exact synchronization calls depend on the CUDA API used. Merely removing a wait creates a race, not a pipeline.
+在流水线契约中，生产者填充缓冲区；消费者必须待对应拷贝完成后方可读出数据；而该缓冲区必须待所有消费者读取完毕后方可被下一轮拷贝覆写。预热（Priming）填充首个阶段，稳态（Steady State）重叠彼此独立的拷贝与计算阶段，排空（Draining）处理末尾剩余分块。这些概念描述的是流水线的逻辑运作方式，具体调用哪些同步原语则取决于选用的 CUDA API。仅仅删掉等待语句只会制造数据竞争，绝不是流水线。
 
-Shared tiling currently performs load, barrier, compute, then repeats. A pipeline separates producer and consumer stages so the next tile can move while the current tile computes.
+常规共享内存分块循环遵循“加载 → 屏障 → 计算 → 重复”的串行节奏。流水线将生产者阶段与消费者阶段解耦，让下一个分块的搬运能够与当前分块的计算重叠推进。
 
-A double-buffered device pipeline reserves two shared-memory buffers. Lab 08 uses Cooperative Groups: `cooperative_groups::memcpy_async` starts a group-coordinated global-to-shared copy, and `cooperative_groups::wait` waits for that group's asynchronous copies. The initial copy and wait fill the first buffer before computation reads it.
+双缓冲设备端流水线在共享内存中保留两套缓冲区。Lab 08 采用 Cooperative Groups 接口：由 `cooperative_groups::memcpy_async` 发起线程组协同的全局到共享内存拷贝，由 `cooperative_groups::wait` 等待该线程组的异步拷贝完成。循环启动前先发起首次拷贝并等待，将第一个缓冲区填满后再交由计算阶段读取。
 
-In steady state, the lab submits the next tile's copy into the alternate buffer before computing from the current buffer. After computation, the group waits for the copy and calls `block.sync()` before the next iteration. These calls establish copy completion and keep buffer reuse after all participating threads finish reading. Alternating buffer indices repeats the process; the loop completes the remaining work after the last copy.
+进入稳态迭代后，实验先向另一套备用缓冲区提交下一分块的异步拷贝，随后立刻使用当前缓冲区中的数据执行计算。计算结束后，线程组等待异步拷贝完成并执行 `block.sync()`，再进入下一轮迭代。这两步同步共同确保了：新分块拷贝完毕才允许读取，且旧分块在全部参与线程读完之后才允许被下一轮拷贝复用。交替翻转缓冲区索引即可持续推进，待最后一次拷贝提交后，循环完成剩余分块的排空计算。
 
-![Double-buffer pipeline](#diagram-9-double-buffer-pipeline)
+![双缓冲异步流水线](#diagram-9-double-buffer-pipeline)
 
-All participants must follow the same copy, wait and barrier protocol. Cooperative Groups names the participating CUDA thread group and supplies coordinated operations for it; a group application programming interface (API) does not excuse a member from the required synchronization. Omitting a wait creates a race, and reusing a stage too early overwrites data still in use.
+所有参与线程必须严格遵循一致的拷贝、等待与屏障协议。Cooperative Groups 明确界定了协作线程组并提供配套原语，但使用线程组 API 并不豁免任何成员线程履行必需的同步职责。漏掉等待会引发竞态，而过早复用缓冲区则会覆写仍在被消费的数据。
 
-Another CUDA interface combines `cuda::memcpy_async` with `cuda::pipeline`. That interface has explicit `producer_acquire()`, `producer_commit()`, `consumer_wait()` and `consumer_release()` operations. Those names belong to that API; Lab 08 uses the Cooperative Groups copy/wait interface instead. Hardware acceleration depends on architecture, alignment, byte count and memory spaces. Tensor Memory Accelerator (TMA), introduced later, is a distinct bulk/tensor transfer mechanism.
+另一套常见 CUDA 接口组合是 `cuda::memcpy_async` 搭配 `cuda::pipeline`，它提供了显式的 `producer_acquire()`、`producer_commit()`、`consumer_wait()` 与 `consumer_release()` 阶段原语。那些函数名属于 `cuda::pipeline` 接口；而 Lab 08 采用的是 Cooperative Groups 的拷贝/等待接口。底层是否启用硬件加速拷贝取决于 GPU 架构、内存对齐、单次传输字节数与存储空间类型。后续课程介绍的张量内存加速器（TMA）则是另一种专门的块/张量异步搬运机制。
 
-An asynchronous copy does not automatically overlap with computation. Correct copy completion, synchronization and buffer reuse are required, together with enough independent computation and available hardware resources. Use correctness checks, sanitizers, profiling and unprofiled timing to assess the supplied pipeline.
+发起异步拷贝并不会自动带来计算与搬运重叠。除了正确的拷贝完成等待、同步与缓冲区复用契约外，还必须有足够多不依赖新数据的独立计算量以及充裕的片上硬件资源。应综合运用正确性校验、Sanitizer、性能剖析与无剖析独立计时来评估流水线实效。
 
-Warp specialization assigns separate warps to data-production and computation roles so their instruction paths can progress independently; producer/consumer barriers still protect shared stages. A Hopper memory-synchronization domain is an identifier assigned to a kernel launch; its writes and fences carry that identifier. A fence orders memory operations rather than acting as a barrier where all threads meet. Separating independent traffic into domains can keep a fence from waiting for unrelated writes. System scope includes participating host and device threads, rather than only threads on the local GPU. Ordering between different domains requires the documented system-scope fencing, including when both domains are on one GPU. Neither is implemented by this lab; both are advanced extensions requiring a separate correctness design and H100 qualification.
+线程束特化（Warp Specialization）将不同 Warp 分别专职分配给数据生产与算术计算，使两类指令流互不阻塞地独立推进，但共享缓冲区仍须由生产者/消费者屏障严密保护。Hopper 内存同步域（Memory-Synchronization Domain）是为核函数启动分配的一个域标识，该核函数的写操作与内存栅栏（Fence）均携带这一标识。内存栅栏负责确立内存访问顺序，而非像屏障那样让所有线程原地汇合。将互不相关的访存流量划入不同同步域，可避免栅栏等待无关写操作。系统作用域（System Scope）涵盖所有参与的主机与设备线程，而不仅限于本地单卡。即便两个域位于同一张 GPU 上，跨同步域的访存定序也必须遵循文档规定的系统作用域栅栏要求。这两项技术均未在 Lab 08 中实现，属于需要独立正确性设计与 H100 专项验证的高阶扩展方向。
 
 **Practice**
 
-Run Lab 08 to test double buffering and explicitly identify when each copied tile becomes safe to consume and reuse.
+运行 Lab 08 测试双缓冲流水线，并逐阶段明确指出每个拷贝分块在何时才可安全读取、又在何时才可安全复用。
 
-- [Lab 08: Double-buffer global-to-shared copies](reference/labs/08_async_pipeline.md)
+- [Lab 08: 实现全局到共享内存的双缓冲异步拷贝](reference/labs/08_async_pipeline.md)
 
 **Mental model**
 
-A pipeline overlaps a future tile's copy with the current tile's computation. Each stage becomes readable only after its copy completes and reusable only after its consumers finish.
+软件流水线将未来分块的数据搬运与当前分块的计算重叠起来：每一阶段缓冲区只有在拷贝完成之后才可读，只有在全部消费者用完之后才可复用。
 
-## 12. Matrix multiplication and output fusion
+## 12. 矩阵乘法与输出后处理融合
 
 **Objective**
 
-Compare cuBLAS plus a separate epilogue with a supported fused library path.
+对比“cuBLAS 矩阵乘法加独立后处理核函数”与受支持的算子库融合后处理路径。
 
 **How it works**
 
-General matrix multiplication (GEMM) forms a matrix product and may combine it with an existing matrix. Its mainloop computes partial dot products. An epilogue transforms the completed results, for example by scaling, adding bias or applying an activation before storing them. cuBLAS supplies maintained matrix operations. CUTLASS supplies composable CUDA templates that describe matrix kernels and their output processing. Customizing an epilogue can target adjacent work while retaining established matrix-multiplication building blocks.
+通用矩阵乘法（GEMM）计算两个矩阵的乘积，并可将其与已有矩阵累加合并。其主循环（Mainloop）负责累积部分点积；后处理（Epilogue）则在最终写回显存之前对累加结果实施变换，例如缩放、加偏置或应用激活函数。cuBLAS 提供受维护的高性能矩阵运算；CUTLASS 则提供可组合的 CUDA C++ 模板，允许开发者在保留成熟矩阵乘法基石的同时，按需定制主循环之外的输出后处理。
 
-An M-by-K input multiplied by a K-by-N input produces M-by-N values. Leading dimensions describe the storage step between rows or columns under the chosen layout; alpha and beta scale the product and the additional matrix in the GEMM contract. Single-instruction, multiple-thread (SIMT) and Tensor Core implementations are different arithmetic paths. Fused output processing can use either path; fusion alone does not demonstrate Tensor Core execution.
+形状为 `M×K` 的输入与 `K×N` 的输入相乘，得到 `M×N` 矩阵输出。主维跨距（Leading Dimension）描述在选定存储布局下相邻行或相邻列之间的物理步距；`alpha` 与 `beta` 分别用于缩放矩阵乘积与已有矩阵。单指令多线程（SIMT）与 Tensor Core 是两条截然不同的底层算术通路。融合输出后处理在两条通路上均可实现，因此完成融合本身并不代表已经走上了 Tensor Core 执行路径。
 
-Fusion removed elementwise intermediates, while the decision gate said not to rewrite mature GEMM. CUTLASS composes a tuned matrix-multiply mainloop with a customized output epilogue.
+前文通过融合消除了逐元素中间流量，而第 1 课的决策原则明确指出不应重造成熟的 GEMM 轮子。CUTLASS 正是将高度调优的矩阵乘法主循环与定制化的输出后处理组合到了一起。
 
-A GEMM mainloop accumulates the matrix product. Output-side work can then scale it, add another matrix or bias, apply ReLU and store the result. If that epilogue runs as a separate kernel, it must read the GEMM output and write its transformed result. A compatible fused epilogue applies those operations before the final store, potentially removing that intermediate traffic and launch.
+GEMM 主循环负责完成矩阵乘积累加；随后的输出端工作会对其缩放、叠加偏置或另一矩阵、应用 ReLU 并写回显存。如果后处理以独立核函数运行，就必须把 GEMM 输出从显存再读一遍，处理后再写回一遍。兼容的融合后处理直接在最终写回前就地完成这些变换，从而有望省去这一轮中间显存读写及额外一次核函数启动。
 
-The arithmetic policy remains part of correctness. A cuBLAS math mode controls permitted computation choices; pedantic mode follows prescribed precision and standardized arithmetic but does not promise bitwise equality with a CPU reference. A CUTLASS composition must separately support the desired mainloop, epilogue and layout. Using CUTLASS alone does not establish a Hopper Tensor Core path or broadcast-bias implementation. The supplied 32-bit floating point (FP32) SIMT case and its expanded bias remain distinct from those extensions.
+算术策略同样是正确性契约的一部分。cuBLAS 数学模式（Math Mode）控制底层允许采用的数值计算路径；其中严苛模式（Pedantic Mode）严格遵循既定精度与标准算术规则，但仍不承诺与 CPU 参考实现逐比特一致。CUTLASS 模板组合必须明确支持所选的主循环、后处理与布局。仅仅引入 CUTLASS 并不自动等同于启用了 Hopper Tensor Core 通路或广播偏置实现。实验提供的 32 位浮点（FP32）SIMT 路径及其展开偏置数组，与上述高阶扩展各自独立，不能混为一谈。
 
-![Library epilogue](#diagram-10-library-epilogue)
+![算子库 GEMM 与后处理融合](#diagram-10-library-epilogue)
 
-Storage interpretation must also match the call. Row-major arrays place adjacent columns together; column-major arrays place adjacent rows together. To compute row-major `C = A @ B` through the traditional column-major cuBLAS interface, interpret the same buffers as transposes and compute `C.T = B.T @ A.T`. This swaps operand roles and M/N dimensions without physically transposing the data.
+内存布局解释也必须与接口调用严丝合缝。行主序（Row-Major）将同一行的相邻列元素连续存放，列主序（Column-Major）则将同一列的相邻行元素连续存放。要通过传统的列主序 cuBLAS 接口计算行主序的 `C = A @ B`，可以把同一片内存缓冲区等价视作转置矩阵来计算 `C.T = B.T @ A.T`，从而在不物理转置数据的前提下对调操作数角色与 `M/N` 维度。
 
-Each leading dimension comes from the actual buffer's storage stride, not automatically its logical row count. Incorrect layout, alpha or beta changes the operation rather than merely selecting a different implementation. The complete comparison therefore includes numerical policy, layout, output-side work and full operation cost.
+每个矩阵的主维跨距（Leading Dimension）都必须取自底层缓冲区的真实物理存储步距，绝不能想当然地照搬逻辑行数。一旦布局、`alpha` 或 `beta` 设错，改变的将是数学定义本身，而非单纯切换实现路径。因此完整的横向对比必须同时核查数值策略、内存布局、输出端处理以及整体端到端成本。
 
-Handwritten GEMM is an inappropriate default for a performance course: it must reproduce years of architecture, shape, precision, and numerical tuning. The remaining optimization opportunity is often work adjacent to GEMM.
+在性能工程课程里把从零手写 GEMM 当作默认路线是不恰当的：那样做必须重新复现数年的架构微调、形状分派、低精度与数值稳定性工程积累。真正值得切入的优化空间，往往在于紧邻 GEMM 周围的附加处理工作。
 
 **Practice**
 
-Use Lab 09 to compare the maintained matrix multiplication plus epilogue with the fused composition, including complete output validation.
+运行 Lab 09，在完整输出校验的前提下，对比受维护矩阵乘法加独立后处理与融合后处理组合方案。
 
-- [Lab 09: Compare a library GEMM with a fused epilogue](reference/labs/09_library_epilogue.md)
+- [Lab 09: 对比算子库 GEMM 与融合后处理路径](reference/labs/09_library_epilogue.md)
 
 **Mental model**
 
-Vendor and template libraries carry sophisticated Tensor Core, tiling, scheduling, and architecture tuning. A custom epilogue targets the missing fusion without replacing GEMM.
+厂商算子库与模板库凝聚了深厚的 Tensor Core、分块、调度与微架构调优功力。定制后处理（Epilogue）精准针对缺失的融合环节发力，而无需替代底层 GEMM 主体。
 
-## 13. Residual connections and normalization
+## 13. 残差连接与归一化融合
 
 **Objective**
 
-Implement a large language model (LLM)-relevant fused operation with stable reduction and explicit tolerance.
+实现一个贴近大语言模型（LLM）核心路径的融合算子，确保归约数值稳定并制定明确误差容差。
 
 **How it works**
 
-A residual connection adds an earlier representation to a transformed one, allowing a block to pass information forward through a shortcut. Root mean square normalization (RMSNorm) rescales a vector according to the square root of its mean squared values, then applies learned scale weights. It changes the vector's scale without first subtracting its mean, unlike LayerNorm. Epsilon is a small positive constant added to keep the denominator well behaved, including for a zero vector.
+残差连接（Residual Connection）将网络较早层的表示与当前变换输出相加，使信息能够经由捷径跨层前传。均方根归一化（RMSNorm）依据向量元素平方平均值的平方根对向量重新缩放，再乘以可学习的缩放权重；与 LayerNorm 不同，RMSNorm 不先减去均值。Epsilon 是一个极小的正常数，用于在分母中维持数值稳定，防止全零向量触发除零异常。
 
-Fused residual addition plus RMSNorm first forms x + skip and then normalizes that sum inside one implementation. Squaring and summing across a row is a reduction, while applying the inverse scale is elementwise work. Combining them can avoid writing and rereading the residual intermediate, but increases the values a kernel must retain or recompute. The supplied 32-bit floating point (FP32) fixed-width lab teaches this combined structure before optional wider-shape or reduced-precision extensions.
+融合“残差加和 + RMSNorm”在单个核函数内先求得 `x + skip`，随即对该和向量执行归一化。对整行元素求平方并累加属于归约操作，而将公共缩放因子乘回每个元素则属于逐元素操作。把两者融合可以避免将残差中间结果先写入显存再重新读回，但代价是核函数必须设法保留或重新计算这些残差值。实验提供的固定宽度 FP32 实现用于夯实这一复合结构，之后再进一步考虑任意宽度或低精度扩展。
 
-Fusion, reduction and resource tuning are now established, with asynchronous pipelines and library epilogues as additional patterns. Residual addition plus RMSNorm combines the core fusion/reduction patterns. Optional Hopper clusters and CUDA Tile C++ are not prerequisites for this case study.
+至此，算子融合、并行归约与资源调优三大支柱均已建立，异步流水线与算子库后处理融合也补充了典型模式。残差加和加 RMSNorm 正是将核心的融合与归约模式融为一体。可选的 Hopper 集群与 CUDA Tile C++ 并非本综合案例的先修条件。
 
-The reciprocal-square-root operation is `rsqrt(v) = 1 / sqrt(v)`. It converts the positive mean-square-plus-epsilon value into the shared normalization scale; epsilon prevents division by zero for an all-zero row.
+倒数平方根函数定义为 `rsqrt(v) = 1 / sqrt(v)`，它将正值“均方加 epsilon”直接转化为整行共享的归一化缩放因子；其中 epsilon 确保全零行不会引发除零错误。
 
-For each row, the kernel first forms the residual values `r = x + skip`. RMSNorm needs their mean square, so it squares the row elements, combines them through a warp/block reduction in FP32 and divides by the row width. It then computes `inv_rms = rsqrt(mean(r²)+epsilon)` and produces each output as its residual value times `inv_rms` times the learned weight.
+针对每一行，核函数先计算残差值 `r = x + skip`。RMSNorm 需要求其均方值，因此将行内各元素平方后以 FP32 经由 Warp/线程块归约求和，再除以行宽；接着计算 `inv_rms = rsqrt(mean(r²) + epsilon)`，最后把每个元素的残差值乘以 `inv_rms` 和对应学习权重写出结果。
 
-![Residual normalization](#diagram-15-residual-normalization)
+![残差加和与均方根归一化](#diagram-15-residual-normalization)
 
-Every output depends on the same row reduction. The residual values must therefore remain available until that reduction finishes, either retained in registers/shared memory or reproduced afterward. Fusion avoids writing the residual to global memory solely for the normalization to reread it. If the residual is itself a required external output, its store cannot be removed; that choice belongs in the operation contract.
+同一行的每一个输出都依赖整行归约出的公共缩放因子。因此，在归约彻底完成之前，残差值必须持续保持可用——要么暂存在寄存器或共享内存中，要么在归约后再重新计算一遍。融合的价值在于避免仅仅为了给归一化重读而把残差写回全局显存。但如果外部下游模块本身也需要这份残差输出，那么残差写回就不可消除；这一约束必须白纸黑字写进运算契约。
 
-The supplied lab uses FP32 and a fixed width of 256. Extending it to arbitrary or non-power-of-two widths requires correct reduction participation, aligned vector loads with safe scalar tails, and explicit input/output dtypes, epsilon and aliasing rules. Those cases are qualifications to add, not capabilities implied by a fixed-width pass.
+实验提供的实现使用 FP32 且行宽固定为 256。将其推广到任意或非 2 的幂行宽时，必须妥善处理归约参与掩码、对齐向量加载与安全标量尾部、输入/输出数据类型、epsilon 以及指针别名规则。这些都属于需要逐项补充验证的扩展资格，不能由固定宽度测试通过直接默认成立。
 
-Trusted CPU, CUDA or library results check zero, random and extreme inputs within the supported scope. Wider and reduced-precision extensions need their own tolerances. A read/write ledger explains potential savings, while register/shared-memory use and an independently timed baseline establish whether retaining or recomputing residual values costs less than materializing them.
+须使用可信的 CPU、CUDA 或算子库参考结果，在全零、随机与极端数值输入下检验受支持范围内的正确性；更宽的行尺寸与低精度扩展还需制定各自的误差容差。读写流量台账阐明潜在节省空间，而寄存器/共享内存占用与独立计时的基线对比则揭示：在片上暂存或重算残差值的代价，究竟是否低于将其落盘显存。
 
-Separate residual and normalization kernels materialize an intermediate and reread it. A fused kernel can remove traffic, but normalization needs a numerically stable row reduction and correct handling of every supported row width.
+拆分的残差与归一化核函数必须落盘并重读中间张量。融合核函数虽能消除这部分显存往返，但要求在所有受支持行宽下都做到数值稳定的行归约与严密边界处理。
 
-Precision-specialized paths may change vector width, accumulation, and math instructions; `--use_fast_math` changes numerical semantics globally and is never a free speed switch.
+针对特定精度特化的代码路径可能会改变向量加载宽度、累加精度与底层数学指令；`--use_fast_math` 会在全局范围内改变数值语义，绝不是毫无代价的免费加速开关。
 
 **Practice**
 
-Use Lab 11 to check residual addition and row normalization together before interpreting fusion or reduction savings.
+运行 Lab 11，先同时校验残差加和与按行归一化的正确性，再进一步解读融合与归约带来的收益。
 
-- [Lab 11: Fuse residual addition with row-wise RMS normalization](reference/labs/11_residual_rmsnorm.md)
+- [Lab 11: 将残差加和与按行 RMSNorm 融合实现](reference/labs/11_residual_rmsnorm.md)
 
 **Mental model**
 
-The kernel adds the residual, computes a row’s mean square, forms an inverse root with epsilon, and scales each element. Fusion keeps the residual sum available for normalization without writing and rereading an intermediate array.
+该核函数先完成残差加和，归约计算单行均方值，结合 epsilon 求出倒数平方根，再对每个元素施加缩放与权重。融合使残差和保留在片上直接供给归一化，省去了中间数组的显存读写往返。
 
-## 14. Kernel acceptance and integration
+## 14. 核函数验收与生产集成
 
 **Objective**
 
-Profile a real hotspot, implement one justified change, and make a keep or reject decision.
+剖析真实热点、实施单一有据可依的优化改动，并给出严谨的留用或淘汰决策。
 
 **How it works**
 
-Production acceptance is the decision that an implementation meets its declared correctness, safety, performance and support requirements well enough to integrate. A microbenchmark measures a bounded operation; end-to-end timing measures the complete application path. The baseline is the reference implementation, the candidate contains the change, and a rejection is a valid outcome when evidence does not justify maintenance. Amdahl's law expresses why improving a small part of a program can have only a limited effect on total time.
+生产验收（Production Acceptance）是指基于充分证据判定某个实现是否全面满足其声明的正确性、安全性、性能与维护支持要求，足以集成上线。微基准测试（Microbenchmark）衡量受控的局部运算，而端到端计时衡量完整的应用程序路径。基线（Baseline）代表参照实现，候选（Candidate）承载待评估改动；当实测证据不足以支撑长期维护成本时，果断淘汰候选方案同样是完全合理的工程结论。阿姆达尔定律（Amdahl's Law）从数学上阐明了为何仅加速程序中占比有限的局部，对总体耗时的改善存在硬性上限。
 
-The operating envelope lists supported inputs, numerical formats, layouts and devices. Counterbalanced trials vary which implementation runs first to reduce order bias. Packaging is a later integration step: a host-facing application programming interface (API) exposes a callable contract, source distribution lets consumers compile it, and binary distribution supplies already-compiled code with an explicit compatibility contract. A passing teaching executable is not yet a tested reusable package or an authorized public release.
+运行边界包络（Operating Envelope）明确列出受支持的输入范围、数值格式、内存布局与目标硬件。顺序对冲试验（Counterbalanced Trials）交替变换基线与候选的执行先后顺序，以削弱测试顺序偏差。软件打包则是后续的集成环节：主机端 API 对外暴露可调用契约，源码分发允许调用方按需编译，二进制分发则提供预编译产物并附带明确的兼容性承诺。一个跑通的教学实验可执行文件，距离经过独立测试的可复用软件包或获准发布的公共制品还有本质距离。
 
-Every lab taught one mechanism in isolation. Production acceptance starts from the application again and proves that a correct, safe kernel changes the end-to-end objective across supported cases.
+此前每个实验都在隔离环境下讲授单一机制。生产验收则重新回到完整应用视角，证明一个正确、安全的核函数确实能在所有受支持场景下推动端到端目标改善。
 
-Acceptance begins at the application boundary. Fixed operation semantics, workload, H100/software identity and success thresholds define what a candidate must preserve. An uninstrumented baseline distribution establishes elapsed time, and a Systems profile identifies how much of it belongs to the suspected hotspot. Amdahl's law then bounds the application value available even from a perfect replacement.
+验收始于应用边界：先固定运算语义、业务负载、H100 硬件与软件版本标识以及验收门槛，明确候选方案必须守住的一切底线。通过无插桩基线分布确立原始端到端耗时，再借助 Nsight Systems 剖析找出疑似热点在总时间中的真实占比，并用阿姆达尔定律推算出即便将热点耗时压至零，整体应用能获得的最大理论提速上限。
 
-Maintained alternatives come before a new implementation. If a gap remains, the smallest candidate receives independent reference checks, edge-shape cases, explicit errors and numerical tolerances. Relevant sanitizers examine memory and synchronization behavior; compiler reports and a focused Compute profile explain resources and the proposed performance mechanism.
+动手编写新代码前须先评估所有受维护替代方案。若确认存在显著残余缺口，则对最小化的候选实现依次执行独立参考校验、边缘形状测试、显式非法输入报错检查与数值容差检验。运用对应 Sanitizer 检查访存与同步安全，并借助编译器资源报告与聚焦的 Nsight Compute 剖析解释资源消耗及性能改善机制。
 
-At least three independent kernel and end-to-end trials, with counterbalanced order, test whether the saving survives normal variation and integration overhead. Supported shapes, dtypes, layouts and any declared fallback are part of that evidence. Correctness, non-finite handling, p50/p95 timing, memory, launch count and compilation/startup costs determine the result together with ownership, portability and limitations.
+随后至少开展三次独立且顺序对冲的核函数与端到端试验，验证收益是否能稳定穿越正常测量波动并覆盖集成开销。受支持形状、数据类型、内存布局及所有声明的回退路径都应纳入证据集。正确性、非有限值处理、p50/p95 耗时、显存占用、启动次数、编译/冷启动成本，连同团队维护归属、跨代可移植性与已知限制，共同决定最终留用与否。
 
-![Acceptance flow](#diagram-12-acceptance-flow)
+![核函数验收决策流程](#diagram-12-acceptance-flow)
 
-A reusable release adds another boundary: another program calls a supported interface. That contract specifies input validity, device and stream ownership, completion/error behavior, numerical limits and the build/runtime matrix. A clean consumer test checks use without relying on the teaching executable. Source packages and compiled libraries have different distribution obligations; successful compilation alone does not establish runtime support or authorize publication.
+迈向可复用发布还需跨越另一道边界：让其他外部程序通过受支持接口调用你的核函数。该契约必须写明输入合法性、设备与 Stream 所有权、完成与错误语义、数值边界以及构建/运行时兼容矩阵。干净的独立调用方测试（Clean Consumer Test）负责在不依赖教学主程序的前提下检验外部集成体验。源码包与预编译库承担着不同的分发义务；单靠编译通过既不能证明运行时兼容，也不构成对外发布的授权。
 
-Kernel speed, application speed, capacity, portability, and maintenance are separate axes. A narrow benchmark cannot authorize deployment or a broad performance claim.
+核函数速度、端到端应用速度、服务容量、可移植性与长期维护成本分属不同评估维度。一份狭隘的局部微基准成绩既不能批准上线部署，也无法支撑泛化的性能宣称。
 
-Suppose a kernel accounts for 40% of a 10-millisecond application step. Making that kernel twice as fast changes its 4 milliseconds to 2; the other 6 remain, so the step becomes 8 milliseconds and the application speedup is 10 / 8 = 1.25. This is the idea behind Amdahl's law: unchanged work limits the total benefit. Integration overhead can reduce the gain further. A p50 latency is the median; p95 is the 95th percentile, below which approximately 95% of observations fall.
+举例而言，假设某核函数在一次 10 毫秒的应用步长中占 40%（即 4 毫秒）。即使将该核函数提速一倍、压缩到 2 毫秒，其余 6 毫秒纹丝不动，整步耗时仅降至 8 毫秒，应用级加速比为 `10 / 8 = 1.25`。这正是阿姆达尔定律的核心启示：未受影响的部分框定了整体收益天花板，而集成引入的额外开销还会进一步摊薄收益。在统计口径上，p50 延迟代表中位数，p95 代表第 95 百分位数（约 95% 的观测值低于该阈值）。
 
 **Practice**
 
-Complete Lab 12’s three fresh-process kernel acceptance trials with `--experiment trials`, as described in its guide. The launcher alternates baseline-first, candidate-first and baseline-first order and checks numerical correctness. Application integration is a separate learner exercise: call the accepted operation from an application and compare the complete baseline and candidate paths before claiming end-to-end improvement.
+按照实验指南说明，使用 `--experiment trials` 运行 Lab 12 的三次全新进程核函数验收试验。启动脚本会按“基线优先、候选优先、基线优先”的顺序交替执行并检验数值正确性。至于应用层集成，则作为独立的进阶练习：从真实应用程序调用通过验收的算子，完整对比基线与候选的端到端路径后，再决定是否宣称应用级收益。
 
-- [Lab 12: Assemble a kernel acceptance report](reference/labs/12_capstone.md)
+- [Lab 12: 编制核函数验收评估报告](reference/labs/12_capstone.md)
 
 **Mental model**
 
-Acceptance connects operation contract, numerical correctness, memory/synchronization safety, kernel evidence, and end-to-end product value plus maintenance boundaries.
+严谨的核函数验收将运算契约、数值正确性、访存与同步安全、核函数级硬件证据、端到端应用价值以及维护边界完整地闭环串联在一起。
 
-## 15. Advanced GPU data movement and cooperation
+## 15. 高级 GPU 数据搬运与线程块协作
 
 **Objective**
 
-Distinguish TMA transfers, thread-block clusters and distributed shared memory, and explain which capability the supplied cluster-launch probe actually tests.
+厘清 TMA 传输、线程块集群与分布式共享内存三者的区别，并准确阐明实验提供的集群启动探测程序实际验证了哪项能力。
 
 **How it works**
 
-The Tensor Memory Accelerator (TMA) is a Hopper data-movement mechanism for transferring described tensor regions asynchronously, including global-to-shared copies, with less per-element address work in ordinary threads. A tensor descriptor records the layout, dimensions and related transfer information. Completion must still be tracked before the transferred data is consumed. TMA is not simply another name for every asynchronous CUDA copy.
+张量内存加速器（TMA，Tensor Memory Accelerator）是 Hopper 架构引入的数据搬运硬件机制，能够依据描述符异步传输多维张量区域（包括全局内存到共享内存的拷贝），从而大幅减轻普通线程逐元素计算地址的负担。张量描述符（Tensor Descriptor）记录张量布局、维度及相关传输参数。消费搬运数据前仍必须追踪传输完成状态。切勿把 TMA 当作所有 CUDA 异步拷贝的统称。
 
-A thread-block cluster is a group of blocks guaranteed to be co-scheduled on one GPU processing cluster (GPC). Distributed shared memory lets participating blocks access shared-memory regions across that thread-block cluster; distributed here means within one GPU, not across networked nodes. Cluster barriers coordinate the group and protect the lifetime of remotely accessed storage. TMA and clusters are distinct mechanisms that can be combined, but neither automatically makes a kernel faster. This optional lesson separates their definitions from the limited cluster-launch probe actually implemented.
+线程块集群（Thread-Block Cluster）是一组由硬件保证协同调度到同一个 GPU 处理集群（GPC）内的线程块。分布式共享内存（Distributed Shared Memory）允许同一线程块集群内的参与线程块跨块访问彼此的共享内存区域——这里的“分布式”仅指单张 GPU 内部跨 SM 的集群范围，而非跨网络节点。集群级屏障用于协调各参与线程块，并保护被远程访问共享存储的生命周期。TMA 与线程块集群是两种可以组合使用的独立机制，但两者都不会让核函数自动变快。本可选课程将它们的严谨定义，与实验实际实现的轻量级集群启动探测清晰区分开来。
 
-The required single-GPU path and its acceptance capstone are complete. This optional branch extends block-scoped shared pipelines with Hopper movement and coordination mechanisms. It does not gate the core course, and its launch and synchronization contracts require separate qualification.
+至此，必修的单卡主线课程与验收综合实战已全部完成。这一可选分支在块级共享流水线之上引入 Hopper 高级搬运与协作原语，但不构成核心课程的毕业门槛，且其启动与同步契约需要单独开展专项验证。
 
-TMA begins with a descriptor of a multidimensional tensor's layout and extents. A designated thread can issue a bulk asynchronous transfer, including global-to-shared movement, while other threads perform independent work. Alignment, bounds, barriers and completion rules determine when the destination is safe to consume. Correct descriptor construction and edge handling are part of the algorithm, not optional checks around an otherwise ordinary copy.
+TMA 传输始于描述多维张量布局与边界范围的张量描述符。指定线程可凭此发起批量异步传输（含全局到共享内存搬运），与此同时其他线程继续推进独立计算。对齐要求、越界边界、屏障及完成通知规则共同决定了目标数据何时可安全消费。正确构造描述符与处理边缘分块是算法核心的一部分，绝不是套在普通拷贝外围的可选检查。
 
-Thread-block clusters address cooperation between blocks assigned to SMs in the same GPC. Their co-scheduling guarantee allows cluster-wide synchronization and distributed shared-memory access. Blocks must establish the required cluster lifetime and synchronization before remote shared accesses, and keep the target block's storage alive until all such accesses finish. Cluster size and resource use can limit occupancy.
+线程块集群则聚焦同一 GPC 内多颗 SM 上线程块之间的协同工作。协同调度保证使其得以支持集群级同步与分布式共享内存访问。线程块在发起远程共享内存访问之前必须确立集群生命周期与同步顺序，并确保目标线程块的共享存储持续存活至所有远程访问结束。同时，集群规模与资源需求也可能反向制约整体占用率。
 
-TMA and clusters are distinct mechanisms. The optional course probe tests only a cluster launch: an extended configuration requests two blocks per cluster and a grid of four blocks, producing two clusters if the device supports that arrangement. `cudaLaunchKernelEx` submits the attributes along with the ordinary grid/block configuration, and checking every recorded block index verifies the bounded launch.
+TMA 与线程块集群彼此独立。本课程提供的可选探测实验仅测试集群启动：扩展启动配置请求每集群 2 个线程块、网格共 4 个线程块，在支持该配置的设备上组成 2 个集群。程序通过 `cudaLaunchKernelEx` 将集群属性连同常规网格/线程块配置一并提交，并通过检查全部记录的线程块编号来验证这次受控启动成功。
 
-![H100 advanced path](#diagram-11-h100-advanced-path)
+![H100 高级数据搬运与协作机制](#diagram-11-h100-advanced-path)
 
-That result does not demonstrate TMA transfers or distributed shared-memory cooperation. Those extensions need their own descriptor/stride validation, portable reference, supported cluster/occupancy checks, sanitizers and focused profiles. Explicit build and runtime gates keep their narrower qualification separate from the core SM90 course.
+上述探测结果既不证明 TMA 传输有效，也不证明分布式共享内存协作正确。要真正落地上述扩展，必须各自补齐描述符与步距校验、可移植参考实现、受支持集群规模与占用率检查、Sanitizer 覆盖及聚焦剖析。通过显式的构建与运行时门槛，将其较窄的架构资格与核心 SM90 课程路径严格隔离。
 
-TMA and clusters can reduce address-generation work or enable reuse beyond one block, yet unsupported shapes, bad descriptors, cluster occupancy, or missing cluster-wide synchronization can make them incorrect or slower.
+TMA 与线程块集群固然能够减少地址计算开销或突破单线程块的数据复用边界，但任何不受支持的形状、错误描述符、集群占用率受限或缺失集群级同步，都可能使程序出错或反而变慢。
 
 **Practice**
 
-Optionally run Lab 10 to qualify its thread-block-cluster launch. Treat TMA transfers and distributed shared-memory cooperation as separate, unsupplied extensions.
+可选运行 Lab 10 验证其线程块集群启动路径；将 TMA 传输与分布式共享内存协作视为课程之外另行开发的独立扩展。
 
-- [Lab 10: Qualify an optional thread-block-cluster launch](reference/labs/10_hopper_cluster.md)
+- [Lab 10: 验证可选的线程块集群启动路径](reference/labs/10_hopper_cluster.md)
 
 **Mental model**
 
-TMA moves described tensor regions with less per-element address work; thread-block clusters provide co-scheduling on one GPC and access to distributed shared memory. These mechanisms have separate correctness and qualification requirements; a successful cluster launch alone proves neither TMA transfers nor shared-memory cooperation.
+TMA 依托描述符高效搬运张量区域以减轻逐元素寻址开销；线程块集群则提供同一 GPC 内的协同调度与分布式共享内存访问能力。两项机制各自有独立的正确性与验证门槛，仅凭集群启动成功并不能证明 TMA 传输或跨块共享内存协作。
 
-## 16. Tile-level kernel programming
+## 16. 分块级核函数编程模型
 
 **Objective**
 
-Decide whether CUDA Tile C++ is useful for a future kernel without making it a prerequisite or silently changing the H100 toolchain.
+客观研判 CUDA Tile C++ 对未来核函数开发的适用价值，既不将其设为必修前置条件，也不静默变更已锁定的 H100 工具链。
 
 **How it works**
 
-Tile-level programming expresses work over blocks of values rather than describing every individual thread's index manipulation. A tile might hold a small matrix region that is loaded, transformed, reduced and stored through collective operations. CUDA Tile C++ provides a C++ interface to NVIDIA's tile-oriented programming model. It is an expression and compiler interface, not an additional physical memory tier, GPU generation or replacement for the CUDA runtime.
+分块级编程（Tile-level Programming）以成块的数据区域为基本操作单元来表达算法，而不必手动逐一编写每个线程的标量索引映射。一个逻辑分块可以代表一块小型矩阵区域，通过协作式分块操作完成加载、变换、归约与写回。CUDA Tile C++ 为 NVIDIA 的面向分块编程模型提供了 C++ 接口；它本质上是一种编程表达与编译器前端接口，而不是新增的物理存储层级、新一代 GPU 硬件或 CUDA 运行时的替代品。
 
-In explicit thread/block CUDA, the programmer describes much of the mapping and coordination directly. A tile abstraction delegates more of that mapping to the compiler while retaining requirements about data dependencies, boundaries and numerical behavior. This optional lesson asks whether that abstraction makes a selected kernel easier to maintain on a qualified toolchain. It does not assume the required H100 course build supports it or that a shorter source automatically produces a faster kernel.
+在显式线程/线程块模式的 CUDA 编程中，开发者需要直接描述大部分线程映射与协作细节；分块抽象则把更多映射细节委托给编译器处理，同时依然保留对数据依赖、边界行为与数值语义的严格要求。本可选课程探讨的是：在经过验证的工具链上，该抽象是否能让特定核函数更易维护。它既不假设当前必修的 H100 课程环境已经启用该能力，也不假设代码写得更短就能自动生成更快的核函数。
 
-The core course uses stable CUDA C++ concepts and explicit thread/block code. Tile-level programming is an optional expression model that still compiles to kernels governed by the same memory, synchronization, and evidence rules.
+核心课程立足于稳定的 CUDA C++ 概念与显式线程/线程块代码。分块级编程是一种可选的表达模型，其编译生成的设备核函数仍受制于完全相同的显存访问、同步规则与性能验证标准。
 
-A tile-oriented version starts with the same accepted operation and expresses it in larger units of data. Instead of spelling out every thread's scalar index, it describes a tile shape, loads a tile, applies transformations or reductions, coordinates dependencies and stores the result. The compiler takes responsibility for more of the mapping onto execution resources.
+编写分块导向版本时，仍应从同一份已验收的运算契约出发，只是把描述粒度提升为逻辑分块：无需逐个拼写标量线程索引，而是声明分块形状、加载分块、施加变换或归约、协调阶段依赖并写回结果，由编译器承担更多向底层硬件执行资源映射的工作。
 
-![Tile programming model](#diagram-16-tile-programming-model)
+![分块级编程模型](#diagram-16-tile-programming-model)
 
-That change in expression does not remove the operation's contract. Partial edge tiles still need safe behavior; loads must finish before consumption; reductions need the intended numerical semantics; and outputs must match the accepted CUDA C++ reference. A shorter source may generate more or less efficient instructions, so readability and performance remain separate questions.
+表达方式的改变绝不会豁免运算契约的任何要求。边缘不完整分块仍须保证安全语义；加载必须在消费前完成；归约必须遵循预定数值语义；全部输出必须与已验收的 CUDA C++ 参考实现吻合。更简洁的源码可能编译出更优的指令流，也可能生成效率更低的机器码，因此代码可读性与实测性能始终是两个必须分开检验的维度。
 
-The optional evaluation fixes the required CUDA release and compiler mode, inspects generated targets and resource use, and retains the original implementation as the reference or explicitly supported fallback. Edge-shape correctness, available sanitizer coverage, compile time, binary portability, kernel metrics and complete timing define the comparison.
+若要开展这项可选评估，应先锁定所需的 CUDA 版本与编译器模式，检视生成的目标代码与资源消耗，并保留原有显式实现作为参考基准或明确支持的回退路径。边缘形状正确性、可用 Sanitizer 覆盖度、编译耗时、二进制可移植性、核函数级指标与端到端计时共同构成完整评判依据。
 
-Application programming interface (API) and compiler support are a separate qualification lane. Trying this expression model does not implicitly update the core H100 toolchain or make CUDA Tile C++ a prerequisite for the rest of the course.
+API 与编译器支持属于单独的工具链验证通道。探索分块级表达模型并不会隐式升级核心 H100 工具链，也不使 CUDA Tile C++ 成为课程其余部分的先修要求。
 
-A newer abstraction can reduce indexing code but does not guarantee a better generated kernel, complete feature coverage, or compatibility with the pinned H100 environment.
+更现代的抽象层次能够精简索引样板代码，却不保证自动产出更优核函数、完整覆盖所有特性或直接兼容已锁定的 H100 生产环境。
 
 **Practice**
 
-Revisit Lab 03’s transpose contract as the design target for an optional, isolated CUDA Tile experiment. The supplied kernel remains the comparison reference; this branch does not change the core toolchain.
+重新审视 Lab 03 的矩阵转置契约，将其作为隔离环境下可选 CUDA Tile 实验的设计目标。课程提供的显式转置核函数继续作为对比参考，本分支不会改动核心工具链配置。
 
-- [Lab 03: Coalesce a transpose and reduce shared-memory conflicts](reference/labs/03_tiled_transpose.md)
+- [Lab 03: 实现合并访存转置并消除共享内存 Bank 冲突](reference/labs/03_tiled_transpose.md)
 
 **Mental model**
 
-CUDA Tile C++ expresses work over tile-shaped data and cooperative execution abstractions. Its API and generated code are tied to the selected CUDA toolkit; it does not replace the need to understand memory movement, synchronization, numerical contracts, or profiler evidence.
+CUDA Tile C++ 围绕分块形状数据与协作执行抽象来表达并行计算。其 API 与代码生成深度绑定所选 CUDA 工具包版本，绝不能替代工程师对数据搬运、同步约束、数值契约与 Profiler 实证的扎实理解。

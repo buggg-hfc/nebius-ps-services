@@ -1,17 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 279" role="img" aria-labelledby="fig-12-t fig-12-d" font-family="system-ui, sans-serif">
-<title id="fig-12-t">One prompt, two useful results from prefill</title>
-<desc id="fig-12-d">Prefill reads the three prompt tokens for “Gate opens at” and saves their keys and values at each attention layer. The scores at the final prompt position are used to select the first reply token.</desc>
+<title id="fig-12-t">同一提示词经 Prefill 产出的两项有用结果</title>
+<desc id="fig-12-d">Prefill 读取“Gate opens at”的三个提示词 Token，并在每个注意力层保存它们的键和值；同时利用最后一个提示词位置的分数选出首个回复 Token。</desc>
 <rect x="4" y="6" width="302" height="63" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
-<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Read known input</text>
-<text x="15" y="52" font-size="17" fill="#24343d">Gate · opens · at</text>
+<text x="15" y="30" font-size="17" font-weight="650" fill="#193f45">读取已知输入</text>
+<text x="15" y="53" font-size="16" fill="#24343d">Gate · opens · at</text>
 <path d="M155 71 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
 <rect x="4" y="87" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
-<text x="15" y="111" font-size="18" font-weight="650" fill="#193f45">Compute through the layers</text>
-<text x="15" y="133" font-size="17" fill="#24343d">Save keys and values for these</text>
-<text x="15" y="154" font-size="17" fill="#24343d">positions.</text>
+<text x="15" y="111" font-size="17" font-weight="650" fill="#193f45">逐层前向计算</text>
+<text x="15" y="135" font-size="16" fill="#24343d">在各注意力层保存这些</text>
+<text x="15" y="156" font-size="16" fill="#24343d">位置的键（K）与值（V）。</text>
 <path d="M155 173 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
 <rect x="4" y="189" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
-<text x="15" y="213" font-size="18" font-weight="650" fill="#193f45">Read the last position</text>
-<text x="15" y="235" font-size="17" fill="#24343d">Its scores can select the first</text>
-<text x="15" y="256" font-size="17" fill="#24343d">reply token.</text>
+<text x="15" y="213" font-size="17" font-weight="650" fill="#193f45">读取末位输出分数</text>
+<text x="15" y="237" font-size="16" fill="#24343d">据此选出模型返回的第</text>
+<text x="15" y="258" font-size="16" fill="#24343d">一个回复 Token。</text>
 </svg>

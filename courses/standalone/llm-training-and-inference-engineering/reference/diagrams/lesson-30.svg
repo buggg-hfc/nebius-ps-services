@@ -1,18 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 300" role="img" aria-labelledby="fig-30-t fig-30-d" font-family="system-ui, sans-serif">
-<title id="fig-30-t">One change and a way to disprove it</title>
-<desc id="fig-30-d">Symptom. Long wait for the first token only. Hypothesis. Each request recomputes the same rules prefix. Check. Compare cold and warm prefill plus task quality.</desc>
+<title id="fig-30-t">一次改动与一种证伪方法</title>
+<desc id="fig-30-d">现象：仅首个 Token 等待时间过长。假设：每条请求都在重复计算相同的长规章前缀。检验：在冷热状态下对比 Prefill 耗时以及真实任务质量。</desc>
 <rect x="4" y="6" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
-<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Symptom</text>
-<text x="15" y="52" font-size="17" fill="#24343d">Long wait for the first token</text>
-<text x="15" y="73" font-size="17" fill="#24343d">only.</text>
+<text x="15" y="30" font-size="17" font-weight="650" fill="#193f45">观测现象</text>
+<text x="15" y="54" font-size="16" fill="#24343d">仅有首个 Token 等待偏长，</text>
+<text x="15" y="75" font-size="16" fill="#24343d">后续流式输出节奏正常。</text>
 <path d="M155 92 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
 <rect x="4" y="108" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
-<text x="15" y="132" font-size="18" font-weight="650" fill="#193f45">Hypothesis</text>
-<text x="15" y="154" font-size="17" fill="#24343d">Each request recomputes the</text>
-<text x="15" y="175" font-size="17" fill="#24343d">same rules prefix.</text>
+<text x="15" y="132" font-size="17" font-weight="650" fill="#193f45">机制假设</text>
+<text x="15" y="156" font-size="16" fill="#24343d">每条请求都在重复计算</text>
+<text x="15" y="177" font-size="16" fill="#24343d">同一段冗长的规章前缀。</text>
 <path d="M155 194 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
 <rect x="4" y="210" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
-<text x="15" y="234" font-size="18" font-weight="650" fill="#193f45">Check</text>
-<text x="15" y="256" font-size="17" fill="#24343d">Compare cold and warm prefill</text>
-<text x="15" y="277" font-size="17" fill="#24343d">plus task quality.</text>
+<text x="15" y="234" font-size="17" font-weight="650" fill="#193f45">对照检验</text>
+<text x="15" y="258" font-size="16" fill="#24343d">同步比对冷/热 Prefill 耗时、</text>
+<text x="15" y="279" font-size="16" fill="#24343d">缓存命中率与回答准确率。</text>
 </svg>

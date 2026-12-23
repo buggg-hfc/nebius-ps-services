@@ -1,61 +1,48 @@
-# Benchmark record
+# 基准测试记录表
 
-Record the immutable workload, correctness criterion, independent variable,
-software and H100 environment, timer boundary, warm-up, raw sample summary,
-memory, profiler evidence, observation, inference, and keep/reject decision.
+请完整记录不可变的工作负载定义、正确性判定标准、单一自变量、软件与 H100 硬件环境、计时边界、预热次数、原始采样统计摘要、显存占用、Profiler 剖析证据、实测现象、工程推论以及最终留用/淘汰决策。
 
-Microbenchmarks must use CUDA events and an end-to-end wall-time check.
-Distributed trials must include per-rank work, topology, message volume, and
-exposed communication. Never publish one best sample as the result.
+微基准测试必须同时提供 CUDA Event 设备计时与端到端墙钟时间核验；分布式试验必须同时记录单 Rank 工作量、物理拓扑、消息通信量以及暴露在关键路径上的通信耗时。严禁仅挑选最好的一次采样值作为最终结果对外发布。
 
-## Comparison worksheet
+## 对比实验记录表
 
-Copy this worksheet into the private experiment record before changing one
-factor. Fill both columns for equivalent work; mark unavailable evidence
-explicitly. Retain raw artifacts privately and publish only separately reviewed
-aggregates following [evidence-security.md](evidence-security.md).
+在改变单一因素前，请先将下表复制到私有实验记录中。在严格等价的工作负载下填报基线与候选两列；若某项证据缺失或不可采集，请显式标注。原始产物须私有留存，对外公布前应遵照[实验证据与隐私安全](evidence-security.md)仅共享经独立审阅的脱敏汇总数据。
 
-| Field | Baseline | Candidate / observation |
+| 记录字段 | 基线（Baseline） | 候选方案 / 实测观察 |
 | --- | --- | --- |
-| Date and random course run ID (keep artifact location private) | To record | To record |
-| Lab, source/commit identity, exact arguments, single change | To record | To record |
-| H100 SKU, node/rank count, MIG state, topology class (no asset IDs) | To record | To record |
-| Approved environment lock or immutable image; driver/CUDA/framework/NCCL/Slurm versions | To record | To record |
-| Input shapes, layouts, dtype, seeds, batch/workload semantics | To record | To record |
-| Primary metric, timer, included operations, completion condition, correctness/quality tolerances | To record | To record |
-| Warm-up, measured iterations, three independent trial IDs and order | To record | To record |
-| Correctness result and maximum error; missing/non-finite data | To record | To record |
-| Raw timing distribution, minimum, median, p90/p95 and dispersion | To record | To record |
-| Baseline allocated memory, peak allocated/reserved memory, incremental peak | To record | To record |
-| Sanitized profiler observation, selected range/kernel, tool version | To record | To record |
-| Supporting observation and disconfirming control | To record | To record |
-| Decision: keep, reject, or investigate; limitation and next experiment | To record | To record |
-| Suspected limiter and measured critical-path fraction | To record | To record |
-| Exposed collective time, fixed total work, scaling efficiency | To record | To record |
-| Copy-ready gaps, allocation lifetime, compile/capture/replay costs | To record | To record |
-| Labs 19/20 stream mode, slots, batches, work/sink, whole-loop distribution and final-drain correctness; separate timeline overlap and pool capacity | To record | To record |
+| 日期与随机课程运行 ID（产物位置保持私有） | 待记录 | 待记录 |
+| 实验编号、源码/提交标识、精确参数与单一改动点 | 待记录 | 待记录 |
+| H100 SKU、节点/Rank 数量、MIG 状态、拓扑类别（不含资产 ID） | 待记录 | 待记录 |
+| 已批准环境锁定或不可变镜像；驱动/CUDA/框架/NCCL/Slurm 版本 | 待记录 | 待记录 |
+| 输入形状、内存布局、数据类型、随机种子、批大小/工作负载语义 | 待记录 | 待记录 |
+| 核心指标、计时器类型、计时范围、完成条件、正确性/质量容差 | 待记录 | 待记录 |
+| 预热次数、正式采样次数、三次独立试验 ID 与执行顺序 | 待记录 | 待记录 |
+| 正确性校验结果与最大误差；缺失值或非有限值检查 | 待记录 | 待记录 |
+| 原始耗时分布、最小值、中位数、p90/p95 与离散度 | 待记录 | 待记录 |
+| 基线已分配显存、峰值已分配/预留显存、增量峰值 | 待记录 | 待记录 |
+| 脱敏后的 Profiler 观察结论、选定区间/核函数与工具版本 | 待记录 | 待记录 |
+| 佐证观察与证伪对照实验 | 待记录 | 待记录 |
+| 最终决策（留用、淘汰或继续调查）；局限性与下一步实验 | 待记录 | 待记录 |
+| 疑似性能瓶颈及其实测关键路径占比 | 待记录 | 待记录 |
+| 暴露集合通信耗时、固定总工作量与扩展效率 | 待记录 | 待记录 |
+| 拷贝就绪空档、显存分配生命周期、编译/捕获/重放开销 | 待记录 | 待记录 |
+| Lab 19/20 流模式、槽位数、微批次数、计算/消费端、整循环耗时分布与末尾排空正确性；区分时间线重叠与缓冲池容量 | 待记录 | 待记录 |
 
-A faster result is accepted only when its declared correctness, workload,
-timed operations, and environment constraints all hold. Record rejected
-hypotheses and slower candidates; they are useful evidence for the next choice.
+只有当声明的正确性、工作负载、计时范围以及环境约束全部成立时，更快的实测结果才可获准采纳。被证伪的假设与变慢的候选实现同样是指导下一轮调优的重要依据，请务必完整留存。
 
-## Networking comparison addendum
+## 网络传输对比附表
 
-Before a tuning run, record the effective site configuration privately, then
-freeze one profile difference. Record IP interface and RDMA HCA selection
-separately; do not publish their identifying names or raw logs.
+在启动网络调优运行前，先私下记录当前站点的生效配置，再锁定单一配置差异。请将 IP 网卡接口与 RDMA HCA 选路分开记录，切勿对外公开可识别的主机网卡名称或原始日志。
 
-| Networking evidence | Baseline | Candidate |
+| 网络实证字段 | 基线（Baseline） | 候选方案（Candidate） |
 | --- | --- | --- |
-| Platform capability versus selected transport versus qualified GDR path | To record | To record |
-| Benchmark source, per-node binary hashes, MPI mode, NCCL headers and loaded library | To record | To record |
-| Message bytes, float/sum, buffer mode, rank count, validation enabled | To record | To record |
-| Time unit, algbw, normalized busbw, both incorrect-element counts | To record | To record |
-| Three independent per-size values, median and range across runs | To record | To record |
-| Diagnostic versus timing run, exit status and complete size curve | To record | To record |
-| Single job-local override and unchanged QP splitting/interface policy | To record | To record |
-| Follow-up application time and exposed collective time | To record | To record |
+| 平台物理能力 vs 实际启用传输层 vs 已验证 GPUDirect RDMA 路径 | 待记录 | 待记录 |
+| 基准测试源码、各节点二进制哈希、MPI 启动模式、NCCL 头文件与实际加载动态库 | 待记录 | 待记录 |
+| 消息字节数、浮点求和类型、缓冲模式（原地/非原地）、Rank 数与校验开关 | 待记录 | 待记录 |
+| 耗时单位、算法带宽（`algbw`）、归一化总线带宽（`busbw`）及两种模式的错误元素数 | 待记录 | 待记录 |
+| 每个消息尺寸的三次独立运行结果、中位数及跨运行极差 | 待记录 | 待记录 |
+| 诊断运行 vs 计时运行标识、退出状态与完整尺寸扫描曲线 | 待记录 | 待记录 |
+| 单一作业级局部覆盖项，以及保持不变的 QP 切分/接口策略 | 待记录 | 待记录 |
+| 后续应用端到端耗时及暴露集合通信耗时 | 待记录 | 待记录 |
 
-A parsed log proves only the validated content. A benchmark run does not prove
-fabric administration, remote binary parity or application benefit. Keep
-negative or inconclusive results and missing evidence visible.
+解析后的日志仅能证明其中经过校验的那部分数据。单次基准跑通既不证明底层网络运维状态正常，也不证明远端二进制一致或真实应用必然受益。请始终如实保留负向结果、无定论结果以及缺失证据。

@@ -1,25 +1,25 @@
-# Glossary
+# 术语表
 
-- **Account** — Slurm association used for charging usage and applying scheduling policy; separate from a Linux group.
-- **Allocation** — Resources granted to a job for a limited time.
-- **Controller** — Slurm scheduling service, `slurmctld`.
-- **Custom resource** — An extension to the Kubernetes API that represents an application-specific object; a controller can reconcile that object into running resources.
-- **DCGM** — NVIDIA Data Center GPU Manager; provides GPU health and telemetry facilities.
-- **Jail** — Soperator's shared Linux user filesystem, with some special/node-local paths excluded.
-- **Job** — A scheduled request for work and its resource allocation.
-- **Job step** — An execution within an allocation, commonly launched by `srun`.
-- **Kubernetes node** — A worker machine, physical or virtual, on which Kubernetes runs Pods.
-- **Login node** — User entry point for preparing and submitting work and reading results.
-- **MUNGE** — Credential service used to authenticate messages between trusted Slurm components.
-- **NodeSet** — Soperator custom resource describing a group of worker Pods.
-- **Operator** — Kubernetes controller that reconciles declared and observed application resources.
-- **Partition** — Named collection of Slurm workers and scheduling rules; not a private allocation.
-- **Pod** — Kubernetes unit grouping containers placed together on a host.
-- **Rank / world size** — A distributed application's process index / total process count.
-- **REST API** — HTTP interface for programmatic Slurm access through optional `slurmrestd`.
-- **RSS** — Resident set size; process memory resident in host RAM, not GPU memory.
-- **Slurm CPU** — A schedulable CPU resource whose core/thread interpretation depends on the site.
-- **SlurmCluster / SlurmNodes** — Cluster custom resource / its service-role configuration type.
-- **StatefulSet** — Kubernetes workload resource maintaining Pods with stable identities.
-- **Task** — A process launched by Slurm; it may itself launch child processes.
-- **Worker** — Slurm compute environment running `slurmd` and assigned application work.
+- **Account（账户）** — Slurm 中用于统计资源用量和应用调度策略的关联标识，独立于 Linux 用户组。
+- **Allocation（资源分配）** — 在限定时长内授予给某个作业的计算资源集合。
+- **Controller（控制节点）** — Slurm 调度核心服务，即 `slurmctld`。
+- **Custom resource（自定义资源）** — 对 Kubernetes API 的扩展，用于表达特定应用的对象类型；控制器可将其调谐为实际运行中的资源。
+- **DCGM** — NVIDIA Data Center GPU Manager（NVIDIA 数据中心 GPU 管理器），提供 GPU 健康检查与遥测指标能力。
+- **Jail** — Soperator 提供的共享 Linux 用户文件系统（部分特殊路径和节点本地路径除外）。
+- **Job（作业）** — 经由调度器管理的计算工作请求及其对应的资源分配。
+- **Job step（作业步）** — 在一次资源分配内部发起的一次执行，通常由 `srun` 启动。
+- **Kubernetes node（Kubernetes 节点）** — Kubernetes 在其上运行 Pod 的物理机或虚拟机。
+- **Login node（登录节点）** — 用户准备任务、提交作业及读取结果的入口节点。
+- **MUNGE** — 用于在受信任的 Slurm 组件之间认证通信消息的凭据服务。
+- **NodeSet** — Soperator 自定义资源，用于描述一组 worker Pod。
+- **Operator（操作器）** — 持续将声明式配置与观测到的实际应用资源进行调谐的 Kubernetes 控制器。
+- **Partition（分区）** — 带有命名与调度规则的 Slurm 工作节点集合，并非个人独占预留。
+- **Pod** — Kubernetes 中将若干容器组合并一同放置到同一宿主机上的调度单元。
+- **Rank / world size** — 分布式应用程序中单个进程的编号 / 进程组的总进程数。
+- **REST API** — 通过可选的 `slurmrestd` 服务提供的、用于程序化访问 Slurm 的 HTTP 接口。
+- **RSS** — Resident Set Size（常驻内存集大小），指进程驻留在主机内存（RAM）中的大小，而非 GPU 显存。
+- **Slurm CPU** — 可被 Slurm 调度的 CPU 资源单位，其对应物理核还是硬件线程取决于具体站点配置。
+- **SlurmCluster / SlurmNodes** — 声明 Slurm 集群的自定义资源 / 描述集群各类服务角色的配置类型。
+- **StatefulSet** — Kubernetes 工作负载资源，用于维护具有稳定身份标识的 Pod 集合。
+- **Task（任务）** — 由 Slurm 启动的单个进程；其内部可以继续派生子进程。
+- **Worker（工作节点）** — 运行 `slurmd` 并执行所分配应用工作的 Slurm 计算环境。

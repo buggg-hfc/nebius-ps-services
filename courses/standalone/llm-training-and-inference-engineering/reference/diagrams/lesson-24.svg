@@ -1,18 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 300" role="img" aria-labelledby="fig-24-t fig-24-d" font-family="system-ui, sans-serif">
-<title id="fig-24-t">A slot becomes useful again</title>
-<desc id="fig-24-d">Iteration one. A short reply and a long reply run together. Boundary. The short reply finishes. Its slot is freed. Iteration two. A new request joins the continuing long reply.</desc>
+<title id="fig-24-t">空闲槽位重新投入使用</title>
+<desc id="fig-24-d">第一轮迭代：一条短回复与一条长回复同批运行。迭代边界：短回复结束并立即释放所占槽位。第二轮迭代：新到达的请求直接补位，与仍在生成的长回复同批运行。</desc>
 <rect x="4" y="6" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
-<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Iteration one</text>
-<text x="15" y="52" font-size="17" fill="#24343d">A short reply and a long reply</text>
-<text x="15" y="73" font-size="17" fill="#24343d">run together.</text>
+<text x="15" y="30" font-size="17" font-weight="650" fill="#193f45">第一轮迭代</text>
+<text x="15" y="54" font-size="16" fill="#24343d">一条短回复与一条长回复</text>
+<text x="15" y="75" font-size="16" fill="#24343d">在同一批次中共同推进。</text>
 <path d="M155 92 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
 <rect x="4" y="108" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
-<text x="15" y="132" font-size="18" font-weight="650" fill="#193f45">Boundary</text>
-<text x="15" y="154" font-size="17" fill="#24343d">The short reply finishes. Its</text>
-<text x="15" y="175" font-size="17" fill="#24343d">slot is freed.</text>
+<text x="15" y="132" font-size="17" font-weight="650" fill="#193f45">迭代边界</text>
+<text x="15" y="156" font-size="16" fill="#24343d">短回复生成完毕退出，</text>
+<text x="15" y="177" font-size="16" fill="#24343d">所占用的执行槽位即刻释放。</text>
 <path d="M155 194 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
 <rect x="4" y="210" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
-<text x="15" y="234" font-size="18" font-weight="650" fill="#193f45">Iteration two</text>
-<text x="15" y="256" font-size="17" fill="#24343d">A new request joins the</text>
-<text x="15" y="277" font-size="17" fill="#24343d">continuing long reply.</text>
+<text x="15" y="234" font-size="17" font-weight="650" fill="#193f45">第二轮迭代</text>
+<text x="15" y="258" font-size="16" fill="#24343d">等待中的新请求立即补位，</text>
+<text x="15" y="279" font-size="16" fill="#24343d">与未完成的长回复并行生成。</text>
 </svg>

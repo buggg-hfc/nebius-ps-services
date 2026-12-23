@@ -1,14 +1,14 @@
-# Lab 29: Inspect quantized weight and KV storage mechanics
+# Lab 29: 剖析量化权重与 KV Cache 的存储机制
 
-Quantization can reduce stored payload size while adding scale metadata, conversion work, and numerical error. This lab implements symmetric INT8 weight and KV representations and compares their reconstruction with BF16 references.
+量化在缩减存储负载的同时，也会引入缩放因子元数据、转换开销与数值误差。本实验实现对称 INT8 权重与 KV 表示，并将其反量化重建结果与 BF16 参考值进行对比。
 
 ## Run
 
 ```bash
-# Normal execution
+# 常规执行
 sbatch slurm/29_quantization.sbatch --workload small
 
-# Optional profiling
+# 可选性能剖析
 sbatch slurm/29_quantization.sbatch --workload small --profiler all
 ```
 
@@ -19,4 +19,4 @@ sacct -j <JOB_ID> --format=JobID,State,ExitCode
 cat results/29_quantization/jobs/<JOB_ID>/result.json
 ```
 
-Separate representation, kernel support, allocation, latency, and quality claims.
+请严格区分数值表示、算子支持、显存分配、端到端延迟与输出质量五类不同维度的结论。

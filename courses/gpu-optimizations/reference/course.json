@@ -1,6 +1,6 @@
 {
   "slug": "gpu-optimizations",
-  "title": "GPU Performance Optimization",
+  "title": "GPU 性能优化",
   "estimated_guided_hours": 44,
   "labs": [
     {
@@ -129,7 +129,7 @@
       "lessons": [
         14
       ],
-      "title": "Lab 01: Verify the GPU fabric and rank placement"
+      "title": "Lab 01: 验证 GPU 互联拓扑与 Rank 排布"
     },
     {
       "course": "advanced-gpu-communication",
@@ -137,7 +137,7 @@
       "lessons": [
         11
       ],
-      "title": "Lab 05: Establish the optimization platform contract"
+      "title": "Lab 05: 建立优化平台基准契约"
     },
     {
       "course": "advanced-gpu-communication",
@@ -145,7 +145,7 @@
       "lessons": [
         14
       ],
-      "title": "Lab 06: Compare copy engines and SM peer traffic"
+      "title": "Lab 06: 对比拷贝引擎与 SM 点对点流量"
     },
     {
       "course": "advanced-gpu-communication",
@@ -153,7 +153,7 @@
       "lessons": [
         15
       ],
-      "title": "Lab 07: Validate host and GPU memory over InfiniBand"
+      "title": "Lab 07: 验证基于 InfiniBand 的主机与显存带宽"
     },
     {
       "course": "advanced-gpu-communication",
@@ -161,7 +161,7 @@
       "lessons": [
         11
       ],
-      "title": "Lab 09: Measure a two-node NCCL message-size curve"
+      "title": "Lab 09: 测绘双节点 NCCL 消息尺寸曲线"
     },
     {
       "course": "advanced-gpu-communication",
@@ -169,7 +169,7 @@
       "lessons": [
         11
       ],
-      "title": "Lab 10: Run and interpret NVIDIA NCCL Tests on Slurm"
+      "title": "Lab 10: 在 Slurm 上运行并解读 NVIDIA NCCL Tests"
     },
     {
       "course": "advanced-gpu-communication",
@@ -177,7 +177,7 @@
       "lessons": [
         16
       ],
-      "title": "Lab 11: Compare flat and hierarchical all-reduce"
+      "title": "Lab 11: 对比扁平式与分层式 All-Reduce"
     },
     {
       "course": "advanced-gpu-communication",
@@ -185,7 +185,7 @@
       "lessons": [
         12
       ],
-      "title": "Lab 12: Compare one GPU with two-node DDP"
+      "title": "Lab 12: 对比单卡与双节点 DDP 扩展效率"
     },
     {
       "course": "advanced-gpu-communication",
@@ -193,7 +193,7 @@
       "lessons": [
         12
       ],
-      "title": "Lab 13: Test whether communication can overlap independent compute"
+      "title": "Lab 13: 验证通信与独立计算的重叠能力"
     },
     {
       "course": "advanced-gpu-communication",
@@ -201,7 +201,7 @@
       "lessons": [
         16
       ],
-      "title": "Lab 14: Correlate PyTorch and Systems traces across ranks"
+      "title": "Lab 14: 跨 Rank 关联 PyTorch 与 Nsight Systems 时间线"
     }
   ]
 }

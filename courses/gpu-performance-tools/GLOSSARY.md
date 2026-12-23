@@ -1,27 +1,27 @@
-# Glossary
+# 术语表
 
-- **Capture** — A diagnostic recording of application activity or hardware counters.
-- **Counter** — A hardware measurement of work or activity, such as bytes transferred or instructions executed.
-- **CUDA** — NVIDIA’s parallel programming platform and software interfaces for submitting GPU work.
-- **CUDA event** — A marker in a CUDA stream used to track completion, order dependent work or measure elapsed device time when timing is enabled.
-- **Datasource** — Grafana's configured connection for querying a backend.
-- **DCGM** — NVIDIA Data Center GPU Manager; provides GPU health and sampled telemetry facilities.
-- **Grafana** — A visualization application that queries a data source and displays its results in panels.
-- **Kernel** — A function launched for execution by GPU threads.
-- **Marker** — An annotation identifying one instant in application execution.
-- **Measurement region** — The application phase chosen for observation, often named with an NVTX range.
-- **Nsight Compute** — NVIDIA’s profiler for selected GPU kernels, hardware counters and replay-based analysis.
-- **Nsight Systems** — NVIDIA’s timeline profiler for host activity, GPU work, transfers and their relationships.
-- **NVTX** — NVIDIA Tools Extension Library; an annotation API for named markers and ranges that does not synchronize GPU work by itself.
-- **Occupancy** — Resident warps per streaming multiprocessor relative to its supported maximum; occupancy alone does not establish performance.
-- **Operator** — A framework operation on tensors that can invoke CPU work and one or more GPU kernels.
-- **Pushgateway** — A service through which the course publisher exposes validated benchmark gauges for scraping.
-- **PyTorch profiler** — The framework profiler that relates operators to CPU activity and CUDA work.
-- **Range** — An annotation spanning a named application interval; its host duration need not equal GPU execution time.
-- **Replay** — Repeated execution used by a profiler to collect counter groups.
-- **SM** — Streaming multiprocessor; the GPU hardware unit that schedules warps and provides execution and storage resources.
-- **Telemetry** — Sampled observations of device or node conditions; sampling can miss short activity and does not replace workload timing.
-- **VictoriaMetrics** — The metrics storage and query backend used by these course dashboards.
-- **VMAgent** — The agent that scrapes metric endpoints and forwards samples to metrics storage.
-- **Warp** — A group of 32 CUDA threads on the GPUs covered by the courses, with instructions applied to participating lanes.
-- **Workload** — The problem size and input configuration selected for a run.
+- **Capture（剖析采集）** — 对应用程序运行活动或硬件计数器执行的一次诊断性录制。
+- **Counter（硬件计数器）** — 对硬件工作量或活动的底层度量，例如传输的字节数或执行的指令数。
+- **CUDA** — NVIDIA 的并行计算平台与软件编程接口，用于向 GPU 提交计算任务。
+- **CUDA event（CUDA 事件）** — 插入在 CUDA 流（stream）中的标记点，用于追踪完成状态、排定依赖顺序或在开启计时时测量设备端耗时。
+- **Datasource（数据源）** — Grafana 中配置的用于查询后端存储的连接定义。
+- **DCGM** — NVIDIA Data Center GPU Manager（NVIDIA 数据中心 GPU 管理器），提供 GPU 健康检查与采样遥测能力。
+- **Grafana** — 可视化分析工具，通过查询数据源将结果组织并展示在仪表盘面板中。
+- **Kernel（核函数）** — 提交到 GPU 上由大量 GPU 线程并行执行的函数。
+- **Marker（标记）** — 用于在应用程序执行时间轴上标注单个瞬时事件的应用层注释。
+- **Measurement region（测量区间）** — 应用程序中被选定用于重点观察的执行阶段，通常通过 NVTX 区间命名。
+- **Nsight Compute** — NVIDIA 的核函数级性能剖析器，面向选定 GPU 核函数提供硬件计数器与重放分析能力。
+- **Nsight Systems** — NVIDIA 的系统级时间线剖析器，用于追踪主机活动、GPU 计算、数据传输及其时序关联。
+- **NVTX** — NVIDIA Tools Extension Library（NVIDIA 工具扩展库），用于创建命名标记和区间的标注 API；其本身不会同步 GPU 执行。
+- **Occupancy（占用率）** — 每个 SM 上实际常驻的活跃线程束数量与硬件支持上限的比值；仅凭占用率本身不能决定性能优劣。
+- **Operator（算子）** — 框架层施加在张量上的计算操作，可能触发 CPU 处理以及一个或多个 GPU 核函数。
+- **Pushgateway** — 课程发布工具用来向监控系统暴露经校验基准测试指标（gauge）的中转服务。
+- **PyTorch profiler（PyTorch 性能剖析器）** — PyTorch 框架自带的性能剖析工具，用于将高层算子与 CPU 活动及 CUDA 工作关联起来。
+- **Range（区间）** — 在应用程序中标注一段命名时间跨度的注释；其在主机侧的持续时长不一定等于 GPU 实际执行时长。
+- **Replay（核函数重放）** — 剖析器为采集多组硬件计数器而对同一核函数进行的重复执行机制。
+- **SM** — Streaming Multiprocessor（流多处理器），负责调度线程束并提供计算与片上存储资源的 GPU 核心硬件单元。
+- **Telemetry（遥测数据）** — 对设备或节点运行状态进行的周期性采样观测；采样可能漏掉短时活动，不能替代工作负载基准计时。
+- **VictoriaMetrics** — 本系列课程仪表盘所使用的时序指标存储与查询后端。
+- **VMAgent** — 负责从各指标端点抓取样本并转发至指标存储后端的采集代理。
+- **Warp（线程束）** — 在本系列课程涵盖的 GPU 架构上由 32 个 CUDA 线程组成的调度单元，指令会施加于其中参与执行的线程通道（lane）。
+- **Workload（工作负载）** — 单次运行所选定的问题规模与输入配置。

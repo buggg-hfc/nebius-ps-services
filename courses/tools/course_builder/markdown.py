@@ -11,7 +11,7 @@ from .code import render_code
 
 
 def slug(value: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-")
+    return re.sub(r"[^a-z0-9\u4e00-\u9fff]+", "-", value.lower()).strip("-")
 
 
 def markdown_heading_id(value: str) -> str:
@@ -89,12 +89,13 @@ def inline(
                 or target.startswith(("#", "https://"))
                 or any(
                     re.fullmatch(
-                        re.escape(f"{name}/index.html") + r"#[a-z0-9-]+", target
+                        re.escape(f"{name}/index.html") + r"#[a-z0-9\u4e00-\u9fff-]+",
+                        target,
                     )
                     for name in COURSES
                 )
                 or re.fullmatch(
-                    r"\.\./advanced-gpu-communication/index\.html(?:#lab-[a-z0-9-]+)?",
+                    r"\.\./advanced-gpu-communication/index\.html(?:#lab-[a-z0-9\u4e00-\u9fff-]+)?",
                     target,
                 )
             ):

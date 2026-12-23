@@ -1,14 +1,14 @@
-# Lab 10: Run and interpret NVIDIA NCCL Tests on Slurm
+# Lab 10: 在 Slurm 上运行并解读 NVIDIA NCCL Tests
 
-NVIDIA NCCL Tests separates collective performance from model computation. In this lab you will launch its all-reduce benchmark on two H100 nodes, inspect the rank and version records, interpret both buffer-placement results, and compare a baseline with one justified candidate.
+NVIDIA NCCL Tests 将底层集合通信性能从上层模型计算中彻底解耦出来。在本实验中，你将在两台 H100 节点上启动 All-Reduce 基准测试，核查 Rank 排布与组件版本记录，同时解读原地与非原地两种缓冲区模式的结果，并将基线与一项有据可依的候选配置进行对比。
 
 ## Run
 
 ```bash
-# Normal execution
+# 常规执行
 sbatch slurm/10_nccl_tests_report.sbatch default --workload small
 
-# Optional profiling
+# 可选性能剖析
 sbatch slurm/10_nccl_tests_report.sbatch default --workload small --profiler all
 ```
 
@@ -19,4 +19,4 @@ sacct -j <JOB_ID> --format=JobID,State,ExitCode
 cat results/10_nccl_tests_report/jobs/<JOB_ID>/result.json
 ```
 
-A trustworthy benchmark report needs identity, correct rank placement, validated outputs, defined units and independent repeated measurements.
+一份可信的基准测试报告必须同时具备完整软件标识、正确的 Rank 排布、经校验的零错误输出、明确的计量单位以及多次独立重复测量。

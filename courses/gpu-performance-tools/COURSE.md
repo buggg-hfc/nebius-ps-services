@@ -1,103 +1,83 @@
-# GPU Performance Tools
+# GPU 性能工具参考
 
-GPU Performance Tools introduces the native commands and evidence used by the
-practical GPU courses. Learn how to read Slurm jobs, select a profiler and
-interpret timelines, kernel counters, operator summaries and dashboard metrics.
+《GPU 性能工具参考》介绍各门 GPU 实操课程所使用的原生命令与性能证据。通过本课程，你将学会读懂 Slurm 作业脚本、合理选择性能剖析器，并准确解读时间线、核函数硬件计数器、算子汇总表以及仪表盘指标。
 
-Read this course after Soperator, then continue with
-[PyTorch for GPU Performance Engineering](../pytorch-gpu-performance-engineering/index.html)
-before GPU Fundamentals or practical labs. Basic Linux knowledge and the ability to read small Python examples are
-sufficient; GPU Fundamentals is not a prerequisite. Return here for command and
-flag explanations while following the practical courses.
+建议在读完《Soperator》后学习本课程，随后继续阅读 [《PyTorch GPU 性能工程基础》](../pytorch-gpu-performance-engineering/index.html)，再进入《GPU 基础》或动手运行实操实验。只需具备基础 Linux 知识并能读懂简短的 Python 示例即可学习，无需先修《GPU 基础》。在后续实操课程中，你可以随时回到这里查阅命令与参数标志的含义。
 
-This reference course has no labs or exercises and needs no running cluster to
-read. Use the practical courses for lab-specific commands and the
-[Lab Guide](../lab-guide.html#lab-preparation) for environment preparation. The figures use synthetic values to explain concepts;
-they are not recorded measurements.
+本参考课程不包含实操实验或练习题，阅读时也无需运行中的集群。具体实验命令请查阅对应的实操课程，环境搭建与准备请参阅 [实验指南（Lab Guide）](../lab-guide.html#lab-preparation)。文中的图示使用模拟数值来阐释概念，并非真实采集的实测记录。
 
-## 1. Choose evidence and read native jobs
+## 1. 选择性能证据与读懂原生 Slurm 作业
 
 ### Objective
 
-Separate workload size, profiling and performance measurement; explain the native Slurm process flow.
+区分负载规模、性能剖析与基准性能测量，并理解原生 Slurm 作业的执行流程。
 
 ### How it works
 
-A profiler records application activity while a workload runs. Instrumentation and kernel replay can change execution time. Establish a correct, unprofiled baseline first. Use a separate capture to investigate a particular question, then repeat the original unprofiled measurement to judge a change.
+性能剖析器（profiler）会在工作负载运行期间记录应用程序活动。代码插桩（instrumentation）与核函数重放（kernel replay）都会改变实际执行耗时。因此，务必先建立正确、未开启剖析的性能基线；随后通过单独的剖析采集来定位具体问题；做出改动后，再重复原始的未开启剖析基准测试以评判优化效果。
 
-![A measured optimization loop](reference/diagrams/tools-measurement-loop.svg)
+![以实测为依据的性能优化闭环](reference/diagrams/tools-measurement-loop.svg)
 
-`--workload small|large` selects problem size. Each lab has one `.sbatch` file;
-`--profiler` selects what it runs. The native Slurm and NVIDIA commands remain
-visible in that file.
+`--workload small|large` 用于选择问题规模。每个实验都有一个独立的 `.sbatch` 文件，由 `--profiler` 参数决定实际执行哪种阶段。原生的 Slurm 与 NVIDIA 命令在脚本中完全透明可见。
 
-| Profiler selection | Execution |
+| `--profiler` 选项 | 实际执行行为 |
 | --- | --- |
-| Omitted or `none` | Run the normal experiment only. |
-| `nsys` | Run the supported Systems diagnostic only. |
-| `ncu` | Run the supported Compute diagnostic only. |
-| `all` | Run supported Systems, then Compute, in fresh processes; no normal run. |
+| 省略或 `none` | 仅运行常规实验。 |
+| `nsys` | 仅运行受支持的 Nsight Systems 诊断采集。 |
+| `ncu` | 仅运行受支持的 Nsight Compute 诊断采集。 |
+| `all` | 在各自独立的新进程中依次运行受支持的 Nsight Systems 与 Nsight Compute 采集；不执行常规实验。 |
 
-`all` records unsupported tools as skipped with a reason. If neither applies,
-it records a skipped result without running the workload. An explicitly
-requested unsupported tool fails. Execution, timeout, permission, report or
-cleanup failures stop subsequent stages. Servers must stop before another
-capture begins.
+使用 `all` 时，当前实验不支持的剖析工具会被记录为跳过（skipped）并注明原因；若两者均不适用，则直接记录跳过结果而不运行工作负载。如果显式请求了不受支持的工具，作业会直接失败。任何执行错误、超时、权限不足、报告缺失或清理失败都会中止后续阶段。启动下一次采集前，运行中的推理服务器必须完全停止。
 
-Profiler-teaching labs retain their built-in PyTorch collector during normal
-execution and disable it for external captures. Their normal timings are still
-instrumented. Optional CUDA and two-node captures state their actual scope;
-Compute for distributed gradient overlap uses a local backward companion.
-An explicit `--device cpu` or topology choice is never silently changed to make
-a diagnostic run.
+专门教授性能剖析的实验在常规运行时会保留其内置的 PyTorch 采集器，而在外部剖析采集时将其关闭；因此这类实验的常规计时本身仍包含插桩开销。可选的 CUDA 与双节点采集会明确记录其实际生效范围；分布式梯度重叠实验的 Nsight Compute 采集则使用独立的单进程本地反向传播伴随程序（local backward companion）。显式传入的 `--device cpu` 或拓扑参数绝不会被静默篡改以迁就诊断运行。
 
 ```bash
 sbatch slurm/01_cpu_gpu_crossover.sbatch --workload small --profiler nsys
 sbatch slurm/01_cpu_gpu_crossover.sbatch --workload small --profiler ncu
 ```
 
-`sbatch` submits a job and requests an allocation. The `#SBATCH` lines at the top of the file describe its resources. `srun` starts a job step using that allocation. One `srun python labs/example.py ...` starts one Python program per task, not all Python files mentioned by the surrounding documentation. Separate `srun` commands create separate steps; use sequential commands or explicit concurrent steps when an experiment needs several programs.
+`sbatch` 用于提交作业脚本并申请资源分配，文件顶部的 `#SBATCH` 指令声明所需资源；`srun` 则在该资源分配内启动作业步（job step）。一条 `srun python labs/example.py ...` 为每个任务启动一个 Python 程序实例，而不是把周围文档中提到的所有 Python 文件都运行一遍。多条独立的 `srun` 命令会创建各自独立的作业步；当实验需要多个程序协同工作时，请按顺序执行或显式并发启动多个作业步。
 
-| Slurm or shell option | Meaning in these courses |
+| Slurm 或 Shell 选项 | 在本系列课程中的含义 |
 | --- | --- |
-| `--nodes`, `--ntasks`, `--ntasks-per-node` | Allocate nodes and processes; distributed jobs state their layout explicitly. |
-| `--gpus-per-node` | Allocate that many GPUs on each node for the job. |
-| `--gpus-per-task` | Assign GPUs to each launched task; a partition name alone does not allocate a GPU. |
-| `--cpus-per-task`, `--mem`, `--time` | CPU, memory and wall-clock limits for the job or step. |
-| `--kill-on-bad-exit=1` | End sibling tasks when one task fails. |
-| `--no-requeue` | Do not restart the same job automatically; a retry needs a fresh job ID. |
-| `--output`, `--error` | Scheduler stdout/stderr files. `%j` expands to the job ID; `%J` includes the step and `%t` identifies the task. Parent directories must exist before submission. |
-| `--parsable` | Return the job ID in a machine-readable form for campaign orchestration. |
-| `--` | End a command's options when that command supports the convention. It does not mean “run another script.” Everything following belongs to that command's positional arguments. |
-| `"$@"` | Forward the current script's remaining arguments as separate, quoted arguments. |
+| `--nodes`、`--ntasks`、`--ntasks-per-node` | 分配节点与任务进程数；分布式作业会显式声明其进程布局。 |
+| `--gpus-per-node` | 为作业在每个节点上分配指定数量的 GPU。 |
+| `--gpus-per-task` | 为每个启动的任务绑定指定数量的 GPU；仅指定分区名称并不会自动分配 GPU。 |
+| `--cpus-per-task`、`--mem`、`--time` | 作业或作业步的 CPU、主机内存与挂钟时间上限。 |
+| `--kill-on-bad-exit=1` | 任意一个任务失败退出时，立即终止同属该步的其他同伴任务。 |
+| `--no-requeue` | 禁止调度器自动重排重启同一作业；重试必须提交并获取新的作业 ID。 |
+| `--output`、`--error` | 调度器的标准输出/标准错误日志路径。`%j` 展开为作业 ID，`%J` 包含作业步编号，`%t` 标识任务编号；父目录必须在提交前已存在。 |
+| `--parsable` | 以易于脚本解析的格式返回作业 ID，便于批量实验编排。 |
+| `--` | 在支持该约定的命令中标记选项参数结束，其含义并非“运行另一个脚本”——其后的所有内容均作为该命令的位置参数处理。 |
+| `"$@"` | 将当前脚本收到的剩余参数原样按独立带引号参数向后透传。 |
 
-Job requests and step requests have different scopes. The batch reserves the largest selectable allocation; an explicit `srun --nodes=1 --ntasks=1 --cpus-per-task=8 --gpus-per-task=1` confines a smaller step to its actual needs. CPU steps use `--gres=none`. Multi-step jobs need that distinction. Shell variables in `#SBATCH` directives are not expanded; submit from the course directory so relative source and output paths resolve correctly.
+作业级资源申请与作业步级资源申请的作用域各不相同。批处理脚本头部预留实验可能用到的最大资源分配；而显式的 `srun --nodes=1 --ntasks=1 --cpus-per-task=8 --gpus-per-task=1` 则将较小作业步约束到它实际需要的资源。纯 CPU 作业步使用 `--gres=none`。多步作业必须严格区分这两种作用域。`#SBATCH` 指令行不会展开 Shell 变量；提交作业时请先进入对应课程根目录，以确保相对源码路径与输出路径正确解析。
 
-Read `results/LAB/jobs/JOB_ID/result.json` for the job summary. Original output is isolated under `results/LAB/jobs/JOB_ID/stages/STAGE/{results,profiles,logs,artifacts}`. Scheduler logs remain `results/LAB/logs/JOB_ID.out` and `.err`. The shared setup prepares the parent directories; the job creates its own private directory exclusively. Existing files are never selected by “newest file” rules.
+查阅 `results/LAB/jobs/JOB_ID/result.json` 可获取作业汇总信息。原始产出按阶段隔离存放在 `results/LAB/jobs/JOB_ID/stages/STAGE/{results,profiles,logs,artifacts}` 目录下，调度器日志则位于 `results/LAB/logs/JOB_ID.out` 与 `.err`。共享准备脚本会预先创建父目录，每个作业随后独占创建自己的私有目录；系统绝不会通过“查找最新文件”这类模糊规则去挑选已有结果。
 
-Diagnostic commands use `timeout --signal=TERM --kill-after=15s 900s`: send TERM after 900 seconds, then KILL after 15 more seconds if needed. This bounds the process lifetime. The profiler's capture duration controls collection, not the whole application's lifetime. The launcher also bounds each stage and reserves teardown time plus 60 seconds for final JSON updates. It rejects a scheduler limit that would shorten the selected sequence.
+诊断命令均通过 `timeout --signal=TERM --kill-after=15s 900s` 包装：运行满 900 秒后发送 TERM 信号，若 15 秒后仍未退出则发送 KILL 信号，从而约束进程整体生命周期。剖析器自身的采集时长参数只控制数据录制窗口，并不限制整个应用程序的存活时间。启动器同样会对每个阶段设置时间预算，并预留清理收尾时间及 60 秒用于更新最终 JSON；如果调度器作业时长上限不足以覆盖所选阶段序列，启动器会直接拒绝执行。
 
 ### Mental model
 
-A normal job measures an outcome; a diagnostic job helps explain it. Each job owns its evidence.
+常规作业用来测量性能结果，诊断作业用来解释性能成因；每一次作业都独立拥有自己完整的证据目录。
 
-## 2. Nsight Systems and NVTX regions
+## 2. Nsight Systems 与 NVTX 标注区间
 
 ### Objective
 
-Read a timeline and understand named regions, capture boundaries and each Systems flag.
+读懂时间线视图，理解命名标注区间、采集边界以及各项 Nsight Systems 命令行参数的含义。
 
 ### How it works
 
-**Nsight Systems** records a timeline: CPU activity, CUDA calls, memory copies, GPU kernels and communication. Each row represents one kind of activity; its position along the time axis tells you when it happened. CUDA is the software interface the CPU uses to submit GPU work. A kernel is a function that executes on the GPU. NVTX supplies application labels, explained below.
+**Nsight Systems** 用于录制系统级时间线：涵盖 CPU 活动、CUDA API 调用、主机与设备间内存拷贝、GPU 核函数执行以及通信操作。每一行代表一类活动，沿时间轴的横向位置反映事件发生的先后顺序。CUDA 是 CPU 向 GPU 提交计算任务的软件接口；核函数（kernel）是在 GPU 上执行的函数；NVTX 则负责提供应用层语义标签，下文将详细介绍。
 
-Consider one request that prepares input on the CPU, copies it to the GPU, runs a kernel and brings the answer back. In the example, the CPU prepares data from 0 to 2 milliseconds (ms). The input copy occupies 2–3 ms, the kernel 3–6 ms and the output copy 6–7 ms. The kernel takes 3 ms, while the whole request takes 7 ms. Making the kernel twice as fast would reduce this modeled request to 5.5 ms if all other costs stayed unchanged; it would not halve the request's total time.
+设想这样一条请求：先在 CPU 上准备输入数据，将其拷贝到 GPU，执行一个核函数，再将结果拷回 CPU。在此示例中，CPU 准备数据耗时 0 至 2 毫秒（ms），输入拷贝占用 2–3 ms，核函数执行占用 3–6 ms，输出拷贝占用 6–7 ms。核函数本身耗时 3 ms，而整条请求耗时 7 ms。假设其他开销不变，即使将核函数加速一倍，该请求的端到端耗时也只会降到 5.5 ms，绝不会减半。
 
-![Follow CPU work, copies and a GPU kernel](reference/diagrams/tools-systems-timeline.svg)
+![追踪 CPU 任务、数据拷贝与 GPU 核函数](reference/diagrams/tools-systems-timeline.svg)
 
-Read the timeline from left to right, following the millisecond scale. The upper row shows CPU activity; the lower row shows GPU kernels and copies (`In` for the input copy and `Out` for the output copy). Each box spans its activity's interval. The diagonal arrow links the brief host launch to the kernel it submits; the arrow is a relationship, not a duration. The CPU can submit the kernel while the input copy is still running, but the kernel shown here waits for that copy to finish. A host launch is a short submission, not the whole GPU execution. In Systems, select the request interval, expand the CUDA API and GPU rows, and follow the launch's correlation to its kernel. A long CPU interval may be executing, submitting work or waiting: inspect its calls before assigning a cause. Overlapping GPU activities can establish concurrency; their dependencies and the end-to-end result determine whether the overlap helps. The GPU operations in this example are deliberately serialized: the copies and kernel do not overlap.
+沿着毫秒刻度从左到右阅读时间线。上方行展示 CPU 活动，下方行展示 GPU 核函数与数据拷贝（`In` 表示输入拷贝，`Out` 表示输出拷贝）。每个色块的水平跨度对应其持续时间。斜向箭头连接短暂的主机端提交动作（Launch）与其对应的 GPU 核函数——箭头仅表示提交关联关系，而非持续时长。CPU 可以在输入拷贝尚未结束时提前提交核函数，但图中的核函数必须等待输入拷贝完成后才能真正开始执行。主机端 Launch 只是一次短暂的提交调用，并不等同于 GPU 端的完整执行时间。在 Nsight Systems 中，选中目标请求区间，展开 CUDA API 与 GPU 行，并沿着 Launch 的关联线追踪到对应的核函数。一段很长的 CPU 占用区间可能正在执行计算、提交任务或被动等待，必须检查具体调用栈后再下结论。GPU 活动的并行重叠可以证明并发执行，但这种重叠是否真正带来收益，取决于任务间依赖关系及端到端耗时结果。本示例中的 GPU 操作是刻意串行排布的：数据拷贝与核函数之间没有任何重叠。
 
-The Systems job contains a command shaped like this; its actual application, report path and resource request are lab-specific:
+Nsight Systems 诊断作业中的原生命令通常形如下方所示，具体的目标程序、报告路径和资源配置会因实验而异：
 
 ```bash
 nsys profile --trace=cuda,nvtx,osrt \
@@ -107,42 +87,42 @@ nsys profile --trace=cuda,nvtx,osrt \
   --output "$REPORT_PREFIX" python labs/example.py --workload small
 ```
 
-| Systems option | Meaning and selected behavior |
+| Nsight Systems 参数 | 含义与选定行为 |
 | --- | --- |
-| `profile` | Launch the application and collect a report. |
-| `--trace=cuda,nvtx,osrt` | Collect CUDA activity, application annotations and OS-runtime calls. Selected communication jobs also enable `nccl` or `ucx` to inspect those libraries. |
-| `--cuda-trace-scope=process-tree` | Include CUDA activity from the launched process tree. |
-| `--sample=none` | Disable CPU instruction-pointer sampling; CUDA and NVTX tracing remain enabled. |
-| `--cpuctxsw=none` | Disable CPU context-switch tracing to reduce unrelated data and overhead. |
-| `--discard-environment=true` | Exclude environment variables from the report; it does not clear the application's environment. |
-| `--force-overwrite=false` | Refuse to overwrite an existing report. |
-| `--duration=300` | Bound trace collection to 300 seconds. A report may be incomplete if the interesting work occurs later. |
-| `--kill=none` | Do not kill the application just because collection ends. |
-| `--wait=all` | Wait for the application and its children, including reparented children. |
-| `--wait=primary` | Used only by controlled long-lived server experiments; wait for the primary launched process while the coordinator owns service cleanup. |
-| `--output` | Report prefix; Systems appends `.nsys-rep`. `%p` expands to the process ID and `%q{NAME}` to an environment variable, isolating jobs, steps and workers. |
-| `--trace-fork-before-exec=true` | Include activity between fork and exec in the server process tree. |
-| `--cuda-graph-trace=node` | Trace individual CUDA Graph nodes; this adds detail and overhead. |
-| `--capture-range=cudaProfilerApi` | Begin capture when the application calls the CUDA profiler API. |
-| `--capture-range-end=stop` | Stop collection when that API-controlled range ends. |
-| `--flush-on-cudaprofilerstop=false` | Server-specific control: defer flushing until the controlled shutdown rather than flushing at each stop call. |
+| `profile` | 启动目标应用程序并采集性能剖析报告。 |
+| `--trace=cuda,nvtx,osrt` | 采集 CUDA 活动、应用层 NVTX 标注以及操作系统运行时调用。部分通信实验还会额外开启 `nccl` 或 `ucx` 以追踪对应通信库。 |
+| `--cuda-trace-scope=process-tree` | 追踪由目标命令派生的整个进程树中的 CUDA 活动。 |
+| `--sample=none` | 关闭 CPU 指令指针周期性采样；CUDA 与 NVTX 追踪保持开启。 |
+| `--cpuctxsw=none` | 关闭 CPU 上下文切换追踪，以减少无关数据与剖析开销。 |
+| `--discard-environment=true` | 不将环境变量写入报告文件；该选项不会清空应用程序运行时的环境。 |
+| `--force-overwrite=false` | 拒绝覆盖已存在的同名报告文件。 |
+| `--duration=300` | 将追踪录制窗口限制为 300 秒。如果关键计算发生在 300 秒之后，报告将不完整。 |
+| `--kill=none` | 录制窗口结束时不强行终止应用程序。 |
+| `--wait=all` | 等待目标应用及其全部子进程（包括被重新托管的子进程）退出。 |
+| `--wait=primary` | 仅用于受控的长生命周期服务端实验：等待主启动进程结束，由协调器负责服务进程清理。 |
+| `--output` | 报告文件前缀，Nsight Systems 会自动追加 `.nsys-rep`。`%p` 展开为进程 ID，`%q{NAME}` 展开为指定环境变量，用于隔离不同作业、作业步和工作进程。 |
+| `--trace-fork-before-exec=true` | 捕获服务端进程树在 `fork` 之后、`exec` 之前的活动。 |
+| `--cuda-graph-trace=node` | 追踪 CUDA Graph 中的单个节点；会增加细节信息，同时引入额外开销。 |
+| `--capture-range=cudaProfilerApi` | 当应用程序调用 CUDA Profiler API 时再开始录制。 |
+| `--capture-range-end=stop` | 当 API 控制的采集区间结束时停止录制。 |
+| `--flush-on-cudaprofilerstop=false` | 服务端专用控制：推迟数据刷盘至受控关闭阶段，避免每次 stop 调用都触发刷盘。 |
 
-`env -u DEBUGINFOD_URLS` removes the remote debug-symbol server setting for this command, avoiding external symbol-download waits. The native server jobs use acknowledged `POST /start_profile` and `/stop_profile` requests. vLLM's `--profiler-config.profiler cuda` selects CUDA profiler API control; it is an application option, not an Nsight option. The job checks for a nonempty native report after shutdown.
+`env -u DEBUGINFOD_URLS` 会为当前命令临时移除远程调试符号服务器配置，避免剖析期间因等待外部符号下载而卡顿。原生推理服务端实验会使用经过确认的 `POST /start_profile` 与 `/stop_profile` 请求来控制采集。vLLM 的 `--profiler-config.profiler cuda` 用于启用 CUDA Profiler API 控制——它是应用程序自身的参数，而非 Nsight 参数。作业会在服务正常关闭后检查原生报告是否存在且非空。
 
-Open the `.nsys-rep` in Nsight Systems and correlate NVTX, CUDA API, kernel, copy and communication rows. `nsys stats REPORT.nsys-rep` prints native summaries; summaries alone do not establish where host work overlaps GPU execution.
+在 Nsight Systems 中打开 `.nsys-rep` 文件，将 NVTX、CUDA API、核函数、内存拷贝和通信各行对照分析。`nsys stats REPORT.nsys-rep` 可以打印原生汇总统计表，但仅看统计表无法判断主机工作与 GPU 执行在时间轴上究竟是如何重叠的。
 
-A **measurement region** is the part of the application chosen for observation. NVIDIA's NVTX ranges provide explicit names for such regions, but naming a range does not automatically start a timer or limit every capture. Systems can display it; Compute can select kernels launched within it. Place `course_measure` after warmup and use completion-aware timing separately.
+**测量区间（measurement region）**是应用程序中被选定用于重点观察的执行阶段。NVIDIA 的 NVTX 区间为这类阶段提供了清晰的命名，但仅仅命名一个区间并不会自动启动计时器，也不会自动限制所有剖析器的采集范围。Nsight Systems 可以直接展示这些区间，Nsight Compute 则可据此筛选在该区间内提交的核函数。请将 `course_measure` 放在预热（warmup）之后，并单独使用感知 GPU 完成边界的计时方式测量耗时。
 
-**NVTX (NVIDIA Tools Extension Library)** is NVIDIA's annotation API: function calls that attach your own names to application activity. A **marker** labels one instant, such as “input ready.” A **range** labels an interval between a beginning and an end, such as “submit the forward pass.” Nested ranges show that smaller operations belong to a larger step. Nsight Systems displays these annotations alongside CUDA activity; Nsight Compute can use a named range to select kernels launched inside it. NVTX supplies context to these tools, rather than collecting GPU counters itself.
+**NVTX（NVIDIA Tools Extension Library）** 是 NVIDIA 提供的标注 API，允许通过函数调用为应用活动打上自定义名称。**标记（marker）**用于标注单一时刻，例如“输入就绪”；**区间（range）**用于标注从开始到结束的一段时间跨度，例如“提交前向传播”。嵌套区间可以清晰展示细粒度操作如何归属于更大的执行步骤。Nsight Systems 会将这些标注与 CUDA 活动并排显示，Nsight Compute 也可依据指定区间名筛选其中启动的核函数。NVTX 本身只向剖析工具提供语义上下文，并不采集 GPU 硬件计数器。
 
-This short example uses PyTorch's NVTX interface, already used in the course labs. It requires a CUDA-enabled PyTorch runtime and GPU. It is an illustrative diagnostic snippet, not a benchmark or a new lab command. The input is already in GPU memory before the annotated calculation begins.
+下面这段简短示例展示了课程实验中所用的 PyTorch NVTX 接口。运行它需要支持 CUDA 的 PyTorch 运行时和 GPU；它仅用于演示诊断标注语法，并非性能基准测试或新增实验命令。示例假定输入张量在标注计算开始前已驻留在 GPU 显存中。
 
 ```python
 import torch
 from torch.cuda import nvtx
 
 x = torch.randn(1024, 1024, device="cuda")
-torch.cuda.synchronize()  # Finish input creation before this example.
+torch.cuda.synchronize()  # 在本示例开始前确保输入张量创建完成。
 nvtx.mark("input_ready")
 
 with nvtx.range("step"):
@@ -157,87 +137,86 @@ with nvtx.range("step"):
 nvtx.mark("result_ready")
 ```
 
-The `with` blocks open and close ranges, including when Python raises an exception. `nvtx.mark(...)` records a point without opening a range. The `square` and `reduce` ranges surround CPU calls that submit GPU work. They can end before their kernels finish. The explicit `torch.cuda.synchronize()` in `wait_for_result` makes the CPU wait; NVTX itself does not. The final marker therefore follows GPU completion in a successful run. The scalar `total` still lives in GPU memory: waiting has not copied it to the CPU.
+`with` 上下文块负责成对打开和关闭区间，即便 Python 抛出异常也能正常闭合。`nvtx.mark(...)` 则仅记录一个瞬时点位，不打开区间。`square` 与 `reduce` 区间包裹的是向 GPU 提交任务的 CPU 调用，它们完全可能在对应核函数尚未执行完时就提前结束。正是 `wait_for_result` 中显式调用的 `torch.cuda.synchronize()` 让 CPU 停下来等待——NVTX 本身不会触发任何同步。因此，在成功运行的轨迹中，最终的 `result_ready` 标记一定出现在 GPU 执行完成之后。注意，标量 `total` 此时仍然留在 GPU 显存里：等待完成并不会自动将其拷贝回 CPU。
 
-![Relate NVTX markers and ranges to GPU completion](reference/diagrams/tools-nvtx-ranges.svg)
+![将 NVTX 标记和区间关联到 GPU 完成边界](reference/diagrams/tools-nvtx-ranges.svg)
 
-Read this schematic from left to right. Diamonds mark instants, while boxes span intervals; their widths show relative order, not measured durations. The upper row contains the CPU's `step` range and its nested ranges; the lower row shows the submitted GPU kernels. The blue dashed arrows connect submission to execution. The amber dashed arrow connects GPU completion to the explicit wait returning. The `square_submitted` marker appears before the square kernel finishes, while `result_ready` follows the wait and the end of `step`.
+从左到右阅读这张示意图。菱形代表瞬时标记，矩形代表时间区间；它们的宽度仅示意相对先后顺序，而非真实耗时。上方行显示 CPU 侧的 `step` 区间及其内部嵌套的子区间，下方行显示提交到 GPU 上执行的核函数。蓝色虚线箭头将 CPU 提交动作关联到 GPU 核函数执行，琥珀色虚线箭头则表示 GPU 执行完成后触发显式等待返回。可以看到，`square_submitted` 标记出现在 `Square` 核函数完成之前，而 `result_ready` 则出现在等待返回且 `step` 区间结束之后。
 
-Here are the practical capabilities illustrated by those names:
+这些标注名称在实际排查中对应四项实用能力：
 
-- **Find an event:** search for `input_ready` or `result_ready` in Systems to locate a request boundary. A marker has no duration; it is not a timer.
-- **Group work:** expand `step` to see its nested `square`, `reduce` and `wait_for_result` ranges. This connects a high-level operation to the code that submitted it.
-- **Explain waiting:** compare `square_submitted` with the correlated GPU kernel and `wait_for_result`. A short submission range followed by a long wait shows why a quick Python call does not prove a quick GPU result.
-- **Focus a capture:** use `square` as the NVTX range for a Compute capture to select the multiplication kernels launched there and exclude the `reduce` launches. For these push/pop ranges, the Compute selector is `--nvtx --nvtx-include 'square/'`; the trailing slash denotes a push/pop range. Combine it with the lab's kernel-name and launch-count controls when a range launches multiple kernels. The selector filters profiling; it does not change the calculation.
+- **定位关键事件：** 在 Nsight Systems 中搜索 `input_ready` 或 `result_ready` 即可迅速找到请求边界。标记没有持续时间，它不是计时器。
+- **组织工作层级：** 展开 `step` 即可查看其内部嵌套的 `square`、`reduce` 与 `wait_for_result` 区间，从而把高层业务逻辑与底层提交代码精准对应起来。
+- **解释同步等待：** 将 `square_submitted` 与其关联的 GPU 核函数及 `wait_for_result` 对比。如果提交区间极短而等待区间极长，就直观说明了为什么 Python 函数返回快并不代表 GPU 计算完成快。
+- **聚焦剖析范围：** 在 Nsight Compute 采集中使用 `square` 作为 NVTX 筛选区间，即可只采集其中启动的乘法核函数，排除 `reduce` 阶段的启动。对于此类 push/pop 区间，Compute 的筛选参数为 `--nvtx --nvtx-include 'square/'`（末尾的斜杠表示 push/pop 区间）。当某个区间会启动多个核函数时，再配合实验指定的核函数名正则与启动次数参数进一步精确限定。筛选器只过滤剖析采集范围，不会改变计算本身。
 
-A range's CPU duration is not automatically its GPU execution time. Use the correlated GPU activity or CUDA events for device timing. The supplied course capture path also labels phases such as `course_warmup`, `course_measure` and the complete `lab_workload`; Fundamentals Lab 01 adds `h2d_inputs`, `gpu_expression` and `d2h_output` for its transfer-inclusive diagnostic run. Shared course annotations are enabled for capture, keeping their wrappers out of clean acceptance timings.
+一个 NVTX 区间在 CPU 侧的持续时间，并不自动等于其对应 GPU 核函数的执行时间；测量设备端耗时必须依靠关联的 GPU 活动或 CUDA Event。课程提供的标准采集路径还会自动标注 `course_warmup`、`course_measure` 以及完整的 `lab_workload` 阶段；《GPU 基础》Lab 01 还在包含数据传输的诊断运行中额外标注了 `h2d_inputs`、`gpu_expression` 与 `d2h_output`。这些共享课程标注仅在剖析采集路径中启用，从而避免标注包装层影响干净的验收基准计时。
 
 ### Mental model
 
-NVTX gives application context. Systems shows time and relationships; annotation alone does not synchronize CUDA.
+NVTX 赋予性能轨迹以应用层语义，Nsight Systems 呈现时间轴与因果关联；但标注本身绝不会同步 CUDA 执行。
 
-## 3. Nsight Compute kernel analysis
+## 3. Nsight Compute 核函数分析
 
 ### Objective
 
-Select a representative measured kernel and understand replay, counter sections and each Compute flag.
+选取具有代表性的目标测量核函数，并理解核函数重放机制、计数器分段以及各项 Nsight Compute 命令行参数。
 
 ### How it works
 
-**Nsight Compute** gathers hardware counters for selected GPU kernels. A counter describes work done by hardware, such as bytes moved or instructions executed. The tool often replays a kernel to collect groups of counters, so its capture is a diagnostic experiment with additional overhead.
+**Nsight Compute** 针对选定的 GPU 核函数采集底层硬件计数器。计数器刻画硬件实际完成的工作量，例如搬运的字节数或执行的指令数。为了收集多组无法在单次执行中同时采样的硬件计数器，工具通常需要多次重放（replay）同一个核函数，因此其采集属于带有额外开销的诊断实验。
 
-Suppose Systems identifies a vector-add kernel as the main GPU cost. Open its Compute report and inspect **Speed Of Light** for throughput relative to the device's supported peak rates, **Memory Workload Analysis** for memory traffic and cache behavior, and **Occupancy** for resident warps. A warp is a group of GPU threads; occupancy is the fraction of the SM's supported resident warps that are active. An SM (streaming multiprocessor) is the hardware unit that schedules those warps.
+假设 Nsight Systems 已经定位出某个向量加法核函数是主要的 GPU 耗时来源。此时打开它的 Nsight Compute 报告，重点查看三个核心分段：**Speed Of Light**（相对于设备理论峰值吞吐的达成比例）、**Memory Workload Analysis**（显存流量与缓存命中行为）以及 **Occupancy**（SM 上常驻线程束的比例）。**线程束（warp）**是一组同步调度的 GPU 线程，**占用率（occupancy）**是 SM 上处于活跃状态的常驻线程束占硬件支持上限的比例，而 **SM（Streaming Multiprocessor，流多处理器）**正是负责调度这些线程束的核心硬件单元。
 
-![Read a kernel report as evidence for a hypothesis](reference/diagrams/tools-compute-report.svg)
+![将核函数报告作为性能假设的证据](reference/diagrams/tools-compute-report.svg)
 
-Read from the counters on the left to the investigation on the right. The synthetic report shows memory throughput at 80% of peak, compute throughput at 20%, and achieved occupancy at 50%. These are three different ratios; they do not add to 100%. The arrow means that the counters inform a hypothesis. The first two suggest investigating memory traffic before adding arithmetic parallelism. Check the actual bytes, access pattern and workload size before declaring a memory bottleneck. Occupancy alone does not establish performance: increasing it may leave memory traffic unchanged. Change one relevant control and repeat the unprofiled benchmark to test the prediction. Missing counter permission means evidence is unavailable, not that a counter is zero. Use the lab's supported single-kernel capture; never replay a whole distributed collective or live serving workload as an ordinary kernel experiment.
+从左侧的硬件计数器读到右侧的排查方向。这份模拟报告显示显存吞吐达到峰值的 80%、计算吞吐为峰值的 20%、实测占用率为 50%。这是三个彼此独立的比例指标，它们之和不等于 100%。中间的箭头表示计数器数据用来启发假设，而不是直接等同于瓶颈定论。前两项数值提示我们应优先排查显存访问流量，而非盲目增加算术并行度；在正式断言其受限于显存带宽之前，还必须核对实际读写字节数、访存模式以及问题规模。单凭占用率本身也无法决定性能：提高占用率未必能减少显存流量。请只调整一个相关的控制变量，然后重新运行未开启剖析的基准测试来验证你的预测。如果因权限不足导致计数器缺失，这代表证据不可得，绝不代表计数器值为零。请始终使用实验支持的单核函数采集路径，切勿把完整的分布式集合通信或在线推理服务当作普通核函数去重放。
 
-| Compute option | Meaning and selected behavior |
+| Nsight Compute 参数 | 含义与选定行为 |
 | --- | --- |
-| `--target-processes all` | Include supported child processes of the launched workload. |
-| `--nvtx` | Enable NVTX-based filtering. |
-| `--nvtx-include course_measure/` | Select kernels launched inside this push/pop range; the trailing slash denotes a push/pop range. |
-| `--kernel-name-base demangled` | Match readable C++ kernel names. |
-| `--rename-kernels off` | Keep the recorded kernel names rather than applying rename rules. |
-| `--kernel-name "regex:PATTERN"` | Select the measured kernel identified in Systems. Set `COURSE_PROFILE_KERNEL` to that pattern before submitting the Compute job. |
-| `--launch-count 1` | Collect one matching launch, reducing replay cost. Warmup belongs outside the selected range. |
-| `--set basic` | Start with the basic collection set. |
-| `--section SpeedOfLight` | Add throughput relative to hardware limits. |
-| `--section MemoryWorkloadAnalysis` | Add memory traffic and cache evidence. |
-| `--section Occupancy` | Add warp-residency and limiting-resource evidence. |
-| `--clock-control none` | Do not ask Compute to lock GPU clocks; record the actual run conditions. |
-| Omit `--force-overwrite` | Refuse existing reports (the default). |
-| `--export` | Save the `.ncu-rep` report with a unique job/step/process prefix. |
-| `--config-file off` | The local distributed-lab companion ignores user configuration files for reproducible selection. |
-| `--nvtx-push-pop-scope process` | Interpret the companion's push/pop range in process scope. |
-| `--replay-mode kernel` | Replay the selected kernel to gather required counter groups. |
-| `--kill no` | Do not terminate the application merely after collecting the selected launches. |
-| `--import` | Read an existing report without running the workload again. |
+| `--target-processes all` | 将目标负载派生的受支持子进程纳入采集范围。 |
+| `--nvtx` | 启用基于 NVTX 的过滤机制。 |
+| `--nvtx-include course_measure/` | 仅筛选在该 push/pop 区间内启动的核函数；末尾斜杠表示 push/pop 区间。 |
+| `--kernel-name-base demangled` | 按可读的解码（demangled）后 C++ 核函数名称进行匹配。 |
+| `--rename-kernels off` | 保留原始记录的核函数名称，不应用重命名规则。 |
+| `--kernel-name "regex:PATTERN"` | 精确匹配此前在 Nsight Systems 中定位的目标核函数。提交 Compute 作业前可通过 `COURSE_PROFILE_KERNEL` 环境变量指定该正则模式。 |
+| `--launch-count 1` | 仅采集 1 次匹配的核函数启动，大幅降低重放耗时。预热阶段应放在目标区间之外。 |
+| `--set basic` | 从基础指标集合起步。 |
+| `--section SpeedOfLight` | 加入相对硬件峰值的吞吐率分析分段。 |
+| `--section MemoryWorkloadAnalysis` | 加入显存流量与各级缓存分析分段。 |
+| `--section Occupancy` | 加入线程束常驻率及限制资源分析分段。 |
+| `--clock-control none` | 不要求 Compute 锁定 GPU 频率，如实记录实际运行状态。 |
+| 省略 `--force-overwrite` | 拒绝覆盖已有报告文件（默认安全行为）。 |
+| `--export` | 使用包含作业、作业步和进程的唯一前缀导出 `.ncu-rep` 报告。 |
+| `--config-file off` | 分布式实验的本地伴随程序忽略用户配置文件，以保证筛选行为可复现。 |
+| `--nvtx-push-pop-scope process` | 在进程作用域内解析伴随程序的 push/pop NVTX 区间。 |
+| `--replay-mode kernel` | 采用核函数级重放模式收集所需的各组硬件计数器。 |
+| `--kill no` | 采集完选定的启动次数后不强行终止应用程序。 |
+| `--import` | 直接读取已有的报告文件，无需重新运行工作负载。 |
 
-Compute's `--force-overwrite` is a switch with no value. Adding `false` makes it
-the application to launch; omit the switch to protect existing reports.
+需要特别注意：Nsight Compute 的 `--force-overwrite` 是一个不带值的开关标志。如果你误写成了 `--force-overwrite false`，工具会把 `false` 当作要启动的目标应用程序！想要保护已有报告不被覆盖，直接省略该开关即可。
 
-Open `.ncu-rep` in Nsight Compute, or use `ncu --import REPORT.ncu-rep`. Collection can require several passes and alter cache/device state. Kernel timings in the report and application wall time during replay do not replace an unprofiled benchmark. The course does not replay distributed collectives or a live server; the supported distributed example uses a separate single-process companion.
+可以在 Nsight Compute 图形界面中打开 `.ncu-rep`，也可以在命令行运行 `ncu --import REPORT.ncu-rep`。采集多组计数器可能需要多轮重放，并改变缓存与设备状态。因此，报告中的核函数耗时以及重放期间的应用挂钟时间都不能替代未开启剖析的基准测试。本系列课程不会对分布式集合通信或在线推理服务直接执行核函数重放；受支持的分布式剖析示例采用独立的单进程伴随程序。
 
 ### Mental model
 
-Counters test a kernel hypothesis. Validate its performance impact in a separate unprofiled run.
+硬件计数器用来检验关于核函数瓶颈的假设；这项假设是否真的带来性能收益，必须在独立的未开启剖析运行中加以验证。
 
-## 4. PyTorch operator profiling
+## 4. PyTorch 算子级性能剖析
 
 ### Objective
 
-Relate framework operators to device work while keeping profiler overhead out of timing claims.
+将框架层算子与设备端执行关联起来，同时确保不把剖析器自身开销混入性能计时结论。
 
 ### How it works
 
-A **tensor** holds numeric data with a shape, such as a vector or matrix. An **operator** performs a computation on tensors, such as addition or matrix multiplication.
+**张量（tensor）**是带有形状（shape）的数值数据容器，例如向量或矩阵；**算子（operator）**则是施加在张量上的计算操作，例如加法或矩阵乘法。
 
-**PyTorch profiler** connects framework operators to CPU activity and CUDA work. Use it when a question starts at the tensor/operator level: which operation launches work, which shapes matter, and which operators account for device activity? Systems supplies the wider process timeline; Compute supplies selected kernel counters.
+**PyTorch Profiler** 将框架层算子与 CPU 活动及 CUDA 设备端工作串联起来。当你的排查起点位于张量与算子层级时——例如想知道究竟是哪个操作触发了计算、哪些张量形状主导了开销、哪些算子占据了大部分设备执行时间——就应该优先使用它。相比之下，Nsight Systems 提供更宏观的进程时间线，Nsight Compute 则提供选定核函数的底层硬件计数器。
 
-For a CUDA operation, follow the CPU operator call to the GPU work it submits. One operator can launch several kernels. The same capture can be viewed as a summary of repeated events or as a timeline that preserves their order.
+对于一个 CUDA 操作，沿着 CPU 端的算子调用向下即可追踪到它提交的 GPU 计算工作。单个框架算子可能会启动多个底层核函数。同一份采集结果既可以按重复事件聚合成统计汇总表，也可以以保留时间先后顺序的时间线形式浏览。
 
-![Connect an operator to GPU work and two profiler views](reference/diagrams/tools-operator-profile.svg)
+![将算子关联到 GPU 工作及两种剖析视图](reference/diagrams/tools-operator-profile.svg)
 
 ```python
 with torch.profiler.profile(
@@ -251,48 +230,48 @@ with torch.profiler.profile(
 print(profiler.key_averages().table(sort_by="self_cuda_time_total", row_limit=10))
 ```
 
-This is an explanatory fragment: create inputs and perform warmup before entering the context. Fundamentals Lab 08 supplies the complete runnable program.
+上方仅为演示片段：实际使用时应在进入上下文管理器之前先创建输入张量并完成预热。《GPU 基础》Lab 08 提供了完整可运行的程序。
 
-| PyTorch setting or method | Meaning |
+| PyTorch 配置或方法 | 含义 |
 | --- | --- |
-| `activities` | Select CPU operator events and CUDA activity. CUDA collection requires a supported CUDA runtime. |
-| `record_shapes=True` | Record input shapes for operator analysis; adds overhead and can affect tensor lifetimes. |
-| `step()` | Advance the profiler's logical step, including any configured schedule. |
-| `key_averages()` | Aggregate repeated operator events. Aggregation loses the ordering visible in a timeline. |
-| `table(sort_by=..., row_limit=10)` | Sort the summary and show ten rows; a self-time column excludes nested child time. |
-| `export_chrome_trace(PATH)` | Export a trace for a compatible timeline viewer; choose a new job-owned path. |
+| `activities` | 选择需要采集的 CPU 算子事件与 CUDA 设备活动；采集 CUDA 活动需要受支持的 CUDA 运行时。 |
+| `record_shapes=True` | 记录输入张量形状以辅助算子分析；会增加额外开销，并可能影响张量生命周期。 |
+| `step()` | 推进剖析器的逻辑迭代步，配合已配置的采集调度（schedule）生效。 |
+| `key_averages()` | 将重复出现的同类算子事件聚合统计；注意，聚合后会丢失时间线中可见的先后顺序。 |
+| `table(sort_by=..., row_limit=10)` | 对汇总表排序并展示前 10 行；以 `self_` 开头的自身耗时列会剔除嵌套子操作的耗时。 |
+| `export_chrome_trace(PATH)` | 导出可供兼容时间线查看器打开的轨迹文件；请指定归属当前作业的新路径。 |
 
-Lab 08's normal job is a PyTorch diagnostic. Its external Systems/Compute jobs pass `--external-only`, disabling the embedded profiler so two profilers do not contend. All three produce diagnostic evidence. Use a separate normal timing lab for performance comparisons; an aggregated operator table is not an end-to-end latency measurement.
+《GPU 基础》Lab 08 的常规作业本身就是一次 PyTorch 诊断剖析。其外部 Nsight Systems/Compute 作业会传入 `--external-only` 来关闭内置的 PyTorch Profiler，防止两个剖析器互相竞争干扰。这三种运行产出的全部都是诊断证据。做严格的性能对比时，务必使用独立的常规计时实验——聚合后的算子耗时表不能当作端到端延迟指标。
 
 ### Mental model
 
-An operator summary explains framework work; a timeline preserves order, and neither removes profiling overhead.
+算子汇总表揭示框架层面的开销分布，时间线保留事件先后与重叠关系；但两者都带有剖析开销，不能替代基准计时。
 
-## 5. Grafana and VictoriaMetrics
+## 5. Grafana 与 VictoriaMetrics
 
 ### Objective
 
-Trace metrics from collection to query and interpret benchmark values alongside sampled telemetry.
+理清指标从采集入库到查询展示的完整链路，并学会将基准测试数值与采样遥测数据结合解读。
 
 ### How it works
 
-**Grafana** queries a data source and arranges the results into panels, such as a number, table or time-series graph. In these courses, completed benchmark summaries and sampled GPU/node telemetry reach the metrics data source by different paths. The result JSON file remains the authoritative experiment record. Grafana helps you compare the selected results and inspect the conditions around them.
+**Grafana** 通过查询后端数据源，将返回的数据编排成数值卡、表格或时间序列折线图等面板。在本系列课程中，已完成的基准测试汇总结果与周期性采样的 GPU/节点遥测数据经由两条不同路径进入指标库。实验生成的原始结果 JSON 文件始终是权威记录，Grafana 则用于直观对比选定结果并观察其前后的硬件运行环境。
 
-Select the course and lab dashboard, persistent workspace, workload size, GPU identifier and experiment time interval. Keep `small` and `large` as separate workloads. In this synthetic example, baseline and candidate both pass correctness and use equivalent inputs; their median durations are 8 ms and 6 ms. The candidate's duration is 25% lower: `(8 - 6) / 8`. Repeated unprofiled runs and their variation determine whether that difference is dependable.
+打开仪表盘后，先选定对应课程与实验仪表盘、持久化工作区（workspace）、负载规模、GPU 标识以及实验时间窗口。务必将 `small` 与 `large` 两种负载分开对比。在下方的模拟示例中，基线（baseline）与候选（candidate）均通过了正确性检查且使用等价输入，中位耗时分别为 8 ms 与 6 ms。候选版本耗时降低了 25%，即 `(8 - 6) / 8`。这一差异是否稳定可信，取决于多次重复的未开启剖析运行及其波动范围。
 
-![Separate selected benchmark results from sampled telemetry](reference/diagrams/tools-grafana-panels.svg)
+![区分选定的基准测试结果与采样遥测数据](reference/diagrams/tools-grafana-panels.svg)
 
-The panels on the left show the selected completed pair; both pass correctness. The graph on the right shows GPU utilization sampled over time, with earlier samples on the left and later samples on the right. Its dots are observations, not individual kernels. Placing the views side by side helps compare outcomes with device conditions; it does not establish that one caused the other. A brief kernel may run between samples, so an empty or low-utilization interval cannot replace the benchmark timer or the Systems trace. Summary panels retain the selected pair independently of the time picker; changing the interval changes the telemetry view, not which results occupy the baseline and candidate slots. Those slots change only when a new validated pair is explicitly published. Activity on a shared GPU is correlation until you establish which workload caused it.
+左侧面板展示显式选定的一组已完成对比结果，两者均已通过正确性检查。右侧折线图展示随时间采样的 GPU 利用率，较早采样点在左，较晚采样点在右；图中的圆点代表周期采样观测值，而非单个核函数的时间戳。将两种视图并排呈现有助于把实验结果与设备状态放在一起对照，但并不能直接证明因果关系。短暂的核函数完全可能落在两次采样间隔之间，因此一段空白或低利用率波形既不能替代基准计时器，也不能替代 Nsight Systems 时间线。汇总面板锁定展示当前选定的对比组，不受顶部时间选择器影响：调整时间范围只会改变右侧遥测图的时间窗口，不会替换基线和候选槽位中的结果；只有当新的一组通过校验的对比结果被显式发布时，这两个槽位才会更新。在共享 GPU 上观察到的并发活动仅构成相关性，必须核实归属后才能判定由哪个工作负载引起。
 
-The deployment's collection and query paths have different jobs. NVIDIA Data Center GPU Manager (DCGM) and node exporters expose sampled GPU/node telemetry. The course publisher validates selected result JSON and exposes benchmark gauges through Pushgateway. VMAgent scrapes those endpoints and writes the samples to VictoriaMetrics. Grafana uses its datasource to query the stored samples and displays the returned data in panels.
+这套监控部署中，指标采集链路与面板查询链路职责分明。NVIDIA 数据中心 GPU 管理器（DCGM）和节点导出器（node exporter）对外暴露采样的 GPU/节点遥测指标；课程发布工具校验选定的结果 JSON 后，通过 Pushgateway 暴露基准指标（gauge）。VMAgent 负责主动抓取上述两类端点，并将样本写入 VictoriaMetrics 存储。Grafana 再通过其数据源查询库中样本，渲染到各个面板上。
 
-![Collect metrics into storage, then query them for panels](reference/diagrams/tools-metrics-paths.svg)
+![先将指标采集入库，再查询渲染到面板](reference/diagrams/tools-metrics-paths.svg)
 
-In the collection path, blue arrows follow the samples; VMAgent initiates both scrapes. In the query path, green arrows distinguish the query request from the returned data. Both VictoriaMetrics boxes refer to the same storage system. Grafana does not scrape the GPUs or collect those results itself.
+在采集链路中，蓝色箭头代表样本数据的流向，两次抓取均由 VMAgent 主动发起；在查询链路中，绿色箭头区分发出的查询请求与返回的数据。上下两个 VictoriaMetrics 方框指向同一套底层存储系统。Grafana 本身既不直接抓取 GPU，也不负责采集实验结果。
 
-The existing Grafana datasource uses the Prometheus type and points at VictoriaMetrics' Prometheus-compatible API. The dashboard's symbolic `course-soperator-metrics` datasource is mapped during import to the discovered datasource. Keep its backend URL and credentials in the deployment's protected configuration. The shared Lab Guide owns discovery and setup; this lesson does not install or modify infrastructure.
+已有的 Grafana 数据源采用 Prometheus 类型，并指向 VictoriaMetrics 的 Prometheus 兼容 API。仪表盘定义中的逻辑名称 `course-soperator-metrics` 会在导入阶段映射至实际发现的数据源。其后端 URL 与访问凭据保存在部署项目的受保护配置中。共享的《实验指南》负责服务发现与环境搭建；本课不涉及安装或修改底层基础设施。
 
-In Grafana Explore, select that datasource, choose the exact workspace and workload, and query a published result:
+在 Grafana Explore 界面中，选择该数据源、指定准确的工作区与负载，即可查询已发布的实验结果：
 
 ```promql
 course_lab_resident_duration_seconds{
@@ -301,16 +280,16 @@ course_lab_resident_duration_seconds{
 } @ now()
 ```
 
-`profile` is the existing stored workload label; the runnable CLI is `--workload`. Result schemas and metric labels remain unchanged. `slot` selects the explicitly published baseline or candidate, not whichever job finished most recently. Inspect `case` labels when a lab contains several tensor sizes. Duration gauges use seconds, even when source JSON reports milliseconds.
+指标标签中的 `profile` 沿用已有的存储负载字段名，对应命令行中的 `--workload` 参数——结果数据结构与指标标签名均保持不变。`slot` 用于筛选显式发布的 `baseline` 或 `candidate` 槽位，而并非按时间挑出最近结束的任意作业。当某个实验包含多种张量尺寸时，还需检查 `case` 标签。所有耗时指标（gauge）统一以秒为单位存储，即便原始 JSON 中记录的是毫秒。
 
-For sampled utilization, use the discovered GPU label names and exact worker/GPU identity in the course dashboard:
+如需查看采样的 GPU 利用率，请在课程仪表盘中使用已发现的 GPU 标签名以及准确的工作节点/GPU 编号：
 
 ```promql
 DCGM_FI_DEV_GPU_UTIL{Hostname="YOUR_WORKER",gpu="0"}
 ```
 
-This metric is a percentage. Select the experiment's UTC start/end interval, check scrape resolution, and verify which workload owned the device. Missing samples are unknown, not zero. A datasource connection alone does not prove that the correct exporter, job, labels or result generation reached storage.
+该指标以百分比表示。查询时请选择实验对应的 UTC 起止时间区间，确认抓取采样周期，并核实该时段究竟是哪个工作负载在使用这张 GPU。样本缺失意味着状态未知，绝不等于利用率为零。仅仅能连通数据源，并不证明正确的导出器、目标作业、标签或预期发布代次已经成功入库。
 
 ### Mental model
 
-Exporters and publishers produce observations; VMAgent forwards them, VictoriaMetrics stores them, and Grafana queries them.
+导出器与发布器产出观测指标，VMAgent 负责抓取转发，VictoriaMetrics 负责持久存储，Grafana 负责按需查询与展示。

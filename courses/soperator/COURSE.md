@@ -1,242 +1,140 @@
-# Soperator: A Nebius Slurm cluster running on Kubernetes
+# Soperator：运行在 Kubernetes 上的 Nebius Slurm 集群
 
-Slurm schedules cluster jobs; Soperator maintains Slurm on Kubernetes. In six
-lessons, learn to request resources, choose batch or interactive execution, and
-follow a job from submission to logs and completion.
+Slurm 负责调度集群作业；Soperator 负责在 Kubernetes 上维护 Slurm。通过这六节课程，你将学会如何申请资源、选择批处理或交互式执行，并从提交作业开始，一路追踪到查看日志与作业完成。
 
-You need basic Linux shell knowledge and familiarity with CPUs and GPUs; Slurm
-and Kubernetes are introduced from first principles. Read in order, or use the
-lesson objectives to check your readiness. This prepares you for the GPU
-courses' Slurm labs.
+你需要具备基本的 Linux Shell 知识，并对 CPU 和 GPU 有基本了解；Slurm 和 Kubernetes 将从第一性原理出发进行介绍。你可以按顺序阅读，也可以用每课的学习目标来检查自己的掌握程度。本课程为你后续学习 GPU 课程中的 Slurm 实验做好准备。
 
-Worked examples and questions require no cluster access or setup. To run an
-example later, use an authorized cluster's login node and follow its partition,
-account and resource limits.
+文中的示例与练习题均不需要集群访问权限或环境搭建。若以后需要实际运行示例，请使用已获授权集群的登录节点（login node），并遵守该集群的分区（partition）、账户（account）和资源限制。
 
-## 1. Slurm turns resource requests into running work
+## 1. Slurm 将资源请求转化为运行中的工作
 
 ### Objective
 
-Explain what Slurm schedules and distinguish the login, controller and worker
-roles in the path from submitting a job to executing it.
+解释 Slurm 调度的对象是什么，并区分作业从提交到执行路径中的登录节点（login）、控制节点（controller）和工作节点（worker）各自的角色。
 
 ### How it works
 
-Slurm is an open-source workload manager developed and maintained by SchedMD.
-It gives applications access to cluster resources, starts and supervises their
-work, and queues requests when resources are busy. A **job** is a request to
-perform work under an allocation of resources and a time limit. Queuing lets
-many users share a cluster without manually choosing an unused machine.
+Slurm 是由 SchedMD 开发并维护的开源工作负载管理器。它为应用程序分配集群资源、启动并监督它们的运行，并在资源繁忙时对请求进行排队。**作业（job）**是指在一定的资源分配和时间限制下执行某项工作的请求。排队机制让多个用户可以共享同一个集群，而无需手动挑选空闲机器。
 
-The three roles have different responsibilities:
+三种角色承担着不同的职责：
 
-| Role | Responsibility |
+| 角色 | 职责 |
 | --- | --- |
-| Login node | Provides a shell for preparing files, submitting requests and inspecting results. It is not the place for a long training run. |
-| Controller | Runs `slurmctld`, the service that tracks resources and jobs and makes scheduling decisions. It does not execute the training workload. |
-| Worker, or compute node | Runs `slurmd`, which accepts assigned work. Its `slurmstepd` processes supervise job steps and their input/output. CPUs and GPUs here execute the application. |
+| 登录节点（Login node） | 提供用于准备文件、提交请求和查看结果的 Shell 环境。不应在此运行长时间训练任务。 |
+| 控制节点（Controller） | 运行 `slurmctld` 服务，负责追踪资源与作业状态并做出调度决策。它不执行训练工作负载本身。 |
+| 工作节点 / 计算节点（Worker / Compute node） | 运行 `slurmd` 守护进程，接收分配下来的工作。其拉起的 `slurmstepd` 进程负责监督作业步（job step）及其输入/输出。应用程序的 CPU 和 GPU 计算都在这里执行。 |
 
-A **partition** is a named collection of workers with scheduling rules, such as
-a maximum runtime or permitted users. Partitions may overlap. An **allocation**
-is the resources granted to a particular job; a partition is not itself a
-reservation for you.
+**分区（partition）**是一组带有特定调度规则（如最大运行时长或允许访问的用户）的工作节点集合，并拥有独立名称。不同分区之间可以存在节点重叠。**分配（allocation）**是指授予某个特定作业的资源；分区本身并不是为你个人独占的预留资源。
 
-For example, suppose two workers each provide one GPU. A request for one GPU
-on one node can fit on either eligible worker. A request for two GPUs on one
-node cannot fit merely because the cluster has two GPUs in total. The placement
-requirement matters as much as the total count.
+举个例子：假设集群中有两个工作节点，每个节点提供 1 张 GPU。一个“单节点 1 张 GPU”的请求可以调度到任意一个符合条件的工作节点上；但一个“单节点 2 张 GPU”的请求则无法满足——即便整个集群加起来一共有 2 张 GPU 也不行。放置要求（placement requirement）与总资源数量同等重要。
 
-Your client command contacts Slurm, the controller selects eligible resources,
-and the worker executes the assigned processes. The controller coordinates
-work; it is not a relay through which all application data and log bytes flow.
+你的客户端命令与 Slurm 通信，控制节点选择符合条件的资源，随后工作节点执行被分配的进程。控制节点只负责协调调度，所有应用数据和日志字节并不会经由控制节点中转。
 
 ### Practice
 
-A submitted job is waiting while its user can still type on the login node.
-Which component decides when it starts, and where will its application run?
+某个已提交的作业正处于等待状态，而提交该作业的用户仍然可以在登录节点上敲命令。是哪个组件决定该作业何时开始运行？它的应用程序最终又会在哪里运行？
 
-Answer: `slurmctld` decides when the allocation can be granted. The application
-runs on allocated workers, not in the login shell or controller process.
+答案：`slurmctld` 决定何时可以授予资源分配。应用程序将运行在被分配的工作节点（workers）上，而不是运行在登录 Shell 或控制节点进程中。
 
 ### Mental model
 
-The login node is your workbench, the controller assigns resources, and workers
-execute the application. A request must fit an eligible placement, not just a
-cluster-wide total.
+登录节点是你的工作台，控制节点负责分配资源，工作节点执行应用程序。资源请求必须满足具体节点上的有效放置约束，而不能只看全集群的资源总和。
 
-## 2. Soperator maintains Slurm inside Kubernetes
+## 2. Soperator 在 Kubernetes 内部维护 Slurm
 
 ### Objective
 
-Explain how Soperator's service roles and worker NodeSets relate to Kubernetes
-resources without confusing pod placement with Slurm job scheduling.
+解释 Soperator 的服务角色与工作节点集（NodeSet）如何与 Kubernetes 资源对应，并避免将 Kubernetes 的 Pod 调度与 Slurm 的作业调度混为一谈。
 
 ### How it works
 
-Soperator is Nebius's open-source Kubernetes operator for Slurm. An **operator**
-is a controller that continually compares declared configuration with running
-resources and reconciles differences. Kubernetes places containers on provisioned machines and manages their
-lifecycle; Nebius infrastructure supplies the underlying compute resources.
+Soperator 是 Nebius 开源的、面向 Slurm 的 Kubernetes Operator。**Operator（操作器）**是一种控制器，它持续对比声明式配置与实际运行中的资源，并自动调谐（reconcile）两者之间的差异。Kubernetes 负责将容器放置到已制备的机器上并管理其生命周期；Nebius 基础设施则提供底层的计算资源。
 
-A Kubernetes **node** is a host for containers. A **Pod** groups containers
-that run together on a node. In Soperator, a Slurm worker is represented by a
-worker Pod; it is not the same object as the underlying Kubernetes node. A
-Slurm job normally runs within an existing worker environment rather than
-creating a new Kubernetes Pod for each submitted job.
+Kubernetes **节点（node）**是运行容器的宿主机。**Pod** 将需要一起运行在同一节点上的容器组织在一起。在 Soperator 中，一个 Slurm 工作节点由一个 worker Pod 来表示，它并不等同于底层的 Kubernetes 节点。一个 Slurm 作业通常直接运行在已有的 worker Pod 环境中，而不会为每次提交的作业单独新建一个 Kubernetes Pod。
 
-The component names below follow Soperator 4.1.8, the release used by the course
-setup. A **custom resource** extends Kubernetes with a product-specific object.
-`SlurmCluster` declares the Slurm cluster. Its `spec.slurmNodes` configuration,
-represented by the `SlurmNodes` type in the source, describes service roles:
+下文的组件名称遵循本课程环境所用的 Soperator 4.1.8 版本。**自定义资源（custom resource）**用特定产品的对象类型扩展 Kubernetes API。`SlurmCluster` 声明了一个 Slurm 集群；它的 `spec.slurmNodes` 配置（在源码中由 `SlurmNodes` 类型表示）描述了各类服务角色：
 
-| SlurmNodes role | What it provides |
+| SlurmNodes 角色 | 提供的功能 |
 | --- | --- |
-| `controller` | The `slurmctld` service and its scheduling configuration/state. |
-| `login` | Secure Shell (SSH) access and Slurm client tools for users. |
-| `accounting` | When enabled, `slurmdbd` records job/resource history in a database. The database may be external or managed through the MariaDB integration. |
-| `rest` | When enabled, `slurmrestd` exposes Slurm's REST application programming interface over HTTP for software clients. Shell commands do not require this interface. |
-| `exporter` | When enabled, exposes Slurm metrics for monitoring. It is separate from the scheduler and the accounting database. |
+| `controller` | `slurmctld` 服务及其调度配置和状态。 |
+| `login` | 面向用户的安全外壳（SSH）访问入口和 Slurm 客户端工具。 |
+| `accounting` | 启用后，`slurmdbd` 将作业和资源历史记录写入数据库。该数据库可以是外部数据库，也可以通过 MariaDB 集成进行托管。 |
+| `rest` | 启用后，`slurmrestd` 通过 HTTP 暴露 Slurm 的 REST API 供软件客户端调用。常规 Shell 命令不需要此接口。 |
+| `exporter` | 启用后，暴露 Slurm 指标以供监控系统采集。它独立于调度器和记账数据库。 |
 
-A separate **NodeSet** custom resource describes a group of worker Pods,
-including their number, placement and container resources. Soperator manages
-those workers through Kubernetes StatefulSets, which maintain Pods with stable
-identities. Each worker runs `slurmd` and registers its configured capacity with
-Slurm. A NodeSet groups worker infrastructure; a Slurm partition groups workers
-for scheduling policy. They serve different purposes even when their memberships
-match.
+另一个独立的 **NodeSet** 自定义资源用于描述一组 worker Pod，包括它们的数量、放置策略和容器资源配额。Soperator 通过 Kubernetes StatefulSet 来管理这些工作节点，从而为每个 Pod 维持稳定的身份标识。每个 worker 运行 `slurmd`，并将其配置好的容量注册给 Slurm。NodeSet 用于按基础设施分组 worker；Slurm 分区（partition）用于按调度策略分组 worker——即便两者的节点成员完全一致，它们的职责也截然不同。
 
-The host's physical capacity, the worker container's resource budget and a
-job's Slurm allocation are three different quantities. Kubernetes needs room
-for system services and other containers, so the worker budget normally leaves
-some CPU and host memory reserved. A container CPU limit can throttle its work;
-a memory limit can cause an out-of-memory termination. Administrators must
-check both Slurm's advertised capacity and the effective worker limits when
-investigating a resource mismatch.
+宿主机的物理容量、worker 容器的资源预算以及某个作业的 Slurm 分配量是三个互不相同的量级。Kubernetes 需要为系统服务和其他容器留出空间，因此 worker 的容器预算通常会预留出一部分 CPU 和主机内存。容器的 CPU limit 可能会对作业产生节流（throttle），而内存 limit 可能导致容器因内存不足（OOM）被终止。管理员在排查资源不匹配问题时，必须同时检查 Slurm 对外通告的容量以及 worker 容器实际生效的限制。
 
-Supporting components make that environment usable. Shared storage supplies the
-**jail**, a common Linux filesystem mounted by the login, controller and worker
-Pods. Users see this environment in login sessions and jobs running on workers;
-the controller also accesses shared user information and Slurm configuration.
-The jail helps keep programs and libraries consistent; special paths such as `/tmp`
-and device/process mounts remain node-local. A populate-jail job initializes
-that filesystem. Persistent storage also holds configuration-dependent state.
-**MUNGE** authenticates Slurm messages between trusted components; it does not
-replace SSH access controls or a user's scheduling permissions.
+各类配套组件让这套环境真正可用。共享存储提供了 **jail**——一个同时挂载到登录节点、控制节点和工作节点 Pod 中的公共 Linux 文件系统。用户在登录会话和运行在工作节点上的作业中看到的都是这套环境；控制节点也会从中访问共享的用户信息和 Slurm 配置。jail 有助于保持程序和依赖库在全集群一致；而诸如 `/tmp` 以及设备/进程挂载点等特殊路径仍保持节点本地化。一个 `populate-jail` 任务负责初始化该文件系统。持久化存储同时保存依赖配置的状态信息。**MUNGE** 负责在受信任的 Slurm 组件之间对消息进行身份验证；它不能替代 SSH 访问控制或用户的调度权限。
 
-Health checks help detect unhealthy workers, which may be drained so new jobs
-avoid them. The optional Slurm exporter and NVIDIA Data Center GPU Manager
-(DCGM) telemetry provide different views: scheduler state and GPU measurements.
-Pod recovery does not by itself restore a training process's lost state; the
-application still needs checkpoints and an appropriate restart strategy.
+健康检查（health check）有助于发现异常工作节点；异常节点可能会被标记为 drained（排空），从而让新作业避开它们。可选的 Slurm exporter 和 NVIDIA 数据中心 GPU 管理器（DCGM）遥测提供的是不同维度的视角：前者反映调度器状态，后者反映 GPU 硬件指标。Pod 自动恢复本身并不能恢复训练进程丢失的状态；应用程序仍然需要检查点（checkpoint）和恰当的重启策略。
 
-There are therefore two scheduling decisions: Kubernetes places the worker
-Pods on hosts, then Slurm assigns application resources within eligible workers.
-A running Pod alone does not prove its Slurm worker is available for jobs.
+因此，这里存在两层调度决策：首先由 Kubernetes 将 worker Pod 放置到宿主机上，然后由 Slurm 在符合条件的 worker 内部为应用程序分配资源。仅仅看到 Pod 处于 Running 状态，并不能证明它对应的 Slurm worker 可供新作业调度。
 
 ### Practice
 
-A worker Pod is running, but Slurm marks its worker as drained. Should a user
-expect a new GPU job to start there?
+某个 worker Pod 正在运行，但 Slurm 将对应的工作节点标记为 drained。用户是否应该期待新的 GPU 作业能被调度到该节点启动？
 
-Answer: no. Kubernetes availability and Slurm eligibility are different states.
-Slurm excludes the drained worker from new allocations; the operator or
-administrator must investigate the reason.
+答案：不应该。Kubernetes 的可用性与 Slurm 的可调度资格是两种不同的状态。Slurm 会将处于 drained 状态的工作节点排除在新分配之外；必须由运维人员或管理员排查导致排空的原因。
 
 ### Mental model
 
-Soperator maintains the Slurm environment on Kubernetes. SlurmNodes configures
-services, NodeSets define workers, and Slurm schedules jobs on the resulting
-eligible resources.
+Soperator 在 Kubernetes 之上维护 Slurm 环境：SlurmNodes 配置集群服务，NodeSet 定义工作节点，而 Slurm 负责在最终符合条件的可用资源上调度作业。
 
-## 3. Describe the work before requesting resources
+## 3. 先描述工作负载，再申请资源
 
 ### Objective
 
-Distinguish jobs, steps and tasks, and calculate the resources requested by a
-small GPU job without confusing host memory with GPU memory.
+区分作业（job）、作业步（step）和任务（task），并能准确计算一个小型 GPU 作业所申请的资源，不将主机内存（host memory）与 GPU 显存（GPU memory）混淆。
 
 ### How it works
 
-A **job step** is an execution launched within a job allocation, usually with
-`srun`. A **task** is one process that Slurm launches for that step. A task can
-create threads or child processes; that does not automatically increase its
-allocation. For example, one job can run a preparation step, then a training
-step, reusing its allocated resources.
+**作业步（job step）**是在一个作业分配内部启动的一次执行，通常通过 `srun` 触发。**任务（task）**是 Slurm 为该作业步启动的一个进程。单个任务内部可以再创建线程或子进程，但这不会自动增大它获得的资源分配量。例如，一个作业可以先运行一个数据准备步，再运行一个训练步，全程复用同一份已分配的资源。
 
-Write down the process layout before choosing flags:
+在选择参数标志之前，先把进程布局写清楚：
 
-| Option | Meaning |
+| 选项 | 含义 |
 | --- | --- |
-| `--nodes=2` | Request two nodes. |
-| `--ntasks=2` | Request two Slurm tasks in total. |
-| `--ntasks-per-node=1` | Request one task on each selected node. Use totals that agree when specifying both task options. |
-| `--cpus-per-task=4` | Request four configured Slurm CPU resources for each task. |
-| `--gpus-per-node=1` | Request one GPU on each node. |
-| `--mem=16G` | Request 16 GiB of host memory per node, not GPU memory. |
-| `--time=00:10:00` | Set a ten-minute job time limit. |
-| `--partition=NAME` | Select an eligible partition. |
-| `--account=NAME` | Charge the job to an authorized Slurm account. |
+| `--nodes=2` | 申请 2 个节点。 |
+| `--ntasks=2` | 总共申请 2 个 Slurm 任务。 |
+| `--ntasks-per-node=1` | 在每个选定节点上申请 1 个任务。同时指定两个任务选项时，总数必须保持一致。 |
+| `--cpus-per-task=4` | 为每个任务申请 4 个已配置的 Slurm CPU 资源。 |
+| `--gpus-per-node=1` | 在每个节点上申请 1 张 GPU。 |
+| `--mem=16G` | 每个节点申请 16 GiB 的主机内存，而不是 GPU 显存。 |
+| `--time=00:10:00` | 将作业时间上限设为 10 分钟。 |
+| `--partition=NAME` | 选择一个有权限使用的分区。 |
+| `--account=NAME` | 将作业计费归属到已授权的 Slurm 账户。 |
 
-With two nodes, one task per node, four CPUs per task and one GPU per node,
-this request reserves two tasks, eight CPUs and two GPUs in total. With `--mem=16G`, each node must
-supply the requested host memory. These are illustrative requests, not universal
-CPU-to-GPU sizing recommendations. A Slurm CPU can represent a core or hardware
-thread depending on site configuration.
+在“2 节点、每节点 1 任务、每任务 4 CPU、每节点 1 GPU”的配置下，这次请求总共预留了 2 个任务、8 个 CPU 和 2 张 GPU。配合 `--mem=16G`，每个节点都必须提供所请求的 16 GiB 主机内存。这些数值仅用于说明，并非普适的 CPU 与 GPU 配比建议。根据站点配置的不同，一个 Slurm CPU 可能代表一个物理核，也可能代表一个硬件线程。
 
-Increase `--cpus-per-task` or `--mem` when a job needs more of the worker's
-available resources. These flags request a larger Slurm allocation; they do
-not enlarge the worker container's Kubernetes limits or the underlying machine.
-If the worker budget is configured too small, the administrator must correct
-that configuration before a larger job can use the host's remaining capacity.
+当作业需要更多可用的工作节点资源时，应调大 `--cpus-per-task` 或 `--mem`。这些参数申请的是更大的 Slurm 分配额，并不会扩大 worker 容器的 Kubernetes 资源上限或底层物理机容量。如果 worker 预算本身配得太小，必须先由管理员修正该配置，大型作业才能使用宿主机剩余的容量。
 
-GPU request options have different scopes. `--gpus-per-task=1` ties GPU count
-to tasks; `--gpus-per-node=1` ties it to nodes. The older generic-resource form
-`--gres=gpu:1` also requests GPUs per node. Use the site's supported form rather
-than stacking equivalent flags. Slurm's `--gpus*` options require the appropriate
-resource-selection configuration. GPU visibility and binding depend on the
-allocated resources and the site's isolation settings; do not overwrite
-`CUDA_VISIBLE_DEVICES` to reach unallocated GPUs.
+不同 GPU 申请选项的作用域各不相同：`--gpus-per-task=1` 将 GPU 数量与任务绑定；`--gpus-per-node=1` 将其与节点绑定；较旧的通用资源写法 `--gres=gpu:1` 同样按节点申请 GPU。请采用集群站点支持的写法，不要把等价的参数叠加混用。Slurm 的 `--gpus*` 系列选项需要站点启用相应的资源选择配置。GPU 的可见性与绑定取决于分配到的资源以及站点的隔离设置；切勿手动改写 `CUDA_VISIBLE_DEVICES` 企图访问未分配给你的 GPU。
 
-An administrator grants your login identity and Slurm account/partition access.
-A Linux group controls filesystem permissions; a Slurm account controls
-scheduling/accounting associations. They are not interchangeable. Keep code,
-inputs and the required software environment in locations available to workers.
-Slurm transfers the batch script, not all files it refers to. Soperator's shared
-jail helps with access, but a login node's local temporary file is still a poor
-place for a worker's required input.
+管理员会为你授予登录身份以及 Slurm 账户和分区的访问权限。Linux 用户组（group）控制文件系统权限，Slurm 账户（account）控制调度与记账关联——两者不可互换。请将代码、输入数据和所需软件环境存放在工作节点可访问的位置。Slurm 只会传递批处理脚本本身，而不会自动搬运脚本里引用的所有文件。Soperator 的共享 jail 有助于保证跨节点访问一致，但登录节点本地的临时文件依然不适合存放工作节点所需的输入数据。
 
 ### Practice
 
-A one-node job requests two tasks, three CPUs per task and one GPU per task.
-How many CPUs and GPUs does it need? Does raising `--mem` enlarge GPU memory?
+一个单节点作业申请了 2 个任务、每个任务 3 个 CPU 以及每个任务 1 张 GPU。它一共需要多少个 CPU 和多少张 GPU？调大 `--mem` 会增大 GPU 显存吗？
 
-Answer: six Slurm CPUs and two GPUs on that node. Raising `--mem` requests more
-host memory; it cannot enlarge a GPU's physical memory.
+答案：该节点上共需要 6 个 Slurm CPU 和 2 张 GPU。调大 `--mem` 申请的是更多主机内存（RAM），无法扩大 GPU 的物理显存。
 
 ### Mental model
 
-Describe processes first, then reserve their CPUs, GPUs, host memory and time.
-Resource counts and placement must agree, and requesting capacity does not
-parallelize the application automatically.
+先明确进程布局，再为其预留 CPU、GPU、主机内存和运行时长。资源数量与节点放置要求必须吻合，并且仅仅多申请资源并不会让应用程序自动实现并行化。
 
-## 4. Choose batch or interactive execution
+## 4. 选择批处理或交互式执行
 
 ### Objective
 
-Choose between `sbatch`, `salloc` and `srun`, and explain where commands execute
-and where their output is written.
+在 `sbatch`、`salloc` 和 `srun` 之间做出正确选择，并能说明命令在哪里执行以及输出被写入何处。
 
 ### How it works
 
-`sbatch` submits a script and returns a job ID once Slurm accepts it. Acceptance
-is not completion, and the job may wait in the queue. Slurm later runs one copy
-of the batch script on an allocated worker. An `srun` inside that script creates
-a step and launches its tasks.
+`sbatch` 用于提交一个脚本，一旦 Slurm 受理便立刻返回一个作业 ID。受理并不等于完成，作业可能会在队列中等待。随后 Slurm 会在某个被分配的工作节点上运行一份该批处理脚本的副本，而脚本内部的 `srun` 会创建一个作业步并启动其对应的任务。
 
-Consider this small example, saved as `job.sbatch` in a shared project directory.
-It requests one GPU and prints device information; it is not a performance test.
-The examples use an authorized default partition/account. If your site has no
-suitable default, add its supplied `--partition` and `--account` values.
+看下面这个保存为 `job.sbatch`、放在共享项目目录中的小型示例。它申请 1 张 GPU 并打印设备信息（并非性能测试）。示例中假设集群已配置默认授权的分区和账户；如果你所在站点没有合适的默认值，请补充其提供的 `--partition` 和 `--account` 参数。
 
 ```bash
 #!/bin/bash
@@ -253,26 +151,15 @@ set -euo pipefail
 srun bash -euc 'hostname; nvidia-smi --query-gpu=name,memory.total --format=csv'
 ```
 
-Save this script as `job.sbatch` in an existing private, worker-accessible
-working directory. Slurm writes its logs there before the job body starts.
+将该脚本以 `job.sbatch` 保存到一个已存在、私有且工作节点可访问的工作目录中。Slurm 会在作业主体启动之前就在该目录创建日志文件：
 
 ```bash
 sbatch job.sbatch
 ```
 
-`%x` becomes the job name and `%j` the job ID. For synthetic job ID `12345`,
-standard output is `device-check-12345.out` and standard error is
-`device-check-12345.err`. The batch working directory defaults to the
-submission directory; `--chdir` can select another worker-accessible directory.
-Without an explicit output path, Slurm normally writes `slurm-JOBID.out` in that
-working directory, which explains stray files after submitting from home.
-`#SBATCH` lines are Slurm directives: shell variables such as `$HOME` are not
-expanded there. Put directives before executable shell lines.
+其中 `%x` 会展开为作业名，`%j` 会展开为作业 ID。假设分配到的示例作业 ID 为 `12345`，标准输出文件就是 `device-check-12345.out`，标准错误文件就是 `device-check-12345.err`。批处理作业的工作目录默认是提交命令时所在的目录；也可以使用 `--chdir` 指定另一个工作节点可访问的目录。如果不显式指定输出路径，Slurm 通常会在工作目录写出 `slurm-JOBID.out`——这就是为什么从家目录提交作业后经常留下一堆散落日志文件的原因。`#SBATCH` 行是 Slurm 指令：Shell 变量（如 `$HOME`）不会在这些指令行中被展开。请务必把所有 `#SBATCH` 指令写在可执行 Shell 语句之前。
 
-For an interactive session, **allocation** and **execution** are separate steps.
-`salloc` waits for resources and starts a command or shell for the allocation.
-Its default shell normally stays on the submitting host; reserving a GPU has
-not moved that shell to a worker. `srun` launches the worker-side shell:
+对于交互式会话，**资源分配（allocation）**和**实际执行（execution）**是两个分离的步骤。`salloc` 等待资源就绪，并为该分配启动一条命令或一个 Shell。它的默认 Shell 通常仍然停留在提交命令的宿主机（登录节点）上——拿到 GPU 预留并不会自动把这个 Shell 迁移到工作节点。你必须使用 `srun` 来拉起工作节点侧的 Shell：
 
 ```bash
 salloc --nodes=1 --ntasks=1 --cpus-per-task=2 \
@@ -280,68 +167,42 @@ salloc --nodes=1 --ntasks=1 --cpus-per-task=2 \
 srun --ntasks=1 --pty bash
 hostname
 nvidia-smi
-exit  # Leave the worker shell.
-exit  # Leave the salloc shell and release the allocation.
+exit  # 退出工作节点 Shell。
+exit  # 退出 salloc Shell 并释放资源分配。
 ```
 
-Run these interactively in order, waiting for the allocation before starting
-the step. `--pty` supplies a pseudo-terminal for the worker shell. A standalone
-`srun` can also request an allocation and execute a command in one operation;
-it may wait for resources. In an existing allocation, it normally starts a step
-using that allocation. Interactive output returns to the terminal; batch output
-follows the configured files. Disconnecting from SSH is not a substitute for
-explicitly ending an interactive allocation.
+请按顺序交互执行以上命令，等待分配就绪后再启动作业步。`--pty` 为工作节点 Shell 提供一个伪终端。单独运行一条 `srun` 命令也可以在一次操作中同时请求分配并执行命令（资源忙时会等待）；如果已经处在现有的分配环境中，`srun` 则通常直接在该分配内启动一个作业步。交互式输出直接返回到终端，批处理输出则写入配置好的日志文件。直接断开 SSH 连接不能替代显式退出并释放交互式资源分配。
 
 ### Practice
 
-A user runs `salloc` successfully and then types `python train.py` at the
-resulting login-host prompt. Why is that a problem, and what changes the
-execution location?
+一位用户成功运行了 `salloc`，随后在返回的登录节点提示符下直接输入了 `python train.py`。这样做有什么问题？怎样才能改变程序的执行位置？
 
-Answer: a plain command runs in that shell on the login host. `srun python
-train.py` launches the application as a worker-side step, assuming the program
-and environment are available there. The allocation alone does not move it.
+答案：直接输入的普通命令仍会在登录节点的 Shell 上运行。应使用 `srun python train.py` 将应用程序作为工作节点侧的作业步启动（前提是程序和运行环境在工作节点上可用）。仅仅拿到 `salloc` 分配并不会把普通命令自动挪到工作节点去执行。
 
 ### Mental model
 
-`sbatch` schedules a script, `salloc` reserves resources for an interactive
-session, and `srun` launches tasks. Create log destinations before submission
-and distinguish an accepted request from finished work.
+`sbatch` 负责调度批处理脚本，`salloc` 负责为交互式会话预留资源，`srun` 负责真正拉起任务。提交前先确保日志目录存在，并且始终区分“请求已被受理”与“工作已经完成”。
 
-## 5. Count Slurm tasks and PyTorch workers separately
+## 5. 分开统计 Slurm 任务数与 PyTorch 工作进程数
 
 ### Objective
 
-Read a two-node PyTorch launch and calculate how many Slurm launcher tasks and
-GPU training processes it creates.
+读懂一个双节点 PyTorch 分布式启动脚本，并准确计算出它创建了多少个 Slurm 启动器任务（launcher task）和多少个 GPU 训练进程。
 
 ### How it works
 
-A distributed application coordinates multiple processes. A **rank** identifies
-one process within that application's group; **world size** is the group's
-process count. Slurm and the application's launcher can create different layers
-of processes, so their counts need not match.
+分布式应用程序需要协同多个进程。**rank** 标识该进程在应用进程组中的编号；**world size** 是整个进程组的进程总数。Slurm 和应用程序自带的启动器可能会分别创建不同层级的进程，因此它们的数量不一定相等。
 
-PyTorch's `torchrun` launches training workers and supplies their distributed
-environment. One common layout uses one Slurm task per node, with each task
-running a `torchrun` launcher that starts one child worker per local GPU.
+PyTorch 的 `torchrun` 负责拉起训练工作进程，并为它们注入分布式环境变量。一种常见的布局是：每个节点只启动 1 个 Slurm 任务，每个任务运行 1 个 `torchrun` 启动器，由它为本机每张 GPU 拉起 1 个子工作进程。
 
-For two nodes with eight allocated GPUs each, that layout has two Slurm tasks
-and sixteen training processes: two launchers times eight children. It needs
-the separate two-eight-GPU environment described in the GPU courses, not the
-two-one-GPU base cluster. This example explains launch mechanics, not network
-performance or a complete training program.
+对于“2 个节点、每节点分配 8 张 GPU”的场景，这种布局对应 2 个 Slurm 任务和 16 个训练进程（2 个启动器乘以每节点 8 个子进程）。该场景需要 GPU 课程中描述的“2 × 8 GPU”高级环境，而不是“2 × 1 GPU”的基础集群。本示例旨在说明启动机制，不涉及网络性能调优或完整训练程序。
 
-Read the following as the body of a batch script whose directives request
-`--nodes=2`, `--ntasks=2`, `--ntasks-per-node=1` and `--gpus-per-node=8`, plus
-appropriate per-launcher CPUs, host memory and time. The application `train.py`
-must already implement distributed training and select its local GPU correctly;
-this text course does not supply that application.
+请将以下代码视为一个批处理脚本的主体，其 `#SBATCH` 指令请求了 `--nodes=2`、`--ntasks=2`、`--ntasks-per-node=1` 和 `--gpus-per-node=8`，以及相匹配的每启动器 CPU、主机内存和时长。应用程序 `train.py` 本身必须已实现分布式训练并正确绑定本地 GPU（本文字课程不提供该程序）。
 
 ```bash
 mapfile -t hosts < <(scontrol show hostnames "$SLURM_JOB_NODELIST")
 export MASTER_ADDR="${hosts[0]}"
-export MASTER_PORT=29500  # Choose an available, site-permitted port.
+export MASTER_PORT=29500  # 选择一个可用且站点允许的端口。
 srun --ntasks=2 --ntasks-per-node=1 bash -euc '
   torchrun --nnodes=2 --nproc-per-node=8 \
     --node-rank="$SLURM_PROCID" \
@@ -350,76 +211,48 @@ srun --ntasks=2 --ntasks-per-node=1 bash -euc '
 '
 ```
 
-Both launchers contact the same first allocated host and port to establish the
-process group. That address must be reachable between the workers and the port
-must not collide with another job; it is not a public listener to expose on the
-internet. The single quotes let each launched shell expand its own
-`SLURM_PROCID`, giving launcher ranks zero and one. `scontrol show hostnames`
-expands Slurm's compressed node list into individual hostnames.
+两个启动器都连接到同一个首个分配节点地址和端口，以建立分布式进程组。该地址必须在工作节点之间互相可达，端口不能与其他作业冲突，且它不是供公网访问的监听端口。外层的单引号让每个被拉起的远端 Shell 各自展开属于自己的 `SLURM_PROCID`，从而分别获得节点编号 0 和 1。`scontrol show hostnames` 负责将 Slurm 压缩格式的节点列表展开为逐行的独立主机名。
 
-| Variable | Meaning in this layout |
+| 环境变量 | 在该布局中的含义 |
 | --- | --- |
-| `SLURM_JOB_ID` | The allocation's job ID. |
-| `SLURM_JOB_NODELIST` | The allocated Slurm node names. |
-| `SLURM_NTASKS` | Two Slurm launcher tasks, not sixteen training ranks. |
-| `SLURM_PROCID` | Each Slurm task's global index, used here as the launcher node rank. |
-| `RANK`, `LOCAL_RANK`, `WORLD_SIZE` | Set by `torchrun` for each child: its global index, local GPU/process index and sixteen-process group size. |
+| `SLURM_JOB_ID` | 当前资源分配的作业 ID。 |
+| `SLURM_JOB_NODELIST` | 被分配的 Slurm 节点名称列表。 |
+| `SLURM_NTASKS` | Slurm 启动器任务总数（此处为 2，而不是 16 个训练 rank）。 |
+| `SLURM_PROCID` | 每个 Slurm 任务的全局索引，此处被用作启动器的 `--node-rank`。 |
+| `RANK`、`LOCAL_RANK`、`WORLD_SIZE` | 由 `torchrun` 为每个子进程注入：分别为全局进程编号、本机 GPU/进程编号以及 16 进程组的总规模。 |
 
-A direct Slurm-per-GPU layout is also possible when the application supports
-that initialization path. Do not combine sixteen Slurm tasks with eight
-`torchrun` children per task: that would start 128 training processes and
-oversubscribe the intended sixteen GPUs. `torchrun` does not automatically
-translate every Slurm variable into a correct distributed setup.
+当应用程序支持直接由 Slurm 初始化时，也可以采用“每张 GPU 对应 1 个 Slurm 任务”的直启布局。但千万不要把 16 个 Slurm 任务与每个任务 8 个 `torchrun` 子进程混在一起用：那样会拉起 128 个训练进程，把原本预期的 16 张 GPU 严重超额订阅（oversubscribe）。`torchrun` 不会自动把所有 Slurm 环境变量翻译成正确的分布式配置。
 
 ### Practice
 
-A new cluster has four nodes with four GPUs each. Using one launcher per node
-and one child per GPU, what are the Slurm task count and training world size?
+一个新集群有 4 个节点，每个节点有 4 张 GPU。如果采用“每节点 1 个启动器、每张 GPU 1 个子进程”的布局，Slurm 任务数和训练的 world size 分别是多少？
 
-Answer: four Slurm tasks and sixteen training processes. Request the four-node
-allocation, launch one task on each node, and give each launcher four children.
-The total stays sixteen, but the placement and inter-node communication change.
+答案：4 个 Slurm 任务和 16 个训练进程（world size 为 16）。你需要申请 4 节点分配、在每个节点上启动 1 个任务，并给每个启动器配置 4 个子进程。尽管训练总进程数依然是 16，但节点放置方式和跨节点通信模式都发生了变化。
 
 ### Mental model
 
-Count launcher processes and training processes separately. Slurm provides the
-allocation and launcher placement; `torchrun` provides the child-worker ranks
-for the application.
+务必分开计数启动器进程和训练工作进程。Slurm 负责提供资源分配与启动器落点，`torchrun` 负责为应用程序拉起并编排子工作进程的 rank。
 
-## 6. Follow a job from queue to completion
+## 6. 从排队到完成全程追踪作业
 
 ### Objective
 
-Select the right command for pending, running and completed jobs, then combine
-scheduler records with application output before deciding what happened.
+针对排队中（pending）、运行中（running）和已结束（completed）的作业选用正确的查询命令，并在判断任务成败前，将调度器记录与应用程序自身输出结合起来核验。
 
 ### How it works
 
-Start with the question you need to answer. `sinfo` describes partitions and
-nodes; `squeue` describes current jobs. Use your own user filter and a small
-output format instead of repeatedly requesting the entire cluster state.
+先明确你要回答的问题。`sinfo` 描述分区和节点状态；`squeue` 描述当前队列中的作业。查询时请加上用户过滤和精简输出格式，不要反复拉取全集群的完整状态。
 
 ```bash
 sinfo -o '%P %a %l %D %t %G'
 squeue --me -o '%.18i %.12j %.10T %.10M %.6D %R'
 ```
 
-The `sinfo` columns show partition, availability, time limit, node count, node
-state and generic resources such as GPUs. A star beside a partition marks the
-default. In the `squeue` example, columns are job ID, name, state, elapsed time,
-node count and reason or allocated nodes. These are scheduler facts, not GPU
-utilization measurements.
+`sinfo` 的各列依次显示：分区名、可用性、时间上限、节点数、节点状态以及通用资源（如 GPU）。分区名旁带星号（`*`）表示默认分区。`squeue` 示例中的各列依次为：作业 ID、作业名、状态、已运行时长、节点数以及等待原因（或已分配节点列表）。注意，这些都是调度器事实，而不是 GPU 利用率监控数据。
 
-A pending job has not started. `Resources` indicates that the requested
-resources are currently unavailable; `Priority` means higher-priority jobs are
-ahead; `Dependency` means another condition must finish first. Inspect the
-request and reason before changing resource counts. A drained or down worker
-is an administrator investigation, not something a learner should force back
-into service.
+处于排队中（pending）的作业尚未开始运行：原因列显示 `Resources` 表示申请的资源当前不可用；`Priority` 表示前方有更高优先级的作业；`Dependency` 表示另一个前置依赖条件尚未满足。在急着修改资源请求数量之前，请先核对申请参数和等待原因。遇到 drained 或 down 状态的工作节点时，属于管理员排查范畴，学习者不应尝试强行将其恢复上线。
 
-Set `job_id` to the actual ID returned by your submission; `12345` below is a
-synthetic example. `scontrol show job` exposes details such as requested
-resources, working directory, output paths, state and reason:
+将下方命令中的 `job_id` 替换为你提交作业时返回的真实 ID（`12345` 为示例编号）。`scontrol show job` 可以展示详细信息，包括申请的资源、工作目录、输出日志路径、当前状态和原因：
 
 ```bash
 job_id=12345
@@ -427,70 +260,43 @@ scontrol show job "$job_id"
 squeue --steps --jobs="$job_id"
 ```
 
-For a running step, `sstat` can report sampled process-memory and CPU statistics
-when the site's accounting plugins collect them. `--allsteps` includes the job's
-running steps rather than silently selecting one:
+对于正在运行的作业步，如果站点启用了相应的记账插件，可以用 `sstat` 查看采样到的进程内存和 CPU 统计信息。加上 `--allsteps` 可以包含该作业的所有运行中作业步，避免默认只静默选取其中一个：
 
 ```bash
 sstat --jobs="$job_id" --allsteps \
   --format=JobID,AveCPU,MaxRSS
 ```
 
-**RSS** is resident set size, a process-memory measure. `MaxRSS` is not total
-GPU memory and is not a sum across ranks. Missing values can mean unavailable
-collection, an already-finished step or sampling that missed short work; they
-do not prove zero resource use. Follow the output path reported by `scontrol`.
-For the previous batch example, once the file exists:
+**RSS**（Resident Set Size，常驻内存集大小）衡量的是进程占用的主机内存。`MaxRSS` 既不是 GPU 总显存，也不是所有 rank 的内存总和。数值缺失可能意味着站点未开启采集、作业步已经结束，或者短任务被采样周期漏掉了——它并不代表零资源消耗。请沿着 `scontrol` 报告的输出路径查看日志；以上文的批处理示例为例，一旦日志文件生成即可查看：
 
 ```bash
 tail -n 40 "device-check-${job_id}.out"
 tail -n 40 "device-check-${job_id}.err"
 ```
 
-After a job leaves `squeue`, use `sacct` if persistent accounting is enabled.
-It reports both the allocation and its steps, including the batch script and
-numbered `srun` steps:
+作业离开 `squeue` 后，如果集群启用了持久化记账，可以使用 `sacct` 查询历史记录。它会同时列出作业分配记录以及其中的各个作业步（包括批处理脚本本身和带编号的 `srun` 步）：
 
 ```bash
 sacct --jobs="$job_id" \
   --format=JobID,JobName,State,ExitCode,Elapsed,AllocCPUS,MaxRSS
 ```
 
-`COMPLETED` means Slurm observed successful completion; `FAILED`, `TIMEOUT`,
-`OUT_OF_MEMORY` and `CANCELLED` require different explanations. `ExitCode`
-contains an exit status and signal separated by a colon; `0:0` means neither
-indicated failure. Inspect the step records as well as the batch row: a script
-that ignores a failed command may still exit successfully. Even a clean exit
-does not prove a correct model, valid output or improved performance. Check the
-application's own completion and correctness evidence. If accounting is disabled,
-retain logs and application artifacts; an empty history is not success.
+`COMPLETED` 表示 Slurm 观测到正常退出；而 `FAILED`、`TIMEOUT`、`OUT_OF_MEMORY` 和 `CANCELLED` 则各自对应不同的异常原因。`ExitCode` 由冒号分隔的退出码和终止信号组成，`0:0` 表示两者均未报错。务必同时检查每个作业步的记录和批处理主行：如果脚本忽略了某条失败命令的返回码，批处理主行依然可能显示 `COMPLETED`。即便退出码完全干净，也不能证明模型训练正确、产出有效或性能达标——必须独立核查应用程序自身的完成标志与正确性证据。如果集群未启用记账，请务必妥善保留日志和应用产出文件；记账历史为空绝不代表成功。
 
-To stop one of your own jobs, first verify its ID and identity with `scontrol`,
-then cancel that exact job:
+如需停止自己的某个作业，先用 `scontrol` 核对确认其 ID 与身份，再精确取消该作业：
 
 ```bash
 scancel "$job_id"
 ```
 
-Cancellation ends work; it is not a diagnostic read. Avoid user-wide cancellation
-when you mean one job. Likewise, launching another `srun` step into a busy
-allocation consumes resources and may wait; it is not passive monitoring.
-Use queue, accounting and log queries first. Avoid tight polling loops that
-unnecessarily load the controller.
+取消作业会直接终止运行中的工作，它不是诊断读取操作；当你只想停掉单个作业时，避免误用按用户全量取消。同样，向一个正忙的资源分配里再发一条 `srun` 会消耗资源且可能阻塞排队，它不是被动监控手段。请优先使用队列查询、记账查询和日志文件，并避免编写高频死循环轮询脚本给控制节点带来不必要负载。
 
 ### Practice
 
-A job disappears from `squeue`. Its batch row says `COMPLETED`, but an `srun`
-step says `FAILED` and the expected result is missing. Was the workload
-successful? State the next two things to inspect.
+一个作业从 `squeue` 中消失了。它的批处理主行显示 `COMPLETED`，但其中一个 `srun` 步显示 `FAILED`，并且预期结果文件缺失。这项工作算成功了吗？请指出接下来最应该检查的两件事。
 
-Answer: no success has been established. Inspect that step's exit code and the
-application error log; then correct the script's failure propagation before
-resubmitting. The controller's completion record cannot replace application
-correctness evidence.
+答案：尚未证实成功。接下来应先检查该失败作业步的退出码以及对应的应用程序错误日志；随后修正批处理脚本的错误传播机制再重新提交。控制器的完成记录永远不能替代应用程序自身的正确性证据。
 
 ### Mental model
 
-Use `sinfo` for capacity, `squeue` and `scontrol` for current state, `sstat` for
-available live step statistics, and `sacct` plus logs for history. Always match
-the evidence to the exact job and verify application success separately.
+用 `sinfo` 看集群容量，用 `squeue` 和 `scontrol` 看当前状态，用 `sstat` 看可用的实时步统计，用 `sacct` 加日志回溯历史。永远把证据精确对应到具体的作业 ID，并独立验证应用程序本身的正确性。

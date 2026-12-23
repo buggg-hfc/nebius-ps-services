@@ -1,26 +1,9 @@
-# Advanced Labs: Multi-GPUs Multi-Nodes communication optimization
+# 高级实验集：多卡与跨机通信优化
 
-Advanced Labs develops the ability to diagnose communication across GPUs,
-network adapters, collectives and complete training or inference workloads.
-Through guided comparisons and independent investigations, learn to quantify
-exposed communication costs and justify a change using correctness, measurements
-and traces.
+《高级实验集：多卡与跨机通信优化》致力于培养跨 GPU、跨网卡、跨集合通信原语乃至完整分布式训练与在线推理服务链路的通信诊断与优化能力。通过受控对比实验与自主探索分析，你将学会定量核算暴露在关键路径上的通信开销，并依托正确性校验、实测数据与时间线追踪为每一项改动提供严谨支撑。
 
-Read [GPU Performance Tools](../gpu-performance-tools/index.html) before practical work.
-For the full lab route, complete GPU Fundamentals, GPU Performance Optimization
-and the relevant training or inference foundations, or bring equivalent readiness
-to launch Slurm jobs, produce a correct unprofiled result and interpret its GPU timeline.
-For Fundamentals Lesson 12, enter at Lab 02, then run Lab 08 after Lab 02 passes;
-reading Fundamentals through that lesson supplies this assignment's concepts.
-This is a labs-only course: each guide contains its own explanation and practice.
+进入实操前，请先阅读[GPU 性能分析工具参考](../gpu-performance-tools/index.html)。如需修完完整实验路线，请先完成《GPU 基础架构与执行原理》、《GPU 性能优化工程》以及对应的分布式训练或推理基础课程，或已具备同等能力——能够自主提交 Slurm 作业、获得正确的无剖析基线结果并准确解读 GPU 执行时间线。如果你是从《GPU 基础架构与执行原理》第 12 课跳转而来，直接从 Lab 02 切入，待 Lab 02 全部校验通过后再运行 Lab 08 即可；阅读《GPU 基础架构与执行原理》至第 12 课已覆盖该专项任务所需的全部概念。本课程采用纯实验（labs-only）形态：每篇实验指南均自带原理说明与完整操作指引。
 
-Practice requires two eight-H100 workers, sixteen GPUs in total, with local
-NVLink/NVSwitch and inter-worker InfiniBand. Follow the shared
-[Lab Preparation](../lab-guide.html#lab-preparation) and read its completion
-summary. The single command prepares software; these labs qualify the fabric
-and workload. The full route begins
-with Lab 01 and qualifies placement and fabric in Labs 01–07. The Fundamentals
-assignment uses Lab 02's readiness checks before Lab 08. Bounded experiments support scoped decisions; they do not
-establish production convergence or large-model scaling.
+实验运行需要两台八卡 H100 工作节点（共计 16 张 GPU），具备机内 NVLink/NVSwitch 互联与跨节点 InfiniBand 网络。请先执行共享[实验准备（Lab Preparation）](../lab-guide.html#lab-preparation)并审阅完成摘要。单条准备命令负责安装与构建软件，而本实验集负责在实机上验证互联网络与工作负载表现。完整路线从 Lab 01 起步，并在 Lab 01–07 中依次验证 Rank 排布与互联网络；《GPU 基础架构与执行原理》的专项任务则先运行 Lab 02 就绪检查，再进入 Lab 08。这些受控边界实验用于支撑特定范围的工程判断，并不直接代表生产级模型收敛或超大规模集群扩展表现。
 
-For a tensor-reading refresher, use [PyTorch for GPU Performance Engineering](../pytorch-gpu-performance-engineering/index.html), a concise visual course with commented examples and no labs.
+如需快速复习张量运算心智模型，可参阅[面向 GPU 性能工程的 PyTorch 基础](../pytorch-gpu-performance-engineering/index.html)——这是一门配有图示与精简注释示例、无需实验集群的纯阅读课程。

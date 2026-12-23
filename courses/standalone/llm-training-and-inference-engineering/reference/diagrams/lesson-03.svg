@@ -1,18 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 300" role="img" aria-labelledby="fig-3-t fig-3-d" font-family="system-ui, sans-serif">
-<title id="fig-3-t">One layer updates the description of bank</title>
-<desc id="fig-3-d">Starting position. The token has the same learned embedding. Attention. Boat or teller supplies different context. Updated position. Later layers receive different descriptions.</desc>
+<title id="fig-3-t">单层计算更新“bank”的表示</title>
+<desc id="fig-3-d">初始位置：同一词元拥有相同的初始嵌入。注意力层：boat（小船）或 teller（柜员）提供不同的上下文。更新后位置：后续网络层接收到截然不同的语义表示。</desc>
 <rect x="4" y="6" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
-<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Starting position</text>
-<text x="15" y="52" font-size="17" fill="#24343d">The token has the same learned</text>
-<text x="15" y="73" font-size="17" fill="#24343d">embedding.</text>
+<text x="15" y="30" font-size="17" font-weight="650" fill="#193f45">初始位置</text>
+<text x="15" y="54" font-size="16" fill="#24343d">同一 Token 起始时具有</text>
+<text x="15" y="75" font-size="16" fill="#24343d">相同的初始嵌入。</text>
 <path d="M155 92 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
 <rect x="4" y="108" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
-<text x="15" y="132" font-size="18" font-weight="650" fill="#193f45">Attention</text>
-<text x="15" y="154" font-size="17" fill="#24343d">Boat or teller supplies</text>
-<text x="15" y="175" font-size="17" fill="#24343d">different context.</text>
+<text x="15" y="132" font-size="17" font-weight="650" fill="#193f45">注意力混合</text>
+<text x="15" y="156" font-size="16" fill="#24343d">前文 boat 或 teller 注入</text>
+<text x="15" y="177" font-size="16" fill="#24343d">截然不同的上下文线索。</text>
 <path d="M155 194 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
 <rect x="4" y="210" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
-<text x="15" y="234" font-size="18" font-weight="650" fill="#193f45">Updated position</text>
-<text x="15" y="256" font-size="17" fill="#24343d">Later layers receive different</text>
-<text x="15" y="277" font-size="17" fill="#24343d">descriptions.</text>
+<text x="15" y="234" font-size="17" font-weight="650" fill="#193f45">更新后的位置表示</text>
+<text x="15" y="258" font-size="16" fill="#24343d">后续各层因此接收到</text>
+<text x="15" y="279" font-size="16" fill="#24343d">彼此不同的语义描述。</text>
 </svg>

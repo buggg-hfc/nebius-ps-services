@@ -1,29 +1,29 @@
-# Versions and environment
+# 版本与运行环境
 
-## Completed prepared-environment runs
+## 已完成的预置环境验证运行
 
-All 34 practical labs completed both `small` and `large` profiles (68 verified exports) on the prepared NVIDIA H200 cluster. See [lab results](reference/lab-results/) and the [catalog validation record](../docs/profiling-validation.md) for evidence scope and limitations.
+全部 34 个实操实验均已在预置的 NVIDIA H200 集群上完整跑通 `small` 与 `large` 两档配置（共计 68 份已验证导出结果）。有关证据范围与局限说明，请参阅[实验结果记录](reference/lab-results/)以及[课程目录验证记录](../docs/profiling-validation.md)。
 
-Recorded framework environments include PyTorch `2.14.0+cu130` with CUDA `13.0` and `2.13.0a0+8145d630e8.nv26.06` with CUDA `13.3`. Vendor engines retain their separate prepared environments. Allocation GPU counts do not establish the number of active ranks; use each lab's launch and result records.
+记录到的框架运行环境包括搭载 CUDA `13.0` 的 PyTorch `2.14.0+cu130` 以及搭载 CUDA `13.3` 的 `2.13.0a0+8145d630e8.nv26.06`。各大厂商引擎均保留各自独立的预置运行环境。作业申请的 GPU 总数并不直接等于实际参与计算的 Rank 数量，请以各实验的启动参数与结果记录为准。
 
-The observed profiler CLI/viewer pairs were Nsight Systems `2026.4.1` and Nsight Compute `2026.2.1`; the scheduler reported Slurm `25.11.3`. These runs qualify the recorded experiments in their prepared environments. They do not establish a clean installation, every optional extension, or performance on H100.
+实测使用的剖析器命令行/可视化查看器组合为 Nsight Systems `2026.4.1` 与 Nsight Compute `2026.2.1`；作业调度器报告为 Slurm `25.11.3`。上述运行仅验证了预置环境中的既定实验，并不代表全新空白安装验证、全部可选扩展功能，亦不等同于 H100 上的实测性能。
 
-## H100 target and installation candidates
+## H100 目标环境与候选安装组件
 
-The following targets and pending checks describe the H100 teaching environment. Keep them separate from the completed H200 evidence above.
+下表列出了 H100 教学目标环境及待验证项目，请将其与上述已完成的 H200 实测证据严格区分。
 
-| Environment | Qualification candidate | Identity and boundary |
+| 运行环境 | 待验证候选规格 | 版本标识与适用边界 |
 | --- | --- | --- |
-| Course PyTorch | requirements.txt | Separate shared virtual environment for the mechanics labs; record resolved packages. |
-| Nsight Systems / Compute | Cluster-managed CLI/viewer pair | Record matching tool and viewer versions and qualify both-worker counter permissions; completed campaign versions remain above. |
-| NIXLBench |v1.4.1 | Commit 778edd1d1a50936b12c264879e12ef465e629002; UCX 1.22.0 isolated from Dynamo. |
-| Megatron Bridge |tag v0.6.0 | Commit 51885cf132b2814188b6855c25a8588254274c2a; tag declares package 0.6.1 plus source suffix. Python 3.12 and the isolated pinned Bridge runtime are prepared for its selected labs; ABI and execution still need qualification. |
-| Dynamo |1.4.2 | Source 2ecbdfdf192c69c02c6d21e931d20d3b4a0bb64a; vLLM 0.26.0, Torch 2.11 / CUDA 13. Joint NIXL/NIXL-EP 1.3.2 cu13 build from de8115ca97d3f8fb63a4988e9b4d4a038b2e0f72 against the prepared runtime UCX/RDMA stack; SM90. |
-| AIPerf |0.12.0 | Source `be53bf2953d30e46c500e6a80fc1f8b6f84bc718`; separate environment, emitted schema checked. |
-| Serving model |Qwen/Qwen3-8B BF16 | Revision `b968826d9c46dd6066d109eabc6255188de91218`; fixed tokenizer and weights. |
+| 课程 PyTorch | `requirements.txt` | 供机制拆解实验使用的独立共享虚拟环境；需记录实际解析安装的依赖包版本。 |
+| Nsight Systems / Compute | 集群托管命令行/查看器组合 | 记录匹配的命令行与查看器版本，并验证两台工作节点的硬件计数器采集权限；已完成验证的版本见上文。 |
+| NIXLBench | `v1.4.1` | Commit `778edd1d1a50936b12c264879e12ef465e629002`；配备与 Dynamo 相互隔离的 UCX `1.22.0`。 |
+| Megatron Bridge | Tag `v0.6.0` | Commit `51885cf132b2814188b6855c25a8588254274c2a`；该 Tag 声明的包版本为 `0.6.1` 加源码后缀。已为对应实验准备好 Python 3.12 及独立锁定的 Bridge 运行时，但 ABI 兼容性与实机执行仍待验证。 |
+| Dynamo | `1.4.2` | 源码 `2ecbdfdf192c69c02c6d21e931d20d3b4a0bb64a`；vLLM `0.26.0`、Torch `2.11` / CUDA `13`。基于 `de8115ca97d3f8fb63a4988e9b4d4a038b2e0f72` 面向预置运行时 UCX/RDMA 协议栈联合构建的 NIXL/NIXL-EP `1.3.2` cu13；目标架构 SM90。 |
+| AIPerf | `0.12.0` | 源码 `be53bf2953d30e46c500e6a80fc1f8b6f84bc718`；独立运行环境，已核验输出 Schema。 |
+| 推理服务模型 | `Qwen/Qwen3-8B` BF16 | 版本 `b968826d9c46dd6066d109eabc6255188de91218`；锁定分词器与模型权重。 |
 
-Use the [Lab Guide](../lab-guide.html#lab-preparation) to prepare all available lab software with one command, including fabric tools, NCCL Tests, model dependencies and optional container exercises. Exact source pins reduce drift; they do not prove that the native dependencies or GPU/network runtime work together. Retain the resolved dependency inventory, actual package versions, driver, CUDA, NCCL, UCX, topology and binary hashes privately after qualification. Retain the resolved native package inventory for a delivered runtime and immutable image digests for prepared container variants.
+请通过[实验指南](../lab-guide.html#lab-preparation)使用单条命令准备好所有可用实验软件，包括互联测试工具、NCCL Tests、模型依赖及可选容器练习。精确锁定源码版本能够减少漂移，但并不自动证明原生依赖与 GPU/网络运行时已能协同工作。通过实机验证后，请私有留存解析后的依赖清单、实际软件包版本、驱动、CUDA、NCCL、UCX、拓扑结构及二进制哈希值；对于交付的原生运行时需留存完整原生包清单，对于容器变体则需留存不可变镜像摘要。
 
-A Bridge tag name is not its distribution version. The pinned source and editable Megatron-Core submodule are the authority. Its reduced dense-workload dependency selection needs qualification for each new target; do not assert that a generic empty Python environment is equivalent to NVIDIA's prepared training stack.
+需要特别注意，Bridge 的 Git Tag 名称并非其分发版本号，锁定的源码提交及可编辑安装的 Megatron-Core 子模块才是唯一权威依据。其面向稠密模型工作负载精简过的依赖集合在每个新目标环境中都需重新验证；切勿宣称一个普通的空白 Python 环境等价于 NVIDIA 预置的训练软件栈。
 
-Validate 16-GPU topology and vendor smoke runs before using their measured comparisons. Systems captures add overhead. Compute replay is restricted to isolated local kernels, not live distributed collectives. The two one-GPU TCP workers cannot qualify this platform's NVLink/NVSwitch or InfiniBand behavior.
+在使用实测对比结果之前，务必先完成 16 卡拓扑验证与厂商组件冒烟运行。Nsight Systems 采集会带来额外运行时开销；Nsight Compute 核函数重放仅限用于孤立的本地核函数，严禁用于运行中的分布式集合通信。用于基础课程的两台单卡 TCP 节点无法验证本平台的 NVLink/NVSwitch 或 InfiniBand 行为。

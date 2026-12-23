@@ -1,38 +1,38 @@
 <svg viewBox="0 0 1100 470" role="img" aria-labelledby="13_collective_overlap-detail-serialized-versus-overlapped-two-node-work-overlap-title 13_collective_overlap-detail-serialized-versus-overlapped-two-node-work-overlap-desc">
-<title id="13_collective_overlap-detail-serialized-versus-overlapped-two-node-work-overlap-title">Serialized versus overlapped two-node work</title>
-<desc id="13_collective_overlap-detail-serialized-versus-overlapped-two-node-work-overlap-desc">The serialized case places communication and independent compute one after the other on the critical path. The overlap case starts them together on separate timeline rows and joins after both complete, leaving only communication beyond the compute interval exposed.</desc>
+<title id="13_collective_overlap-detail-serialized-versus-overlapped-two-node-work-overlap-title">双节点串行与重叠执行对比</title>
+<desc id="13_collective_overlap-detail-serialized-versus-overlapped-two-node-work-overlap-desc">串行方案将集合通信与独立计算一前一后排在关键路径上。重叠候选方案在两条独立时间线轨上同时发起两者，待双方均完成后汇合，从而仅使超出计算区间的通信尾段暴露在关键路径上。</desc>
 <defs>
 <marker id="13_collective_overlap-detail-serialized-versus-overlapped-two-node-work-overlap-arr" markerWidth="8" markerHeight="8" refX="7" refY="4" viewBox="0 0 8 8" markerUnits="userSpaceOnUse" orient="auto">
 <path d="M0,0 L0,8 L8,4 z" fill="#245880"/>
 </marker>
 </defs>
 <g font-weight="700">
-<text x="25" y="70">serialized</text>
-<text x="25" y="255">overlap candidate</text>
-<text x="135" y="318" class="diagram-label">comm</text>
-<text x="135" y="390" class="diagram-label">compute</text>
+<text x="25" y="70">串行基线</text>
+<text x="25" y="255">重叠候选方案</text>
+<text x="135" y="318" class="diagram-label">通信</text>
+<text x="135" y="390" class="diagram-label">计算</text>
 </g>
 <g text-anchor="middle">
 <rect x="210" y="35" width="340" height="70" rx="8" fill="#e0edfa" stroke="#245880"/>
-<text x="380" y="65" font-weight="700">all-reduce</text>
-<text x="380" y="91" class="diagram-label">fully exposed</text>
+<text x="380" y="65" font-weight="700">All-Reduce 集合通信</text>
+<text x="380" y="91" class="diagram-label">完全暴露在关键路径</text>
 <rect x="550" y="35" width="360" height="70" rx="8" fill="#e0f0e6" stroke="#206757"/>
-<text x="730" y="65" font-weight="700">independent GEMM</text>
-<text x="730" y="91" class="diagram-label">starts only after collective</text>
+<text x="730" y="65" font-weight="700">独立 GEMM 计算</text>
+<text x="730" y="91" class="diagram-label">须待集合通信完成后才启动</text>
 <rect x="210" y="280" width="430" height="70" rx="8" fill="#e0edfa" stroke="#245880"/>
-<text x="425" y="310" font-weight="700">asynchronous all-reduce</text>
-<text x="425" y="336" class="diagram-label">communication path</text>
+<text x="425" y="310" font-weight="700">异步 All-Reduce 集合通信</text>
+<text x="425" y="336" class="diagram-label">通信执行流</text>
 <rect x="210" y="352" width="330" height="70" rx="8" fill="#e0f0e6" stroke="#206757"/>
-<text x="375" y="382" font-weight="700">independent GEMM</text>
-<text x="375" y="408" class="diagram-label">compute path</text>
+<text x="375" y="382" font-weight="700">独立 GEMM 计算</text>
+<text x="375" y="408" class="diagram-label">计算执行流</text>
 </g>
 <line x1="640" y1="270" x2="640" y2="430" stroke="#86500e" stroke-width="4"/>
 <path d="M640 350 H760" fill="none" stroke="#245880" stroke-width="3" marker-end="url(#13_collective_overlap-detail-serialized-versus-overlapped-two-node-work-overlap-arr)"/>
-<text x="700" y="335" text-anchor="middle" class="diagram-label">join</text>
+<text x="700" y="335" text-anchor="middle" class="diagram-label">汇合同步</text>
 <rect x="760" y="300" width="250" height="100" rx="10" fill="#fff7e7" stroke="#86500e"/>
-<text x="885" y="332" text-anchor="middle" font-weight="700">consume reduced data</text>
-<text x="885" y="361" text-anchor="middle" class="diagram-label">only after both dependencies</text>
-<text x="885" y="384" text-anchor="middle" class="diagram-label">have completed</text>
+<text x="885" y="332" text-anchor="middle" font-weight="700">消费归约后数据</text>
+<text x="885" y="361" text-anchor="middle" class="diagram-label">必须等待两条依赖路径</text>
+<text x="885" y="384" text-anchor="middle" class="diagram-label">全部执行完成后才继续</text>
 <path d="M540 422 V445 H640 V430" fill="none" stroke="#245880" stroke-width="3" marker-end="url(#13_collective_overlap-detail-serialized-versus-overlapped-two-node-work-overlap-arr)"/>
-<text x="695" y="445" class="diagram-label">consumer waits for the collective tail</text>
+<text x="695" y="445" class="diagram-label">消费方等待集合通信暴露尾段</text>
 </svg>

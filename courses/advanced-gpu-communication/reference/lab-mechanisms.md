@@ -1,41 +1,23 @@
-# Choose evidence at the right boundary
+# 在正确的边界上选取性能证据
 
-A topology map identifies possible paths. A vendor transfer test measures an exercised path. A collective combines transfer and coordination across a group. A training step or inference request adds computation, scheduling and dependencies. Explain each result at the boundary actually measured.
+拓扑图仅标明可能存在的物理通路；厂商传输基准测量的是某条被实际驱动的通路；集合通信在传输之上叠加了跨进程组协调；完整的训练步长或推理请求则进一步引入计算、调度与前后依赖。务必在真正被测量到的系统边界内解释每一份实测结果。
 
-Lab 06 measures directed pairwise NVLink paths, not concurrent switch saturation. Labs 07 and 27 separate RDMA bandwidth from completion latency. Labs 08–14 identify collective ordering and overlap. Labs 15–25 connect communication to model state and outputs. Labs 26–34 connect small-message latency, adapter choice and current NVIDIA runtimes to training throughput and serving objectives.
+Lab 06 测量的是成对有向 NVLink 路径，而非多卡并发打满 NVSwitch 交换芯片；Lab 07 与 Lab 27 将 RDMA 带宽与完成延迟清晰拆分；Lab 08–14 剖析集合通信排序与计算通信重叠；Lab 15–25 将通信行为与模型状态及输出正确性关联起来；Lab 26–34 则将小消息延迟、网卡选路与前沿 NVIDIA 运行时与训练吞吐及在线服务目标紧密衔接。
 
-Use Nsight Systems for CPU gaps, CUDA work, NCCL activity and NVTX phases. PyTorch traces attribute work to framework operations and input shapes; memory profiling records tensor allocations and deallocations during collection. Lab 14 reuses preallocated tensors, so its trace may contain no allocation events. Nsight Compute investigates a selected local kernel's memory traffic, occupancy and stalls; replaying a collective while its peers run normally can hang or distort the experiment. Grafana compares authoritative measured summaries and correlates the job window with device and node activity.
+使用 Nsight Systems 分析 CPU 调度空档、CUDA 核函数执行、NCCL 集合通信活动与 NVTX 阶段划分。PyTorch 追踪可将工作归因到框架算子与输入形状；显存剖析记录采集窗口内的张量分配与释放——由于 Lab 14 复用了预分配张量，其追踪中可能完全不出现新的显存分配事件。Nsight Compute 仅用于深入排查单个本地核函数的显存流量、占用率与停顿原因；在其他对等 Rank 正常推进时对集合通信核函数执行 Compute 重放，极易引发死锁挂起或扭曲实验结果。Grafana 则用于横向对比权威的汇总实测指标，并将作业时间窗与设备及节点级遥测关联起来。
 
-For every independent investigation, predict an observable change before running. Keep useful work and correctness fixed, select one control, repeat clean timings, and inspect diagnostic traces separately. Explain a failed hypothesis rather than searching only for a speedup.
+在每次独立探索实验前，请先明确写下预期的可观测变化：锁定有效工作量与正确性口径，只变更单一控制变量，重复执行无插桩计时，再单独采集诊断追踪。当假设被证伪时，深入解释其原因远比盲目追逐加速更有价值。
 
-## Read distributed evidence
+## 解读分布式实测证据
 
-- Readiness Labs 03–04 must retain two participating ranks on distinct workers
-  and pass their NCCL checks. Lab 01's topology check does not benchmark the
-  prepared native fabric tools.
-- Lab 06 measures directed peer paths, not simultaneous switch saturation.
-  Keep bandwidth and latency populations separate: GB/s uses decimal bytes,
-  GiB uses powers of 1024, and a request p99 is not a token-interval p99.
-- Match Grafana's worker/local-GPU selectors to the private allocation record.
-  A short run can fall between telemetry samples. Inspect reports from both
-  workers rather than treating low sampled activity as idle kernels.
-- Lab 19 checks gradients against BF16 bucket magnitudes with rank-wide
-  agreement. Its Compute companion isolates one local backward kernel without
-  collectives; Systems explains the distributed schedule.
-- Bridge training keeps seeded input and its sequential dataloader fixed.
-  NIXL evidence needs both launcher and native binary identities; the launcher
-  alone may be a library-path wrapper.
+- 就绪检查 Lab 03–04 必须保持 2 个参与 Rank 分布在两台不同工作节点上，并通过全部 NCCL 校验。Lab 01 的拓扑检查并不会对预置原生互联测试工具执行带宽压测。
+- Lab 06 测量的是有向点对点路径，而非全卡并发打满交换芯片。请严格区分带宽与延迟口径：`GB/s` 采用十进制字节（`10^9`），`GiB` 采用 `1024` 幂次，且单请求 p99 延迟并不等同于单 Token 间隔 p99 延迟。
+- 将 Grafana 中的工作节点与本地 GPU 选择器与私有作业分配记录一一对应。极短的作业可能恰好落在两次遥测采样间隔之间，因此应同时检查两台节点的运行报告，切勿仅凭低采样活跃度就断定核函数处于空闲状态。
+- Lab 19 依据 BF16 梯度桶量级核验梯度并要求全 Rank 一致性。其配套 Nsight Compute 作业隔离剖析单个不含集合通信的本地反向核函数，而分布式排程则交由 Nsight Systems 解释。
+- Megatron Bridge 训练保持固定随机种子输入与顺序数据加载器不变。NIXL 实测证据必须同时记录启动封装脚本与底层原生二进制的标识，因为启动脚本本身可能只是设置动态库路径的包装层。
 
-## Interpret Dynamo comparisons
+## 解读 Dynamo 推理服务对比
 
-Keep the supplied batch-invariance, attention, RMSNorm and compiler settings
-fixed across policies. Labs 32–33 require matching outputs. Lab 34 instead
-requires identical transmitted requests and verified generated-token work;
-answer text can differ and zero goodput can be valid.
+在对比不同策略时，务必锁定提供的批处理不变性、注意力后端、RMSNorm 与编译器配置。Lab 32–33 要求严格等价的输出结果；而 Lab 34 锁定的是发送请求与服务端确认的生成 Token 工作量，允许生成文本不同，且零有效吞吐（Zero Goodput）同样可能是合法有效结论。
 
-Readiness includes worker health and frontend model discovery. For profiling,
-both workers must acknowledge collection and produce nonempty reports before
-shutdown. Inspect request-phase GPU activity and warnings in each report.
-Labs 32–33 retain private request/cohort timestamps; correlate them with server
-traces only after checking clock alignment. Keep instrumented timings separate
-from clean comparisons.
+服务就绪检查必须同时涵盖工作节点健康度与前端模型发现状态。执行性能剖析时，两台工作节点必须在服务关闭前均确认完成采集并产出非空报告；请逐份检视各报告中请求阶段的 GPU 活动与告警信息。Lab 32–33 在私有目录留存了请求与批次时间戳，须先核对跨节点时钟同步状态，再将其与服务端追踪对齐。务必将带插桩剖析的耗时与无插桩干净对比数据彻底分开。

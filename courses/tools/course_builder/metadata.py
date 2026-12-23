@@ -311,8 +311,8 @@ def lab_course_metadata(course: Path, metadata: dict) -> dict:
         )
     if (
         metadata["slug"] != "advanced-gpu-communication"
-        or metadata["title"]
-        != "Advanced Labs: Multi-GPUs Multi-Nodes communication optimization"
+        or not isinstance(metadata["title"], str)
+        or not metadata["title"].strip()
     ):
         raise ValueError("invalid advanced laboratory identity")
     if (
@@ -401,7 +401,8 @@ def text_course_metadata(metadata: dict) -> dict:
     if (
         metadata["slug"] != "soperator"
         or metadata["profile"] != "text-only"
-        or metadata["title"] != TEXT_TITLE
+        or not isinstance(metadata["title"], str)
+        or not metadata["title"].strip()
     ):
         raise ValueError("text-only metadata must declare the Soperator identity")
     if (
@@ -430,7 +431,8 @@ def text_course_metadata(metadata: dict) -> dict:
 def reference_course_metadata(metadata: dict) -> dict:
     expected = {"slug", "title", "profile", "estimated_guided_hours", "lessons", "visual_manifest"}
     if (set(metadata) != expected or metadata["slug"] != "gpu-performance-tools"
-        or metadata["title"] != "GPU Performance Tools" or metadata["profile"] != "reference-only"
+        or not isinstance(metadata["title"], str) or not metadata["title"].strip()
+        or metadata["profile"] != "reference-only"
         or metadata["estimated_guided_hours"] != 1 or metadata["visual_manifest"] != "reference/visual-manifest.json"):
         raise ValueError("invalid performance tools reference metadata")
     lessons = metadata["lessons"]

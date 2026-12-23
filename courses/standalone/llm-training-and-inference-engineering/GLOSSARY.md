@@ -1,321 +1,321 @@
-# Glossary
+# 术语表
 
-- **Activation** — A temporary value computed from an input inside the model. An activation function changes how a layer responds to combinations of features.
-- **Activation checkpointing** — Keeping selected intermediate values and recomputing others during the backward pass to save memory.
-- **Active-active** — A deployment in which multiple locations serve traffic under normal conditions.
-- **Active-passive** — A deployment in which a standby takes over from the location normally serving traffic.
-- **Adam** — Adaptive moment estimation. An optimizer that maintains running estimates from gradients to guide weight updates.
-- **Adapter** — A small set of learned parameters used with a base model to adjust its behavior.
-- **Admission control** — The policy deciding which waiting requests can enter active execution.
-- **Adversarial diffusion distillation** — Training a fast generator with teacher guidance and a discriminator that judges realism.
-- **Agent** — An application that can use model decisions and tool results across multiple steps to complete a task.
-- **AI-native application** — An application whose main capability depends on artificial intelligence, such as generating answers from notices.
-- **ALiBi** — Attention with Linear Biases. A positional method that adjusts attention scores according to distance.
-- **All-reduce** — A collective operation that combines values from several devices and returns the combined result to each.
-- **API** — Application programming interface. The contract by which one program asks another to perform work.
-- **Arithmetic intensity** — The arithmetic performed per byte moved across a specified memory boundary.
-- **ASR** — Automatic speech recognition. A system that converts speech into text.
-- **Asymmetric quantization** — A conversion that can shift the representable range to suit values concentrated on one side of zero.
-- **Attention** — An operation that uses queries and keys to determine how strongly to mix information carried by values.
-- **Attention head** — One learned attention calculation within a layer. Several heads can capture different relationships.
-- **Autoregressive generation** — Producing a sequence one piece at a time, conditioning each new choice on the preceding pieces.
-- **Autoscaling** — Changing the amount of serving capacity in response to demand.
-- **Autoscaling window** — The period of observations a controller uses to make a scaling decision.
-- **AWQ** — Activation-aware Weight Quantization. A weight quantizer that observes activation patterns to protect important contributions.
-- **Backward pass** — The computation that traces a loss back through the model to calculate gradients. Also called backpropagation.
-- **Bandwidth** — The amount of data a path can move per unit of time.
-- **Baseline** — A known result used as the comparison point for a proposed change.
-- **Batch** — A group of examples or token positions processed together.
-- **Beam search** — Keeping several promising partial sequences as candidates during generation.
-- **BERT** — Bidirectional Encoder Representations from Transformers. An encoder that can use surrounding context on both sides of a token.
-- **BF16** — Bfloat16, a 16-bit floating-point format with a wide range and less precision than FP32.
-- **Bin packing** — Placing jobs onto eligible machines while making efficient use of their remaining resources.
-- **Bit** — One binary digit. The number of bits in a code limits how many distinct patterns it can represent.
-- **BLIP-2** — A vision-language architecture that uses learned queries to connect a vision encoder to a language model.
-- **Block scaling** — Using a common scale for a small group of values.
-- **Blue-green deployment** — Preparing two serving environments so traffic can switch between revisions.
-- **BPE** — Byte-pair encoding. A tokenizer-building method that learns to merge frequent adjacent pieces.
-- **Byte** — A unit of eight bits. One billion bytes form one decimal gigabyte (GB).
-- **Cache eviction** — Releasing retained cache entries to make capacity available for other work.
-- **Cache-aware routing** — Selecting a worker according to useful cached state as well as its current load.
-- **CacheBlend** — A method that selectively recomputes some token states to reuse cached text segments in a different surrounding context.
-- **Calibration** — Using representative inputs to inform choices about numeric ranges or the effect of rounding.
-- **Canary** — A rollout that sends a small part of traffic to a candidate revision before expanding it.
-- **Capacity** — The amount of a resource available, such as memory for weights and active requests.
-- **Causal mask** — A rule that prevents an input position from using positions to its right in a causal decoder.
-- **Chat template** — The formatting rules that convert role-labeled messages into the input sequence expected by a chat model.
-- **Checkpoint** — Saved model state. A checkpoint used for training recovery usually needs more information than weights alone.
-- **Chunked prefill** — Processing a long prompt in portions so the scheduler can interleave other work.
-- **Classifier-free guidance** — Steering a generation step using predictions made with and without the positive conditioning signal.
-- **CLIP** — Contrastive Language–Image Pre-training. A method that trains text and image encoders to give matching examples compatible representations.
-- **Clipping** — Limiting numbers at a boundary. Quantizers may clip out-of-range values, while training may clip the size of a gradient.
-- **CLM** — Causal language model. Each position predicts what comes next using only the visible prefix.
-- **Closed model** — A model whose provider keeps the weights private.
-- **Cold start** — The delay while previously unavailable serving capacity becomes ready for requests.
-- **Compiler** — Software that transforms a program or graph into an executable representation, often selecting or combining operations for the target device.
-- **Compute throughput** — The rate at which a device performs arithmetic.
-- **Compute-bound** — Limited mainly by how quickly a device performs the required arithmetic.
-- **Concurrency** — The number of requests in progress at the same time, including requests waiting for work.
-- **Constrained generation** — Restricting possible next tokens so the output conforms to a permitted pattern or structure.
-- **Container image** — A packaged filesystem and configuration used to start an isolated application process with its user-space dependencies.
-- **Context parallelism** — Dividing positions in a sequence across devices and communicating the information needed across those positions.
-- **Context window** — The span of token positions supported for one input and its continuation.
-- **Continued pretraining** — Further next-token training of an existing model on a chosen text mixture.
-- **Continuous batching** — Reconsidering active batch membership between iterations as requests finish and arrive.
-- **Control plane** — The part of a distributed deployment that coordinates decisions such as placement or routing.
-- **ControlNet** — A learned conditioning path that can guide image generation with a spatial input such as an edge map.
-- **Corpus** — A collection of documents or other examples used to develop a model.
-- **Cosine similarity** — A measure of alignment between the directions of two numerical representations.
-- **CPU** — Central processing unit. A general-purpose processor that can host the application and can also execute models.
-- **Cross-attention** — Attention whose queries come from one stream and whose keys and values come from another.
-- **Cross-entropy** — A loss that penalizes the model if it assigns low probability to the observed target.
-- **cuBLAS** — NVIDIA's GPU library for basic linear algebra operations.
-- **CUDA** — NVIDIA's platform for running computation on its GPUs, including kernels and libraries used by a model.
-- **CUDA core** — An arithmetic unit on an NVIDIA GPU for operations on individual values.
-- **cuDNN** — NVIDIA's CUDA Deep Neural Network library for optimized neural-network operations.
-- **CuTe** — A layout and tiling library in CUTLASS used to map tensors onto threads and memory.
-- **CUTLASS** — NVIDIA templates and programming tools for constructing optimized matrix and related operations.
-- **DAG** — Directed acyclic graph. Operations joined by directed dependencies, with no loop within the graph.
-- **Data loader** — Software that reads examples, forms batches and delivers them to a training run.
-- **Data parallelism** — Training model replicas on different examples and combining their gradient contributions.
-- **Data residency** — A constraint on where specified data can be stored or processed.
-- **Data sovereignty** — The jurisdiction and rules governing data, including where it is held or processed.
-- **Decode** — The generation phase in which a model processes newly selected tokens to score subsequent positions.
-- **Decoder** — In a causal language model, the stack that builds representations used to predict the next token. Also a component that turns an encoded representation into an output, such as pixels, in other architectures.
-- **DeepGEMM** — An implementation of matrix-multiply kernels specialized for supported GPU shapes and low-precision formats.
-- **Dense model** — Here, a model whose tokens use the same feed-forward weights within a layer.
-- **Dequantization** — Interpreting a stored low-precision code to recover the approximate value it represents.
-- **Detokenization** — Reconstructing text from token IDs with the matching tokenizer.
-- **Diarization** — Estimating which speaker was active at which time in an audio recording.
-- **Diffusers** — A library for building and running diffusion pipelines from components such as denoisers and schedulers.
-- **Disaggregated serving** — Placing prompt processing and generation on separate workers that hand off or share request state.
-- **Distillation** — Training a student model to imitate a teacher's outputs or predictions.
-- **DiT** — Diffusion transformer. A denoiser that applies transformer blocks to features such as latent patches.
-- **Dockerfile** — A recipe describing how to build a container image.
-- **DPO** — Direct preference optimization. Training on preferred and rejected replies, typically relative to a reference policy.
-- **Driver** — Host software that provides access to hardware and manages low-level device interaction.
-- **Dynamic batching** — Gathering independent arrivals into a batch for execution, potentially adding a short wait.
-- **Dynamic range** — The span of magnitudes a number format or scaled representation can represent.
-- **E4M3 and E5M2** — FP8 encodings with different allocations of exponent and fraction bits. E5M2 has wider range and E4M3 has finer precision.
-- **EAGLE** — A family of speculative decoding methods. The original method uses learned model features and token information to draft continuations.
-- **Elo-style rating** — A relative score estimated from pairwise outcomes or preferences among candidates.
-- **Embedding** — A learned numerical representation. It can describe a token at model input or a passage for retrieval.
-- **Encoder** — A component that converts input, such as a passage, image or recording, into features another component can use.
-- **End-to-end latency** — Elapsed time from a defined request start through a defined completion boundary.
-- **EP** — Expert parallelism. Distributing expert networks and moving tokens to the experts chosen for them.
-- **Epoch** — One pass through a finite collection of training examples.
-- **Execution provider** — A backend in ONNX Runtime that implements supported parts of an operation graph on a target platform.
-- **Expert parallelism** — Placing experts on different workers and sending tokens to the workers selected by a router.
-- **Feed-forward network** — The part of a transformer layer that transforms each position's description separately.
-- **Few-shot prompting** — Supplying examples in the prompt to demonstrate behavior for the current request.
-- **FlashAttention** — A family of attention algorithms that tile computation to reduce intermediate reads and writes to device memory.
-- **FlashInfer** — A library of inference kernels for operations such as attention.
-- **Floating point** — A number representation that allocates bits to range and to precision within that range.
-- **FLOPS** — Floating-point operations per second. A rate of arithmetic at a specified precision and under stated assumptions.
-- **Forward pass** — Running the current model on inputs to compute outputs and the intermediate values needed along the way.
-- **Foundation model** — A broadly trained model that can be adapted or prompted for a variety of tasks.
-- **FP16 and FP32** — Sixteen-bit and thirty-two-bit floating-point formats used for model computation and storage.
-- **FP4, FP6 and FP8** — Families of four-, six- and eight-bit floating-point formats. Exact encodings, scaling and device support vary.
-- **Fully sharded data parallelism** — A data-parallel strategy that partitions model state among workers and gathers the needed weights for computation.
-- **GAN** — Generative adversarial network. A generator learns to make samples while a discriminator learns to distinguish them from real examples.
-- **GEMM** — General matrix multiplication. Combining rows of one matrix with columns of another, often with support for scaling and adding an existing result.
-- **GGUF** — A file format for model metadata and tensors, including multiple supported low-precision layouts.
-- **Goodhart’s law** — The observation that optimizing a proxy measure can weaken its relationship to the real goal.
-- **Goodput** — The rate of useful completions that meet the stated quality or service criteria.
-- **GPT** — Generative pretrained transformer. A transformer trained to generate continuations from context.
-- **GPTQ** — A post-training weight quantization method that compensates for rounding using information from calibration inputs.
-- **GPU** — Graphics processing unit. A processor that can run many operations in parallel.
-- **GQA** — Grouped-query attention. Several query heads share each key and value head.
-- **Gradient** — A signal describing how a small local change in a trainable parameter would affect the loss.
-- **Gradient accumulation** — Combining gradient contributions from multiple smaller batches before taking one optimizer step.
-- **Gradient clipping** — Bounding the size of a gradient to limit unusually large signals during an update.
-- **Graph capture** — Recording a compatible sequence of device operations so its launches can be replayed efficiently.
-- **Greedy decoding** — Selecting the highest-scoring allowed next token at each step.
-- **gRPC** — A remote procedure call framework that supports single messages and streams between clients and services.
-- **HBM** — High-bandwidth memory. Large, high-bandwidth device memory used on many accelerators.
-- **Heat map** — A grid that uses color to show a quantity in each cell, such as the number of requests in a pair of length bins.
-- **HTTP** — Hypertext Transfer Protocol. A request and response protocol used by network clients and servers.
-- **Hyperscaler** — A provider operating large, broadly distributed cloud infrastructure and services.
-- **In-flight batching** — Continuous batching. Revising a generation batch as requests finish and others enter.
-- **Inference** — Using an existing model to compute an output for a request.
-- **InfiniBand** — A network technology used for high-speed communication between servers.
-- **Instance** — A provisioned machine or resource allocation with a specified combination of host, accelerator and other resources.
-- **INT4 and INT8** — Four-bit and eight-bit integer representations. Quantization scales give their codes model-specific meaning.
-- **ISL** — Input sequence length. The number of formatted input tokens in a request.
-- **ITL** — Inter-token latency. A time gap between consecutive output tokens at a stated observation point.
-- **Jitter** — Variation in timing, such as the gaps between successive request arrivals.
-- **JSON** — JavaScript Object Notation, a structured text format. A schema can describe which structures and values are allowed.
-- **Kernel** — A program that executes an operation or part of an operation on a device.
-- **Kernel fusion** — Combining compatible operations to reduce launches or avoid storing and reloading intermediate results.
-- **KV cache** — Key-value cache. The computed keys and values retained by attention layers for a sequence.
-- **KVBM** — Key-value block manager. A runtime component that tracks and manages cache blocks across memory tiers or workers.
-- **Latent** — A numerical representation in which a model can work before producing an output such as pixels.
-- **Latent consistency model** — A model trained to make consistent clean predictions from different points on a denoising path, enabling few-step generation.
-- **Latent diffusion** — Generating media by repeatedly refining a noisy latent representation under a conditioning signal.
-- **Layer** — A stage of model computation that transforms the descriptions it receives.
-- **Learning rate** — A setting controlling the size of an optimizer's updates.
-- **Learning-rate schedule** — The plan for varying the learning rate over training, such as warming it up and then decreasing it.
-- **Linear layer** — A learned weighted mixture of input features, often with an added bias.
-- **LLM** — Large language model. A model trained on sequences that can score or generate tokens from context.
-- **LLM.int8()** — A method that computes most of a matrix multiply in eight-bit integers and handles outlier features at higher precision.
-- **Log-mel spectrogram** — A sequence of short-time audio spectra, grouped into perceptually spaced frequency bands with a logarithmic energy scale.
-- **Logit bias** — An adjustment to selected token scores before the next token is chosen.
-- **Logits** — Scores assigned to possible outputs before conversion into probabilities.
-- **Longformer** — A transformer design that combines local attention windows with selected globally connected positions.
-- **Lookahead decoding** — A method that constructs candidate continuations using parallel guesses and verifies them against the model.
-- **LoRA** — Low-rank adaptation. Learning small additional parameters at selected layers while freezing the base weights.
-- **Loss** — A numerical penalty measuring how a model's predictions compare with training targets.
-- **Mamba** — A selective state-space model that updates a compact recurrent state according to the input.
-- **Matmul** — Matrix multiplication. Mixing rows and columns of numbers to produce a new array.
-- **Matrix** — A two-dimensional arrangement of numbers, such as one row per token and one column per feature.
-- **Matryoshka representation** — An embedding trained so shorter leading portions are useful representations too.
-- **Medusa** — A speculative generation approach that uses additional prediction heads to propose continuations for verification.
-- **Memory-bandwidth-bound** — Limited mainly by the rate at which a memory path can deliver or accept the needed bytes.
-- **MIG** — Multi-Instance GPU. A supported GPU partitioning mode that gives instances dedicated portions of compute and memory resources.
-- **Mixed precision** — Using different numeric precisions for different operations or stored state.
-- **ML** — Machine learning. Learning patterns from data to perform a task.
-- **MLA** — Multi-head latent attention. A learned compact representation supplies key and value information for multiple attention heads.
-- **MMLU** — Massive Multitask Language Understanding. A multiple-choice benchmark covering many subjects.
-- **MoE** — Mixture of experts. A design that routes each token through selected expert networks.
-- **MQA** — Multi-query attention. All query heads in a layer share one key head and one value head.
-- **MTEB** — Massive Text Embedding Benchmark. A collection of tasks for assessing embedding models, including retrieval.
-- **Multi-head attention** — Attention with several learned heads operating on representations at each position.
-- **MXFP4** — Microscaling four-bit floating point with blocks of 32 values sharing a power-of-two scale.
-- **N-gram** — A sequence of consecutive tokens. A proposer can match one against earlier text to suggest the next tokens.
-- **Neocloud** — A cloud provider specializing in accelerator infrastructure, often for AI workloads.
-- **Neural audio codec** — A learned encoder and decoder for representing sound with compact codes and reconstructing playable audio.
-- **NF4** — NormalFloat 4. A four-bit code set designed for weights with an approximately normal distribution.
-- **NIM** — NVIDIA Inference Microservices. Packaged inference services with supported runtime and hardware configurations.
-- **NIXL** — NVIDIA Inference Xfer Library. A library for moving state such as cache blocks between inference workers.
-- **Node** — A machine participating in a cluster. One node can contain multiple physical GPUs.
-- **Normalization** — Adjusting the scale of values within a layer to keep computation well behaved.
-- **NVFP4** — NVIDIA's four-bit floating-point format with local scales for blocks of 16 values and another scale for the tensor.
-- **NVLink** — NVIDIA interconnect technology for high-bandwidth device communication.
-- **NVSwitch** — A switch that connects NVLink endpoints within a high-bandwidth fabric.
-- **Offline inference** — Model execution for jobs whose results can be collected later.
-- **Offload** — Moving state from device memory to another tier and retrieving it when needed.
-- **Omni-modal model** — A model that supports several input or output modalities. The specific model determines which combinations work.
-- **Online inference** — Model execution with a caller waiting for the result as part of an interactive task.
-- **ONNX** — Open Neural Network Exchange. A format for representing model operations and tensors.
-- **OOM** — Out of memory. A required allocation cannot be satisfied from the available memory.
-- **Open-weight model** — A model whose weights are available to others under its license.
-- **Optimization profile** — A TensorRT specification of supported input shapes and a shape to optimize for within that range.
-- **Optimizer** — The rule that turns gradients and any retained update history into parameter changes.
-- **OSL** — Output sequence length. The number of tokens actually generated under the chosen counting rule.
-- **Outlier** — A value much larger or smaller than most others in the relevant group.
-- **Overfitting** — Improved fit to training examples accompanied by poor generalization to new examples.
-- **Packing** — Putting parts of several examples in one sequence to improve use of available positions.
-- **Padding** — Filler added to align example lengths. It needs appropriate treatment in attention and scoring.
-- **Paged cache** — A cache whose logical token blocks can reside in non-contiguous physical storage.
-- **PagedAttention** — An attention mechanism implementation that can read KV data through a mapping to physical cache blocks.
-- **Parallelism** — Dividing simultaneous work across devices, for example by examples, layer operations or sequence positions.
-- **PCIe** — Peripheral Component Interconnect Express. A link used between components such as the host and a discrete GPU.
-- **Percentile** — A position in an ordered set of observations. A high latency percentile emphasizes the slower requests.
-- **Perplexity** — A summary of uncertainty about observed tokens, interpreted under a fixed tokenization and scoring procedure.
-- **Pipeline parallelism** — Placing successive groups of layers on different devices and passing intermediate results between them.
-- **Pod** — A Kubernetes unit of deployment that runs one or more containers together.
-- **Policy** — In generation, the rule that determines which tokens a model chooses in context.
-- **Pooling** — Combining several position-level features into a single representation.
-- **PP** — Pipeline parallelism. Assigning successive groups of layers to different devices.
-- **PPO** — Proximal policy optimization. A reinforcement learning method that limits how aggressively a policy changes.
-- **Prefetching** — Preparing future data before it is needed, for example the next training batch.
-- **Prefill** — Processing known input positions to establish request state and the scores for the first output choice.
-- **Prefix caching** — Retaining eligible state for a matching beginning of a sequence so later requests can reuse prompt work.
-- **Pretraining** — Training a base model on a broad mixture of examples before task-specific adaptation.
-- **Profiler** — A tool that attributes time or resource use to operations, transfers or individual kernels.
-- **Prompt** — The input supplied to a model for a request, including any inserted instructions or retrieved context.
-- **Pruning** — Removing selected model weights or setting them to zero. Efficient execution requires suitable layouts and kernels.
-- **PTQ** — Post-training quantization. Converting an already trained model to a lower-precision representation.
-- **QAT** — Quantization-aware training. Simulating the effect of a target representation during training so weights can adapt.
-- **QLoRA** — Quantized low-rank adaptation. Training adapters with a frozen quantized base model.
-- **Quantization** — Mapping numbers to a smaller set of representable values.
-- **Query, key and value** — Three features used by attention. The query and keys determine how strongly to combine the values.
-- **RAG** — Retrieval-augmented generation. Finding relevant evidence and supplying it as context for generation.
-- **Real-time factor** — Processing duration compared with the duration of audio produced or consumed.
-- **Reformer** — A transformer design using similarity buckets for attention and reversible layers to reduce training activation storage.
-- **ReLU** — Rectified linear unit. An activation that keeps positive inputs and outputs zero for negative inputs.
-- **Replica** — A serving copy able to process a request. A copy may span several devices.
-- **Residual connection** — Adding a layer contribution to the representation already traveling through a network.
-- **Reward model** — A model trained to score outputs, for example using human preferences.
-- **Ring attention** — A distributed attention scheme in which workers exchange blocks around a ring so local queries can use remote positions.
-- **RLHF** — Reinforcement learning from human feedback. Using feedback-derived rewards to train a response policy.
-- **RMSNorm** — Root mean square normalization. Rescaling features by their typical magnitude without first subtracting their mean.
-- **Roofline model** — A performance model relating arithmetic intensity to the ceilings set by arithmetic speed and memory bandwidth.
-- **RoPE** — Rotary position embeddings. A method that introduces positional information into queries and keys.
-- **RTF** — Real-time factor. Processing time relative to the duration of the audio processed or produced.
-- **Safetensors** — A file format for storing named tensors.
-- **SageAttention** — Attention kernels that use lower-precision arithmetic for parts of the attention computation.
-- **Sampling** — Drawing the next token according to a distribution over possible choices.
-- **Scale** — In quantization, information that relates stored codes to represented magnitudes.
-- **Scheduler** — In serving, the component selecting work for the next iteration. In diffusion, the rule guiding successive denoising steps.
-- **SDK** — Software development kit. Client tools and libraries that help an application use an interface.
-- **Seasonal engines** — A workload-planning example in which different tested serving configurations suit recurring traffic patterns.
-- **Segmentation mask** — An output marking which pixels belong to an object or region.
-- **Selective state-space model** — A sequence model that uses the current input to update a compact state carried from earlier positions.
-- **SFT** — Supervised fine-tuning. Adapting a model with task-specific examples of desired outputs.
-- **SFU** — Special function unit. Hardware that accelerates certain functions, such as an approximate exponential.
-- **Shadow traffic** — Copies of real requests sent to a candidate while the established service supplies the response to the caller.
-- **SiLU** — Sigmoid linear unit. An activation that gates its input smoothly using the sigmoid of that input.
-- **SLA** — Service-level agreement. A commitment to a customer with defined service terms.
-- **Sliding-window attention** — Restricting direct attention in a layer to a bounded span of recent positions.
-- **SLO** — Service-level objective. A stated target such as an upper limit on a chosen latency percentile.
-- **SM** — Streaming multiprocessor. The part of an NVIDIA GPU that schedules warps and contains execution and local storage resources.
-- **SmoothQuant** — A quantization method that redistributes scale between weights and activations to make low-precision inference easier.
-- **SNAC** — Multi-Scale Neural Audio Codec. A codec that represents audio using discrete codes at several time resolutions.
-- **Softmax** — A transformation that turns a set of scores into probabilities that sum to one.
-- **SparseGPT** — A post-training pruning method that selects weights to remove and adjusts the remaining weights to limit the resulting error.
-- **Spectrogram** — A description of sound energy across frequencies as it changes over time.
-- **Speculative decoding** — Drafting possible continuations and verifying them with a target model to advance multiple positions when possible.
-- **SpecVLM** — A speculative decoding approach for vision-language models that uses a cheaper visual representation in the drafter.
-- **SRAM** — Static random-access memory. Fast memory used in small on-chip storage structures.
-- **SSE** — Server-sent events. An HTTP response stream carrying events from a server to a client.
-- **Streaming** — Delivering parts of a result before the full result is ready.
-- **SwiGLU** — Swish-gated linear unit. A feed-forward gate in which a SiLU-activated projection modulates another projection.
-- **SXM** — An NVIDIA GPU module form factor. Supported interconnect and power configurations depend on the system.
-- **Symmetric quantization** — Quantization using a representable range typically centered on zero.
-- **TeaCache** — An approximate diffusion acceleration method that estimates when work from a previous denoising step can be reused.
-- **Teacher forcing** — Using known earlier target tokens as context while training predictions for later tokens.
-- **TEI** — Text Embeddings Inference. Hugging Face serving software that can batch embedding requests under a token budget.
-- **Temperature** — A setting that concentrates or spreads the next-token probability distribution before sampling.
-- **Tensor** — An array of values organized along one or more dimensions.
-- **Tensor Core** — An NVIDIA GPU execution unit specialized for supported blocks of matrix arithmetic.
-- **Tensor parallelism** — Dividing computations within a layer across devices and combining their partial results.
-- **TensorRT** — NVIDIA software for optimizing and executing supported inference graphs on compatible hardware.
-- **TensorRT-LLM** — NVIDIA’s runtime and optimization framework for language-model inference.
-- **Ternary weights** — Weights restricted to three codes, such as negative, zero and positive with a scale.
-- **Test split** — Data held back to assess the selected model after development choices have been made.
-- **Thread** — An individual execution of a GPU program that handles a small piece of work.
-- **Throughput** — Work completed per unit of time, such as total output tokens per second across a service.
-- **Time to completion** — The elapsed time from the defined request start through the chosen final event.
-- **Token** — A vocabulary unit used to represent text. One token can correspond to a word, a fragment or bytes.
-- **Token ID** — The integer identifying one tokenizer vocabulary entry and indexing the corresponding model input embedding.
-- **Tokenizer** — A component that maps between text and model-specific token IDs.
-- **Tool call** — Structured model output requesting an operation for the application to validate and execute.
-- **Top-k** — Keeping a fixed number of high-scoring token candidates before sampling.
-- **Top-p** — Keeping enough high-scoring candidates to reach a cumulative probability threshold before sampling.
-- **TP** — Tensor parallelism. Dividing operations inside a layer across devices that exchange partial results.
-- **TPS** — Tokens per second. A rate that must specify whether it refers to one stream, an entire service, input or output tokens.
-- **TPU** — Tensor processing unit. Google’s accelerator for supported operations such as matrix multiplication.
-- **Training split** — Examples used to compute updates to a model's trainable parameters.
-- **Transformer** — A model architecture that repeatedly mixes information using attention and transforms features within layers.
-- **Triton Inference Server** — NVIDIA’s serving software that accepts requests, dispatches them to configured backends and returns results.
-- **TTFB** — Time to first byte. The client wait for the first response byte, which may arrive before generated content.
-- **TTFT** — Time to first token. Elapsed time from a defined request start to the first output token at the observation point.
-- **TTS** — Text-to-speech synthesis. Producing spoken audio from text.
-- **U-Net** — A network that reduces and restores spatial resolution, using connections between corresponding scales.
-- **VAD** — Voice activity detection. Estimating which parts of an audio stream contain speech.
-- **VAE** — Variational autoencoder. A learned encoder and decoder used, for example, to move between images and a compact latent space.
-- **Validation split** — Data used to assess a developing model and guide choices without directly updating weights from those examples.
-- **Vector** — An ordered list of numbers, such as the features in one token embedding.
-- **Vector database** — A store that can index and retrieve vectors by similarity together with their associated records.
-- **VLM** — Vision-language model. A model that connects visual inputs with language representations or outputs.
-- **Vocabulary** — The tokenizer’s set of recognized pieces and their IDs.
-- **Vocoder** — A component that produces audio samples from a representation such as a spectrogram.
-- **VRAM** — Video random-access memory. Device memory used by weights, cache and other allocations on a discrete GPU.
-- **Warp** — A group of 32 threads scheduled together on an NVIDIA GPU.
-- **Webhook** — An application callback that delivers an event, such as an asynchronous prediction becoming ready.
-- **WebSocket** — A protocol for sending messages in both directions over an open connection.
-- **Weight** — A learned parameter that helps determine how a model transforms an input.
-- **Workload plane** — The machines and runtime in a location that execute the assigned model work.
-- **XQA** — A specialized generation attention kernel for supported grouped-query and multi-query attention shapes.
-- **Zero point** — In an affine integer quantizer, the code associated with the real value zero.
+- **Activation（激活值）** — 模型根据当前输入在中间层计算出的临时数值。激活函数决定了各层对不同特征组合的响应方式。
+- **Activation checkpointing（激活检查点）** — 在前向传播中仅保留选定的中间激活值，反向传播时再按需重算其余中间值，以此换取显存空间。
+- **Active-active（双活/多活部署）** — 正常情况下多个机房或区域同时对外承载流量的部署架构。
+- **Active-passive（主备部署）** — 正常情况下由主区域承载流量，故障时由备用区域接管的部署架构。
+- **Adam** — 自适应矩估计（Adaptive Moment Estimation）优化器，通过维护梯度的滑动统计量来动态指导权重更新。
+- **Adapter（适配器）** — 挂载在基础模型之上的小型可学习参数集合，用于在不改动基础权重的前提下调整模型行为。
+- **Admission control（准入控制）** — 决定哪些等待中的请求可以进入活跃执行阶段的调度策略。
+- **Adversarial diffusion distillation（对抗扩散蒸馏）** — 结合教师模型引导与判别器真实度反馈来训练高速少步扩散生成器的方法。
+- **Agent（智能体）** — 能够在多个步骤中交替结合模型决策与工具调用结果来完成任务的应用程序。
+- **AI-native application（AI 原生应用）** — 核心能力直接依赖人工智能模型的应用程序，例如根据车站公告生成问答回复。
+- **ALiBi** — 线性偏置注意力（Attention with Linear Biases），一种按位置距离对注意力分数施加线性偏置的位置编码方法。
+- **All-reduce（全归约）** — 一种集合通信操作，将多张设备上的数值合并计算后，再把汇总结果同步返回给每一张参与设备。
+- **API** — 应用程序编程接口（Application Programming Interface），即一个程序向另一个程序请求执行工作所遵循的约定协议。
+- **Arithmetic intensity（算术强度）** — 在指定内存边界上，每搬运一字节数据所对应的算术运算量。
+- **ASR** — 自动语音识别（Automatic Speech Recognition），将语音音频转换为文字的系统。
+- **Asymmetric quantization（非对称量化）** — 可平移可表示数值区间的量化映射方式，适用于数值偏向零点一侧的分布。
+- **Attention（注意力机制）** — 利用查询（Query）与键（Key）的匹配程度来决定以多大权重混合值（Value）所承载信息的计算操作。
+- **Attention head（注意力头）** — 模型单层内的一组独立学习的注意力计算单元；多个头可以并行捕捉不同的上下文关系。
+- **Autoregressive generation（自回归生成）** — 每次生成一个序列单元，并将先前已生成的所有单元作为条件来预测下一个单元的生成方式。
+- **Autoscaling（自动扩缩容）** — 根据实时流量或负载需求动态调整服务计算容量的机制。
+- **Autoscaling window（扩缩容观测窗口）** — 自动扩缩容控制器在做出扩容或缩容决策前所汇总观测指标的时间跨度。
+- **AWQ** — 激活感知权重量化（Activation-aware Weight Quantization），通过观察激活分布来识别并保护对输出至关重要的权重通道。
+- **Backward pass（反向传播）** — 从损失值沿计算图反向回传、计算各可训练参数梯度的过程，亦称反向传播算法（Backpropagation）。
+- **Bandwidth（带宽）** — 一条数据通路在单位时间内能够搬运的数据量。
+- **Baseline（基线）** — 用作评估候选改动是否带来改进的已知参考结果。
+- **Batch（批次）** — 被组合在一起共同执行的若干训练样本或 Token 位置。
+- **Beam search（束搜索）** — 在生成过程中同时保留若干条得分较高的部分候选序列，逐步比较其后续扩展的解码策略。
+- **BERT** — 基于 Transformer 的双向编码器表示（Bidirectional Encoder Representations from Transformers），可同时利用每个 Token 左右两侧上下文的编码器架构。
+- **BF16** — Bfloat16，一种 16 位浮点数格式，拥有接近 FP32 的动态范围但有效精度低于 FP32。
+- **Bin packing（装箱调度）** — 在满足资源约束的机器上紧凑安放作业，从而高效利用剩余算力与显存空间的调度方法。
+- **Bit（比特/位）** — 一个二进制位；编码所使用的比特数决定了它最多能表示多少种不同的离散模式。
+- **BLIP-2** — 一种视觉-语言架构，通过一组可学习的查询向量在视觉编码器与大语言模型之间传递关键视觉信息。
+- **Block scaling（分块缩放）** — 让一小块连续数值共享同一个缩放因子的量化缩放策略。
+- **Blue-green deployment（蓝绿部署）** — 并行维护两套独立服务环境以便在新旧版本之间平滑切换流量的发布方式。
+- **BPE** — 字节对编码（Byte-Pair Encoding），通过反复合并语料中高频相邻片段来构建分词词表的算法。
+- **Byte（字节）** — 由 8 个比特组成的存储单位；十亿字节构成 1 个十进制吉字节（GB）。
+- **Cache eviction（缓存驱逐）** — 释放已保留的缓存条目，以便为其他活跃任务腾出显存或存储容量。
+- **Cache-aware routing（缓存感知路由）** — 在分配请求时同时考量工作节点当前负载与是否已持有可复用缓存状态的路由策略。
+- **CacheBlend** — 一种实验性方法，在将缓存文本片段复用到不同邻近上下文时，选择性重算部分 Token 状态以修正注意力偏差。
+- **Calibration（校准）** — 使用具有代表性的输入样本观测模型数值范围或舍入影响，以指导量化参数选择的过程。
+- **Canary（金丝雀发布/灰度发布）** — 先将一小部分真实流量导入新候选版本进行对比验证，确认无误后再逐步放量的发布策略。
+- **Capacity（容量）** — 可供使用的资源总量，例如可用于存放模型权重和活跃请求缓存的显存大小。
+- **Causal mask（因果掩码）** — 因果解码器中阻止当前位置访问其右侧未来位置信息的掩码规则。
+- **Chat template（对话模板）** — 将带有角色标签的消息按对话模型预期格式拼接为完整输入序列的格式化规则。
+- **Checkpoint（检查点）** — 持久化保存的模型状态；用于断点续训的训练检查点通常不仅包含权重，还需包含优化器与进度状态。
+- **Chunked prefill（分块预填充）** — 将长提示词的 Prefill 计算拆分为若干小块，使调度器能在块间穿插其他请求的 Decode 步骤。
+- **Classifier-free guidance（无分类器引导，CFG）** — 在每步去噪中对比有正向条件与无正向条件的两次预测，从而将生成方向推向提示词描述的技术。
+- **CLIP** — 对比语言-图像预训练（Contrastive Language–Image Pre-training），训练文本和图像编码器使匹配样本映射到相近表示空间的方法。
+- **Clipping（裁剪/截断）** — 将超出设定边界的数值限制在边界处；量化中用于截断超范围数值，训练中常用于限制梯度范数。
+- **CLM** — 因果语言模型（Causal Language Model），每个位置仅依据可见前缀来预测下一个 Token。
+- **Closed model（闭源模型）** — 模型提供方将权重保持私有、不对外开放下载的模型。
+- **Cold start（冷启动）** — 原本未就绪的服务容量从拉起节点、加载镜像与权重到真正可处理请求之间经历的启动延迟。
+- **Compiler（编译器）** — 将模型程序或计算图转换为面向目标设备的可执行计划、并常执行算子选择与融合的软件。
+- **Compute throughput（计算吞吐量）** — 设备在单位时间内可执行算术运算的速率。
+- **Compute-bound（计算受限）** — 执行速度主要受限于设备算术运算单元吞吐能力的性能状态。
+- **Concurrency（并发度）** — 同一时刻处于处理流程中的请求总数，既包括正在执行的请求，也包括排队等待的请求。
+- **Constrained generation（受约束生成）** — 在每步生成时屏蔽不合法的候选 Token，使输出严格满足语法或 JSON Schema 等允许结构。
+- **Container image（容器镜像）** — 将应用程序及其用户态依赖、配置打包而成的只读文件系统镜像，用于启动隔离进程。
+- **Context parallelism（上下文并行）** — 将单条长序列的不同位置切分到多张设备上，并通过通信交换注意力所需的跨设备状态。
+- **Context window（上下文窗口）** — 模型与运行时在单次请求中共同支持的最大 Token 位置总数（通常由输入与输出共享）。
+- **Continued pretraining（继续预训练）** — 在既有模型基础上，继续使用特定领域语料混合物执行下一 Token 预测训练的过程。
+- **Continuous batching（连续批处理）** — 在每次迭代边界重新评估活跃批次成员，让已完成的请求立刻退出、新请求随即补入的调度方式。
+- **Control plane（控制平面）** — 分布式部署中负责全局调度决策（如实例放置、扩缩容与流量路由）的管理层。
+- **ControlNet** — 一种可学习的条件控制分支，可将边缘图、姿态等空间结构信号引入图像扩散生成过程。
+- **Corpus（语料库）** — 用于训练或开发模型的文档与其他样本集合。
+- **Cosine similarity（余弦相似度）** — 衡量两个数值向量在方向上一致程度的相似度指标。
+- **CPU** — 中央处理器（Central Processing Unit），负责托管宿主应用程序，也可用于执行模型推理的通用处理器。
+- **Cross-attention（交叉注意力）** — 查询（Query）来自一条数据流，而键（Key）和值（Value）来自另一条数据流（如视觉特征）的注意力机制。
+- **Cross-entropy（交叉熵损失）** — 根据模型赋予真实观测目标的概率大小施加惩罚的常用损失函数；目标概率越低，惩罚越大。
+- **cuBLAS** — NVIDIA 提供的 GPU 基础线性代数计算加速库。
+- **CUDA** — NVIDIA 的 GPU 并行计算平台，涵盖驱动、运行时、设备内核及供模型调用的各类加速库。
+- **CUDA core（CUDA 核心）** — NVIDIA GPU 上负责执行标量或单个数值通用算术运算的执行单元。
+- **cuDNN** — NVIDIA 面向深度学习神经网络算子高度优化的 CUDA 加速库。
+- **CuTe** — CUTLASS 中的张量布局（Layout）与分块（Tiling）库，用于描述张量到线程和内存层次的映射。
+- **CUTLASS** — NVIDIA 提供的开源模板与编程工具集，用于构建高度优化的矩阵乘法及相关 GPU 内核。
+- **DAG** — 有向无环图（Directed Acyclic Graph），用有向边表示算子间数据依赖且图中不存在环路的计算图结构。
+- **Data loader（数据加载器）** — 负责从存储读取样本、组装批次并将其输送至训练设备的软件组件。
+- **Data parallelism（数据并行）** — 让多张设备各自持有模型副本并处理不同样本，随后合并梯度以同步更新参数的并行策略。
+- **Data residency（数据驻留）** — 规定特定数据必须在哪些地理位置存储或处理的合规约束。
+- **Data sovereignty（数据主权）** — 管辖特定数据的法律管辖权及相关法规，涵盖数据存放与处理的地域要求。
+- **Decode（解码阶段）** — 生成推理阶段，模型逐个处理最新选出的 Token，不断为后续位置打分并延展序列。
+- **Decoder（解码器）** — 在因果语言模型中指构建表示以预测下一 Token 的网络堆叠；在其他架构中也可指将编码特征还原为像素或波形的模块。
+- **DeepGEMM** — 面向特定 GPU 矩阵形状与低精度格式深度优化的矩阵乘法内核实现。
+- **Dense model（稠密模型）** — 本教材语境下指同一层内所有 Token 都经过完全相同的前馈网络权重的模型架构。
+- **Dequantization（反量化）** — 借助缩放因子与零点等元数据将低精度整数或浮点编码还原为近似数值以供计算的过程。
+- **Detokenization（反分词）** — 使用与编码时相匹配的分词器，将模型输出的 Token ID 序列还原为可读文本的过程。
+- **Diarization（说话人分离）** — 估计一段音频中在不同时间段分别是哪位说话人在发言的技术。
+- **Diffusers** — 用于组合去噪模型、调度器与编解码器等组件来构建和运行扩散生成流水线的开源库。
+- **Disaggregated serving（分离式推理/PD 分离）** — 将提示词处理（Prefill）与文本生成（Decode）部署在独立工作节点池中，并在池间交接 KV 状态的架构。
+- **Distillation（蒸馏）** — 让体量较小的学生模型通过模仿教师模型的输出文本或概率分布来学习其能力的方法。
+- **DiT** — 扩散 Transformer（Diffusion Transformer），将潜在图像块视作序列并应用 Transformer 模块进行去噪的架构。
+- **Dockerfile** — 用于声明并自动化构建容器镜像的分步构建清单文件。
+- **DPO** — 直接偏好优化（Direct Preference Optimization），通常相对固定参考策略直接利用优选与劣选回复对进行训练的方法。
+- **Driver（驱动程序）** — 宿主机上负责访问底层硬件并管理低层设备交互的系统软件。
+- **Dynamic batching（动态批处理）** — 短暂等待汇聚多个独立到达的请求以组成单个批次一并前向执行的批处理技术。
+- **Dynamic range（动态范围）** — 一种数值格式或带缩放表示所能覆盖的最小至最大量级跨度。
+- **E4M3 and E5M2（E4M3 与 E5M2）** — 指数位与尾数位分配不同的两种 FP8 编码变体：E5M2 动态范围更广，E4M3 数值精度更细腻。
+- **EAGLE** — 一类投机解码方法家族；其初代方法利用目标模型内部学习到的中间特征与 Token 信息来生成草稿续写。
+- **Elo-style rating（Elo 风格评分）** — 根据候选模型之间两两胜负或人类偏好对比结果估算出的相对排名分数。
+- **Embedding（嵌入向量）** — 经训练得到的数值向量表示，既可用于模型输入端的词元特征，也可用于检索场景中的段落表示。
+- **Encoder（编码器）** — 将文本段落、图像或音频等原始输入转化为可供下游模块使用的数值特征的组件。
+- **End-to-end latency（端到端延迟）** — 从约定的请求发起时刻起，直至约定的请求完成边界为止的总耗时。
+- **EP** — 专家并行（Expert Parallelism），将不同专家网络分布到多张设备上，并把 Token 路由至所选专家所在设备执行。
+- **Epoch（训练轮次）** — 模型完整遍历一次有限训练数据集的过程。
+- **Execution provider（执行提供程序）** — ONNX Runtime 中负责在特定目标硬件平台上实现并执行计算图支持子图的后端插件。
+- **Expert parallelism（专家并行）** — 将 MoE 模型中的各个专家放置于不同工作节点，并依据路由器选择将 Token 派发至对应节点的并行策略。
+- **Feed-forward network（前馈网络，FFN）** — Transformer 层中对每个 Token 位置的表示分别独立进行非线性特征变换的子模块。
+- **Few-shot prompting（少样本提示）** — 在当前请求的提示词中附上若干输入输出示例以现场示范预期行为的方法。
+- **FlashAttention** — 一类通过分块计算充分利用高速片上内存、避免将庞大中间注意力分数表写回高带宽显存的注意力算法家族。
+- **FlashInfer** — 面向推理阶段注意力等核心算子提供高性能 GPU 内核的开源内核库。
+- **Floating point（浮点数）** — 将比特分别分配给动态范围（指数）与范围内精细度（尾数）的数值表示法。
+- **FLOPS** — 每秒浮点运算次数（Floating-Point Operations Per Second），在特定精度与假定条件下衡量算术速率的指标。
+- **Forward pass（前向传播）** — 使用当前权重对输入数据执行计算，产出预测输出及沿途所需中间结果的过程。
+- **Foundation model（基础模型）** — 在广泛数据上预训练而成、能够通过提示或适配迁移到多种下游任务的通用模型。
+- **FP16 and FP32（FP16 与 FP32）** — 分别占用 16 比特与 32 比特的浮点数值格式，广泛用于模型计算与状态存储。
+- **FP4, FP6 and FP8（FP4、FP6 与 FP8）** — 分别占用 4、6、8 比特的低精度浮点格式家族，其具体编码布局、缩放方式与硬件支持各不相同。
+- **Fully sharded data parallelism（完全分片数据并行，FSDP）** — 将模型权重、梯度与优化器状态切分存储在多张工作节点上，仅在计算某层时临时汇聚所需权重的数据并行策略。
+- **GAN** — 生成对抗网络（Generative Adversarial Network），由努力生成逼真样本的生成器与努力区分真伪的判别器共同博弈训练而成。
+- **GEMM** — 通用矩阵乘法（General Matrix Multiplication），将左矩阵的行与右矩阵的列组合相乘并常支持缩放与累加的核心运算。
+- **GGUF** — 可同时保存模型元数据、权重张量及多种低精度量化布局的模型文件格式。
+- **Goodhart’s law（古德哈特定律）** — 一条经验规律：当某个代理指标本身成为优化目标时，它往往会失去与真实目标之间的可靠对应关系。
+- **Goodput（有效吞吐量）** — 单位时间内同时满足既定任务质量与服务时延标准（SLO）的有效完成请求速率。
+- **GPT** — 生成式预训练 Transformer（Generative Pretrained Transformer），经预训练可依据上下文生成后续文本的 Transformer 模型。
+- **GPTQ** — 一种训练后权重量化方法，逐块量化层内权重，并借助校准样本信息调整剩余未量化权重以补偿舍入误差。
+- **GPU** — 图形处理器（Graphics Processing Unit），擅长大规模并行执行大量同类运算的加速器。
+- **GQA** — 分组查询注意力（Grouped-Query Attention），让多个查询头共享同一组键头与值头，从而显著压缩 KV Cache 体积。
+- **Gradient（梯度）** — 描述某个可训练参数的微小局部变动将如何影响损失值的反馈方向与大小信号。
+- **Gradient accumulation（梯度累积）** — 连续运行多个小批次并按比例累加它们的梯度，随后统一执行一次优化器更新以降低峰值显存占用。
+- **Gradient clipping（梯度裁剪）** — 在优化器更新前对梯度范数施加上限，防止单个异常批次引发剧烈的权重震荡。
+- **Graph capture（图捕获）** — 录制一段兼容的 GPU 算子发射序列，使运行时之后能够以极低发射开销反复重放（如 CUDA Graphs）。
+- **Greedy decoding（贪心解码）** — 在每一步生成中直接选取当前允许候选里得分最高 Token 的确定性解码规则。
+- **gRPC** — 支持客户端与服务端之间单次调用及单/双向流式通信的高性能远程过程调用框架。
+- **HBM** — 高带宽显存（High-Bandwidth Memory），现代 AI 加速器上紧邻计算核心、兼具大容量与超高带宽的设备显存。
+- **Heat map（热力图）** — 用颜色深浅呈现二维网格中各单元格数值大小的图表，例如不同输入/输出长度分箱内的请求数量。
+- **HTTP** — 超文本传输协议（Hypertext Transfer Protocol），网络客户端与服务器之间通用的请求-响应通信协议。
+- **Hyperscaler（超大规模云厂商）** — 运营大规模、全球广泛分布云基础设施与综合云服务的云计算提供商。
+- **In-flight batching（动态连续批处理）** — 连续批处理的别称，在生成迭代间隙动态移出已完成请求并接纳新请求。
+- **Inference（推理）** — 使用已训练好的模型对实际请求执行前向计算并产出结果的过程。
+- **InfiniBand** — 面向高性能计算与 AI 集群服务器间超高速低延迟通信的网络互联技术。
+- **Instance（计算实例）** — 具备明确主机 CPU、内存、加速器、存储与网络配置的云端或集群机器资源分配单位。
+- **INT4 and INT8（INT4 与 INT8）** — 4 比特与 8 比特整数表示格式，通常需配合量化缩放因子赋予离散编码真实的模型数值含义。
+- **ISL** — 输入序列长度（Input Sequence Length），单条请求经模板格式化后的完整输入 Token 数量。
+- **ITL** — Token 间延迟（Inter-Token Latency），在指定观测点上相邻两个输出 Token 到达的时间间隔。
+- **Jitter（抖动）** — 时间间隔的波动变化，例如连续请求到达时间间距的不均匀起伏。
+- **JSON** — JavaScript 对象表示法（JavaScript Object Notation），一种常用的结构化文本数据格式，可配合 Schema 约束允许字段与类型。
+- **Kernel（内核/算子内核）** — 在 GPU 等计算设备上直接执行某项运算或其一部分的程序代码。
+- **Kernel fusion（算子融合）** — 将多个兼容操作合并为单个设备内核执行，以减少内核启动次数并省去中间结果的显存读写往返。
+- **KV cache（键值缓存）** — 各注意力层为已处理序列位置保留下来的键（Key）和值（Value）计算结果，供后续生成步骤直接复用。
+- **KVBM** — 键值块管理器（Key-Value Block Manager），负责在多级存储层或不同工作节点间追踪与管理 KV Cache 块的运行时组件。
+- **Latent（潜在表示）** — 模型在生成最终像素或波形之前所操作的紧凑低维数值特征空间表示。
+- **Latent consistency model（潜在一致性模型，LCM）** — 经训练可从去噪轨迹的不同点直接预测出一致清晰结果的模型，从而支持极少步数生成。
+- **Latent diffusion（潜在扩散）** — 在文本等条件引导下，于紧凑潜在空间中反复对含噪表示执行去噪精炼以生成媒体的方法。
+- **Layer（网络层）** — 神经网络中接收输入特征表示并对其进行一次完整变换的计算阶段。
+- **Learning rate（学习率）** — 控制优化器每次依据梯度调整权重时迈出步幅大小的超参数。
+- **Learning-rate schedule（学习率调度）** — 在整个训练过程中动态调整学习率的计划，通常包含初期预热（Warmup）与后期衰减（Decay）。
+- **Linear layer（线性层）** — 对输入特征做可学习加权混合（常叠加偏置项）的基础神经网络层。
+- **LLM** — 大语言模型（Large Language Model），在海量序列数据上训练而成、能根据上下文对 Token 打分并生成续写的模型。
+- **LLM.int8()** — 将矩阵乘法主体保持在 8 比特整数精度、同时将极少数离群特征维度单独以更高精度处理的量化推理方法。
+- **Log-mel spectrogram（对数梅尔频谱图）** — 按符合人耳感知的梅尔频率刻度分组、并对能量取对数压缩动态范围的短时音频频谱序列。
+- **Logit bias（Logit 偏置）** — 在选出下一个 Token 之前，人工对指定候选 Token 的原始分数进行加减调整的机制。
+- **Logits（对数几率/未归一化分数）** — 模型输出层在转换为概率分布之前，为词表中各个候选输出赋予的原始分数。
+- **Longformer** — 将大多数位置的局部滑动窗口注意力与少数全局连接位置相结合的长文本 Transformer 架构。
+- **Lookahead decoding（前瞻解码）** — 通过并行猜测构造候选续写片段并交由目标模型同步验证的免草稿模型加速解码方法。
+- **LoRA** — 低秩适配（Low-Rank Adaptation），冻结基础模型权重并在选定层旁路训练小型低秩增量参数的高效微调技术。
+- **Loss（损失）** — 衡量模型当前预测与训练目标之间偏差程度的数值惩罚。
+- **Mamba** — 一种选择性状态空间模型，依据当前输入动态更新紧凑的循环隐状态以总结历史信息。
+- **Matmul（矩阵乘法）** — 将一个矩阵的行与另一个矩阵的列按权重相乘累加生成新数组的基础线性代数运算。
+- **Matrix（矩阵）** — 按二维网格排列的数值数组，例如每一行代表一个 Token、每一列代表一个特征维度。
+- **Matryoshka representation（套娃嵌入表示）** — 经过特殊训练的嵌入向量，其前部任意截断子前缀依然能作为有效的低维检索表示使用。
+- **Medusa** — 在基础语言模型之上增设多个额外预测头、并行提出树状候选续写以供目标模型一次验证的投机解码方法。
+- **Memory-bandwidth-bound（显存带宽受限）** — 执行速度主要受限于显存通路向计算单元输送或写回所需字节速率的性能状态。
+- **MIG** — 多实例 GPU（Multi-Instance GPU），NVIDIA 支持的硬件级分区模式，可将单张物理 GPU 划分为拥有独立算力与显存的隔离实例。
+- **Mixed precision（混合精度）** — 在一次训练或推理流程中，针对不同算子或不同存储状态组合使用多种数值精度的策略。
+- **ML** — 机器学习（Machine Learning），让系统从数据样本中自动学习规律以完成特定任务的方法范式。
+- **MLA** — 多头潜在注意力（Multi-Head Latent Attention），通过学习紧凑的低维潜在表示来为多个注意力头恢复键值信息，从而大幅压缩 KV Cache。
+- **MMLU** — 大规模多任务语言理解基准（Massive Multitask Language Understanding），涵盖众多学科的多项选择题评测集。
+- **MoE** — 混合专家模型（Mixture of Experts），利用路由器为每个 Token 动态挑选部分专家前馈网络参与计算的稀疏架构。
+- **MQA** — 多查询注意力（Multi-Query Attention），层内所有查询头共享唯一一组键头与值头的注意力变体。
+- **MTEB** — 大规模文本嵌入基准（Massive Text Embedding Benchmark），包含检索等多类表示任务的综合嵌入模型评测集。
+- **Multi-head attention（多头注意力）** — 在同一层内设置多个独立学习的注意力头并行作用于各位置表示的标准注意力设计。
+- **MXFP4** — 微缩放 4 比特浮点格式（Microscaling FP4），每 32 个数值组成一个块并共享一个 2 的整数次幂缩放因子。
+- **N-gram** — 连续出现的若干个 Token 构成的短片段；N-gram 提议器可通过匹配前文片段来猜测接下来的 Token。
+- **Neocloud（AI 专有云/新型智算云）** — 专注于提供高性能 AI 加速器集群与专用高速互联基础设施的云计算服务商。
+- **Neural audio codec（神经音频编解码器）** — 由神经网络构成的音频编码器与解码器，可将声音压缩为紧凑离散编码并重建为可播放波形。
+- **NF4** — 4 比特正态浮点（NormalFloat 4），专为近似服从正态分布的神经网络权重设计的非均匀 4 比特量化编码集。
+- **NIM** — NVIDIA 推理微服务（NVIDIA Inference Microservices），封装了经过优化与验证的推理运行时及硬件配置档案的标准化模型服务容器。
+- **NIXL** — NVIDIA 推理传输库（NVIDIA Inference Xfer Library），专门用于在推理工作节点之间高效传输 KV Cache 块等状态的通信库。
+- **Node（节点）** — 集群中的一台物理或虚拟服务器；单个计算节点内部通常可安装多张物理 GPU。
+- **Normalization（归一化）** — 在网络层内动态调整特征数值的量级分布以保持计算过程数值稳定的操作。
+- **NVFP4** — NVIDIA 推出的 4 比特浮点格式，为每 16 个数值的局部块配备独立 FP8 缩放因子，并辅以张量级全局缩放因子。
+- **NVLink** — NVIDIA 面向 GPU 之间超高带宽直接点对点通信的专用片间互联技术。
+- **NVSwitch** — 将多条 NVLink 通道互联构成全带宽高速交换网络的专用交换芯片。
+- **Offline inference（离线推理）** — 允许作业异步排队执行、稍后统一回收结果的批处理推理场景。
+- **Offload（卸载）** — 将设备显存中的状态迁出至主机内存或固态硬盘等较慢层级，待需要时再行迁回的技术。
+- **Omni-modal model（全模态模型）** — 支持文本、图像、语音等多种输入或输出模态组合的模型，具体支持的转换方向取决于模型自身设计。
+- **Online inference（在线推理）** — 调用方作为交互式流程的一部分实时等待模型返回结果的低延迟推理场景。
+- **ONNX** — 开放神经网络交换格式（Open Neural Network Exchange），用于跨框架表达模型计算图与张量数据的标准格式。
+- **OOM** — 内存/显存溢出（Out of Memory），系统无法从剩余可用内存中满足当前所需的内存分配请求时触发的错误。
+- **Open-weight model（开放权重模型）** — 在特定许可证条款下向外部公开模型权重文件、允许自行下载部署的模型。
+- **Optimization profile（优化配置档案）** — TensorRT 中用于声明模型支持的最小、典型与最大输入形状范围、以指导内核调优的配置描述。
+- **Optimizer（优化器）** — 依据当前梯度与保留的历史更新统计量（如动量与方差）计算出最终参数更新量的算法组件。
+- **OSL** — 输出序列长度（Output Sequence Length），在约定统计口径下一次请求实际生成的 Token 数量。
+- **Outlier（离群值）** — 在所属数值分组中幅值远大于或远小于绝大多数其他成员的极端数值。
+- **Overfitting（过拟合）** — 模型对训练样本的拟合越来越好，但在未见过的新样本上泛化表现反而停滞或恶化的现象。
+- **Packing（序列打包）** — 将多条较短样本紧密拼接进同一条定长序列中以提高有效 Token 利用率的数据组织方式。
+- **Padding（填充）** — 为对齐同一批次中不同样本的长度而补入的占位位置，必须在注意力掩码与损失计算中被妥善屏蔽。
+- **Paged cache（分页缓存）** — 将逻辑连续的 Token 缓存切分为固定大小的块，并允许它们分散存放在非连续物理显存中的缓存管理方式。
+- **PagedAttention（分页注意力）** — 能够通过逻辑块到物理块的映射表直接读取非连续显存中 KV 数据的注意力内核实现。
+- **Parallelism（并行化）** — 将可同时进行的计算任务按样本、层内运算、层组或序列位置等维度拆分到多张设备上协同执行。
+- **PCIe** — 外围组件高速互联总线（Peripheral Component Interconnect Express），常用于连接宿主机与独立 GPU 等组件。
+- **Percentile（百分位数）** — 有序观测集合中的位置统计量；高分位延迟（如 p95、p99）专门反映长尾慢请求的等待体验。
+- **Perplexity（困惑度）** — 在固定分词器与打分口径下，衡量语言模型对真实观测下一 Token 不确定性的综合指标。
+- **Pipeline parallelism（流水线并行）** — 将模型连续的若干网络层划分到不同设备上，按微批次流水式接力传递中间结果的并行策略。
+- **Pod** — Kubernetes 中最小的部署调度单元，可在同一网络与存储上下文中协同运行一个或多个容器。
+- **Policy（策略）** — 在文本生成语境下，指模型根据给定上下文选择下一个 Token 的概率决策规则。
+- **Pooling（池化）** — 将序列中多个位置的特征向量汇总为单一固定维度向量（如按有效 Token 取均值）的操作。
+- **PP** — 流水线并行（Pipeline Parallelism），将模型的连续层段依次分配给多张设备的并行方式。
+- **PPO** — 近端策略优化（Proximal Policy Optimization），一种通过约束单次更新幅度来稳定策略演进的强化学习算法。
+- **Prefetching（预取）** — 在设备计算当前批次的同时提前准备并搬运后续批次数据，以掩盖输入等待开销的技术。
+- **Prefill（预填充阶段）** — 推理中一次性并行处理全部已知提示词位置、建立初始 KV Cache 并产出首个输出 Token 分数的阶段。
+- **Prefix caching（前缀缓存）** — 保留历史请求中符合复用条件的序列开头 KV 块，使具有完全相同前缀的后续请求跳过重复 Prefill。
+- **Pretraining（预训练）** — 在大规模通用语料混合物上执行自监督训练以构建基础模型能力的阶段。
+- **Profiler（性能剖析器）** — 将运行耗时与硬件资源占用精确归因到各个模型算子、数据传输或单个 GPU 内核的诊断工具。
+- **Prompt（提示词）** — 在单次请求中送入模型的完整文本输入，包含系统指令、格式标记及检索附带的上下文证据。
+- **Pruning（剪枝）** — 移除选定的模型权重或将其置零的模型压缩方法，需搭配兼容稀疏布局与内核才能兑现存储或速度收益。
+- **PTQ** — 训练后量化（Post-Training Quantization），在模型完成常规训练后将其权重或激活直接转换为低精度表示的方法。
+- **QAT** — 量化感知训练（Quantization-Aware Training），在训练前向传播中模拟目标量化舍入误差以便权重自行适应调整的方法。
+- **QLoRA** — 量化低秩适配（Quantized Low-Rank Adaptation），将基础模型冻结在低精度量化格式下、仅训练高精度低秩适配器的微调方法。
+- **Quantization（量化）** — 将原本高精度的数值映射到一组数量更少、位宽更窄的可表示离散数值集合的过程。
+- **Query, key and value（查询、键与值）** — 注意力机制由输入投影产生的三组特征向量；查询与键的匹配度决定以何种权重汇总值。
+- **RAG** — 检索增强生成（Retrieval-Augmented Generation），先检索外部相关证据并将其放入提示词上下文，再引导模型生成回答的架构。
+- **Real-time factor（实时率，RTF）** — 处理或生成音频所耗费的实际时间与对应音频播放时长之间的比值。
+- **Reformer** — 采用局部敏感哈希相似度分桶减少注意力搜索、并借助可逆层降低训练激活显存的 Transformer 变体。
+- **ReLU** — 修正线性单元（Rectified Linear Unit），直接保留正输入并将负输入置为零的经典非线性激活函数。
+- **Replica（副本）** — 一套能够独立完整处理外部请求的模型服务实例；单个副本内部也可能跨越多个协同工作的 GPU。
+- **Residual connection（残差连接）** — 将某一层的计算增量直接与穿行于网络主干中的原始表示相加的跨层通路。
+- **Reward model（奖励模型）** — 依据人类偏好对比等数据训练而成、能够为模型候选回复打分的质量评估模型。
+- **Ring attention（环形注意力）** — 一种分布式长上下文注意力方案，工作节点沿逻辑环路轮流传递 KV 块使本地查询能够访问远程位置。
+- **RLHF** — 基于人类反馈的强化学习（Reinforcement Learning from Human Feedback），利用偏好派生的奖励信号迭代优化回复策略的方法。
+- **RMSNorm** — 均方根归一化（Root Mean Square Normalization），无需先减去均值，仅按特征均方根幅值整体缩放并乘以可学习增益的归一化方式。
+- **Roofline model（屋顶线模型）** — 将算子的算术强度与设备算力上限和显存带宽上限关联起来，用于判断计算受限还是带宽受限的性能模型。
+- **RoPE** — 旋转位置编码（Rotary Position Embeddings），通过对查询与键向量分量按位置施加旋转变换来引入相对位置信息的方法。
+- **RTF** — 实时率（Real-Time Factor），系统处理耗时与所处理或生成音频自身时长之比。
+- **Safetensors** — 一种安全、简洁、专门用于存储具名张量数据的模型权重文件格式。
+- **SageAttention** — 在注意力计算的部分环节引入更低精度算术运算以加速长序列与视频生成的高性能注意力内核。
+- **Sampling（采样）** — 依据候选 Token 的概率分布随机抽取下一个输出 Token 的解码方式。
+- **Scale（缩放因子）** — 在量化中将紧凑存储的离散整数或低位编码还原为实际数值量级的比例参数。
+- **Scheduler（调度器）** — 在推理服务中指决定下一迭代执行哪些请求和 Token 的组件；在扩散模型中指控制逐步去噪步长与轨迹的算法。
+- **SDK** — 软件开发工具包（Software Development Kit），封装底层协议以帮助应用代码便捷调用服务接口的客户端库集合。
+- **Seasonal engines（分时段/分场景专用引擎）** — 一种按可预测流量潮汐规律（如日间在线与夜间批处理）切换不同已验证推理配置的规划思路。
+- **Segmentation mask（分割掩码）** — 在像素级标注图像中哪些像素属于特定目标物体或区域的输出结果。
+- **Selective state-space model（选择性状态空间模型）** — 根据当前输入内容动态调整更新规则、以固定大小隐状态概括历史序列的序列建模架构。
+- **SFT** — 监督微调（Supervised Fine-Tuning），利用包含预期回答示范的任务专用数据集微调基础模型的方法。
+- **SFU** — 特殊函数单元（Special Function Unit），GPU 中用于硬件加速近似指数、倒数等超越函数计算的专用单元。
+- **Shadow traffic（影子流量）** — 将线上真实请求的副本同步镜像发送给候选新版本进行验证，但仍只把现有稳定版本的回复返回给用户。
+- **SiLU** — Sigmoid 线性单元（Sigmoid Linear Unit），使用输入自身的 Sigmoid 值对输入进行平滑门控的非线性激活函数。
+- **SLA** — 服务级别协议（Service-Level Agreement），面向客户作出、带有明确承诺条款与违约界定的正式服务契约。
+- **Sliding-window attention（滑动窗口注意力）** — 限制单层注意力仅直接访问当前位置之前固定长度近期窗口的稀疏注意力机制。
+- **SLO** — 服务级别目标（Service-Level Objective），内部设定的可度量工程服务目标，例如指定高分位延迟上限。
+- **SM** — 流式多处理器（Streaming Multiprocessor），NVIDIA GPU 上负责调度 Warp 并集成计算核心与片上局部存储的核心计算单元。
+- **SmoothQuant** — 将激活中的离群幅度平滑转移到权重一侧、在舍入前保持数学等价以改善权重与激活联合低精度量化的算法。
+- **SNAC** — 多尺度神经音频编解码器（Multi-Scale Neural Audio Codec），在多个时间分辨率层级上用离散编码表示音频的编解码器。
+- **Softmax** — 将一组任意实数分数转换为总和为 1 的非负概率分布的归一化指数变换函数。
+- **SparseGPT** — 一种训练后剪枝算法，挑选可移除权重并借助校准样本补偿调整剩余权重以抑制精度损失。
+- **Spectrogram（频谱图）** — 描述声音能量在各个频率上随时间演变的二维时频表示。
+- **Speculative decoding（投机解码）** — 先由轻量提议机制草拟多个后续 Token，再交由目标模型单次前向并行验证以一次推进多个位置的加速技术。
+- **SpecVLM** — 面向视觉-语言模型的投机解码方法，让轻量草稿模型读取更紧凑的视觉特征以提出可供目标模型验证的续写。
+- **SRAM** — 静态随机存取存储器（Static Random-Access Memory），容量较小但速度极快、紧邻计算单元的片上存储结构。
+- **SSE** — 服务器推送事件（Server-Sent Events），基于标准 HTTP 长连接由服务器向客户端单向持续推送文本事件流的协议。
+- **Streaming（流式输出）** — 不必等待整条回答全部生成完毕，每产生一段可用结果即刻逐步回传给客户端的传输模式。
+- **SwiGLU** — Swish 门控线性单元（Swish-Gated Linear Unit），用经过 SiLU 激活的一路投影作为门控来调制另一路线性投影的前馈网络设计。
+- **SXM** — NVIDIA 面向数据中心高密度服务器的 GPU 模组封装规格，其供电与高速互联能力取决于整机系统设计。
+- **Symmetric quantization（对称量化）** — 可表示数值范围以零点为对称中心的量化映射方式。
+- **TeaCache** — 一种近似扩散加速技术，通过估计相邻去噪步变化是否微小来选择性复用前一步计算结果。
+- **Teacher forcing（教师强制）** — 在序列训练中直接将已知的真实前序目标 Token 作为上下文输入来并行训练后续位置预测的方法。
+- **TEI** — Text Embeddings Inference，Hugging Face 推出的专用文本嵌入推理引擎，支持在 Token 预算内高效批处理嵌入请求。
+- **Temperature（温度参数）** — 采样前用于调节概率分布陡峭程度的超参数：低温使概率更集中于高分候选，高温使分布更平缓分散。
+- **Tensor（张量）** — 沿一个或多个维度规则组织起来的数值数组（标量、向量和矩阵均为其特例）。
+- **Tensor Core（张量核心）** — NVIDIA GPU 上专为特定形状与低精度矩阵块乘加运算定制的高吞吐硬件执行单元。
+- **Tensor parallelism（张量并行）** — 将单层内部的矩阵运算切分到多张设备上并行计算并同步合并部分结果的模型并行策略。
+- **TensorRT** — NVIDIA 用于在兼容硬件上对推理计算图进行深度优化编译与高性能执行的推理加速库。
+- **TensorRT-LLM** — NVIDIA 专为大语言模型打造的推理运行时与性能优化框架。
+- **Ternary weights（三元权重）** — 仅取三种离散编码（如负、零、正）并搭配缩放因子表示的模型权重格式。
+- **Test split（测试集）** — 在全部开发与调参决策完成后才启用、用于最终客观评估选定模型的留出数据集。
+- **Thread（线程）** — GPU 程序中负责处理一小份数据的最基本独立执行单元。
+- **Throughput（吞吐量）** — 系统在单位时间内完成的总工作量，例如整套推理服务每秒产出的总输出 Token 数。
+- **Time to completion（完成耗时）** — 从约定的请求发起时刻至所选定的最终完成事件为止流逝的总时间。
+- **Token（词元）** — 分词器用以切分和表示文本的基本词表单元，可对应完整单词、词片段、标点或字符的局部字节。
+- **Token ID（词元 ID）** — 唯一标识分词器词表中某一词条、并用于索引模型输入嵌入表对应行的整数编号。
+- **Tokenizer（分词器）** — 负责在原始可见文本与特定模型专用 Token ID 序列之间执行双向转换的组件。
+- **Tool call（工具调用）** — 模型输出的结构化调用请求，交由应用程序校验参数并执行受控外部操作后再回传结果。
+- **Top-k** — 采样前仅保留当前得分最高的前 k 个候选 Token 的过滤策略。
+- **Top-p** — 核采样（Nucleus Sampling），采样前仅保留按概率从高到低累加刚达到阈值 p 的最小候选集合。
+- **TP** — 张量并行（Tensor Parallelism），将单层运算拆分到多张设备上协同计算并交换中间部分结果。
+- **TPS** — 每秒 Token 数（Tokens Per Second），使用时必须明确指明统计对象是单条输出流还是全服务、以及统计输入还是输出 Token。
+- **TPU** — 张量处理单元（Tensor Processing Unit），Google 面向矩阵乘法等机器学习核心运算定制的专用加速器。
+- **Training split（训练集）** — 直接用于计算损失、反传梯度并更新模型可训练参数的样本集合。
+- **Transformer** — 通过多层堆叠交替执行注意力信息混合与前馈特征变换的现代主流深度学习架构。
+- **Triton Inference Server** — NVIDIA 推出的通用推理服务框架，负责接收网络请求、分发给配置的后端引擎并返回预测结果。
+- **TTFB** — 首字节时间（Time to First Byte），客户端收到服务端首个响应字节的等待耗时（往往早于真正生成内容到达）。
+- **TTFT** — 首 Token 延迟（Time to First Token），从约定请求发起时刻起至观测点收到首个有效输出 Token 为止的耗时。
+- **TTS** — 文本转语音合成（Text-to-Speech），将输入文本合成为自然可播放语音音频的技术。
+- **U-Net** — 先逐级降低空间分辨率提取粗粒度语义、再逐级恢复精细分辨率并通过跳跃连接对齐同尺度特征的经典去噪网络架构。
+- **VAD** — 语音活动检测（Voice Activity Detection），判断连续音频流中哪些时间区间包含真实人声语音的技术。
+- **VAE** — 变分自编码器（Variational Autoencoder），由编码器与解码器组成、常用于在像素图像与紧凑潜在空间之间双向转换的模型。
+- **Validation split（验证集）** — 用于在开发阶段评估模型进展并指导调参决策、但不直接参与权重更新的留出数据集。
+- **Vector（向量）** — 有序排列的一维数值列表，例如单个 Token 对应的嵌入特征向量。
+- **Vector database（向量数据库）** — 专门用于为大量特征向量建立索引、按相似度高效检索近邻向量及其关联原文记录的存储系统。
+- **VLM** — 视觉-语言模型（Vision-Language Model），能够将视觉输入与语言表示或文本生成任务连接起来的多模态模型。
+- **Vocabulary（词表）** — 特定版本分词器所识别的全部词元片段及其对应整数 ID 的固定映射集合。
+- **Vocoder（声码器）** — 将频谱图等声学中间表示合成为可直接播放音频采样波形的神经网络组件。
+- **VRAM** — 显存（Video Random-Access Memory），独立 GPU 上用于存放模型权重、KV Cache 及运行期临时张量的设备内存。
+- **Warp（线程束）** — NVIDIA GPU 上由 32 个线程组成、以统一调度步调共同执行的基本硬件调度单位。
+- **Webhook（网络回调）** — 当异步推理预测完成等事件发生时，服务端主动向应用预设接口发送通知的回调机制。
+- **WebSocket** — 允许客户端与服务端在单条持久化长连接上随时双向收发消息的网络通信协议。
+- **Weight（权重）** — 模型经训练学习得到的可调参数，共同决定网络如何对输入进行变换与预测。
+- **Workload plane（工作负载平面）** — 实际运行模型推理计算与工作节点集群的物理或云端执行层。
+- **XQA** — 面向受支持的分组查询注意力（GQA）与多查询注意力（MQA）形状高度定制的专用 Decode 注意力内核。
+- **Zero point（零点）** — 在仿射整数定量化方案中，与真实实数值 0 相对应的离散整数编码。

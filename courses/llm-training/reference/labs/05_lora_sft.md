@@ -1,14 +1,14 @@
-# Lab 05: Fine-tune a small model with LoRA adapters
+# Lab 05: 使用 LoRA 适配器微调小模型
 
-LoRA trains low-rank adapter parameters while leaving most pretrained weights frozen. This lab performs a short supervised fine-tuning exercise on a pinned public model and checks that adapters receive gradients and actually change.
+LoRA 仅训练低秩适配器参数，同时保持大部分预训练权重冻结。本实验在版本锁定的公开小模型上执行简短的监督微调练习，并检验适配器确实接收到梯度且参数发生了实际变化。
 
 ## Run
 
 ```bash
-# Normal execution
+# 常规执行
 sbatch slurm/05_lora_sft.sbatch --workload small
 
-# Optional profiling
+# 可选性能剖析
 sbatch slurm/05_lora_sft.sbatch --workload small --profiler all
 ```
 
@@ -19,4 +19,4 @@ sacct -j <JOB_ID> --format=JobID,State,ExitCode
 cat results/05_lora_sft/jobs/<JOB_ID>/result.json
 ```
 
-Compare held-out predictions and adapter updates; this in-memory exercise masks padding only and does not save checkpoints.
+请对照检验留出集预测结果与适配器更新情况；本内存内练习仅屏蔽填充位（Padding），不会将检查点写入磁盘。

@@ -1,14 +1,14 @@
-# Lab 30: Overlap Megatron gradient communication
+# Lab 30: 实现 Megatron 梯度通信重叠
 
-Megatron Bridge connects model configuration to Megatron distributed training. Gradient communication can begin while later backward computation is still running.
+Megatron Bridge 将模型配置衔接至 Megatron 分布式训练栈；梯度通信可以在后续层的反向传播计算仍在推进时提前启动。
 
 ## Run
 
 ```bash
-# Normal execution
+# 常规执行
 sbatch slurm/30_megatron_overlap.sbatch --workload small --overlap off --reference "$TRAINING_REFERENCE"
 
-# Optional profiling
+# 可选性能剖析
 sbatch slurm/30_megatron_overlap.sbatch --workload small --overlap off --reference "$TRAINING_REFERENCE" --profiler all
 ```
 
@@ -19,4 +19,4 @@ sacct -j <JOB_ID> --format=JobID,State,ExitCode
 cat results/30_megatron_overlap/jobs/<JOB_ID>/result.json
 ```
 
-Explain what changed, which observation supports the mechanism, and which alternative explanation remains.
+请结合结果清晰说明：究竟改变了哪项配置、哪条观测数据佐证了背后的机制，以及还有哪些尚未排除的备选解释。

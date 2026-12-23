@@ -1,771 +1,760 @@
-# LLM Training
+# 大语言模型训练
 
-LLM Training explains how a large language model learns and how a training step
-uses compute, memory and communication. Learn to preserve the learning objective
-while improving correctness, recoverability, precision, data flow and throughput.
+《大语言模型训练》课程系统阐述大语言模型（LLM）如何学习，以及单个训练步如何使用计算、显存与通信资源。你将学习如何在保持学习目标不变的前提下，提升训练的正确性、可恢复性、数值精度、数据流效率与吞吐性能。
 
-Read [GPU Performance Tools](../gpu-performance-tools/index.html) before practical work.
-Complete GPU Fundamentals and GPU Performance Optimization first, or bring their
-execution, timing and profiling skills. The course develops training mechanics
-through worked examples and controlled experiments; inference serving has its
-own course.
+开始动手实践之前，请先阅读[GPU 性能分析工具](../gpu-performance-tools/index.html)。请先完成《GPU 基础》与《GPU 性能优化》，或确保你已具备相应的执行模型、计时与性能剖析技能。本课程通过分步推导示例与受控实验深入剖析训练机制；推理服务则归属独立课程。
 
-Local GPU practice uses one full H100; distributed-training experiments belong to
-[Advanced Labs](../advanced-gpu-communication/index.html).
-These bounded, often synthetic workloads do not establish production convergence
-or large-model scaling. Follow the shared [Lab Preparation](../lab-guide.html#lab-preparation)
-and read the single setup command's completion summary before practice.
-Software preparation includes optional runtimes; their GPU checks remain separate.
+本地 GPU 实践使用单张完整 H100；分布式训练实验归属[高级实验](../advanced-gpu-communication/index.html)。这些有界、通常采用合成数据的工作负载并不代表生产级收敛表现或大模型规模化扩展效果。开始实践前，请遵循共享[实验准备指南](../lab-guide.html#lab-preparation)并查看单条安装命令的完成摘要。软件准备包含可选运行时；其 GPU 验证门禁仍保持独立。
 
-For a tensor-reading refresher, use [PyTorch for GPU Performance Engineering](../pytorch-gpu-performance-engineering/index.html), a concise visual course with commented examples and no labs.
+如需复习张量代码阅读，请参阅[面向 GPU 性能工程的 PyTorch](../pytorch-gpu-performance-engineering/index.html)，这是一门简明的可视化阅读课程，配有详细注释示例且不含实验。
 
-## 1. Model learning and training objectives
+## 1. 模型学习与训练目标
 
 **Objective**
 
-Distinguish pretraining, continued pretraining, supervised fine-tuning, parameter-efficient tuning, and reward-guided post-training.
+区分预训练、继续预训练、监督微调、参数高效微调以及奖励引导的后训练。
 
 **How it works**
 
-### What model training is
+### 什么是模型训练
 
-A model is a parameterized computation: it takes an input and uses stored numbers, called parameters or weights, to produce an output. Training is the process of changing those numbers using examples and an objective that scores the model's behavior. We do not write a separate rule for every possible answer. Instead, we choose a model structure, a dataset and an update procedure. The resulting behavior is learned from data, so it must be evaluated rather than assumed correct.
+模型是一种参数化计算过程：它接收输入，并利用存储的数值（称为参数或权重）生成输出。训练则是借助样本数据和用于衡量模型表现的目标函数，不断调整这些数值的过程。我们不会为每一个可能出现的答案单独编写规则，而是选定模型结构、数据集与更新流程。最终获得的模型行为是从数据中学习而来的，因此必须经过评估验证，而不能想当然地认为其正确。
 
-A large language model (LLM) works with tokens: pieces of text represented by integer IDs. A token need not be a whole word. A decoder-only language model assigns scores to possible next tokens given a preceding sequence. It can be trained from known examples of which token actually followed a prefix. This course explains that learning process first, then how to make its computation, memory use and communication efficient on H100 GPUs. Basic Python and the two GPU prerequisite courses provide the programming and device foundation.
+大语言模型（LLM）处理的基本单位是 Token（词元）：由整数 ID 表示的文本片段。一个 Token 不一定是完整的单词。仅解码器（Decoder-only）语言模型根据前文序列，为所有可能的下一个 Token 分配分数。它可以利用「给定前缀后实际紧随哪个 Token」的已知样本来进行训练。本课程先讲清这一学习过程，再深入剖析如何在 H100 GPU 上高效执行其计算、显存管理与通信。基础 Python 知识以及两门前置 GPU 课程为你提供了编程与设备层面的基础。
 
-### Why train, and when not to
+### 为何训练，以及何时不必训练
 
-Training is useful when a model must learn a predictive relationship or adapt its behavior to a domain or task. LLM pretraining learns broad language patterns from a large corpus, usually starting from random weights. Continued pretraining reuses an existing checkpoint and a similar objective; fine-tuning adapts a pretrained model using selected examples. Not every model trained from scratch is undergoing LLM pretraining. These choices differ greatly in required data, compute and evaluation. They are introduced in the rest of this lesson and explored later.
+当模型需要学习某种预测关系，或需要针对特定领域与任务调整行为时，训练才具有价值。LLM 预训练通常从随机权重出发，在大规模语料上学习广泛的语言规律。继续预训练（Continued Pretraining）复用已有检查点并沿用类似目标；微调（Fine-tuning）则使用精选样本适配预训练模型。并非所有从零训练的模型都属于 LLM 预训练。这些路线在所需数据、算力与评估方式上差异巨大。本课其余部分将逐一引入这些概念，后续课程再展开深入分析。
 
-Training is not the default solution to every application problem. Using an existing model is inference; supplying documents in a prompt changes its context without necessarily changing its parameters. If prompting or retrieving current facts solves the need, changing weights may add cost and risk without benefit. Training requires suitable permitted data, an evaluation set separate from the update data, and checks for overfitting: performing well on examples seen during training but poorly on new ones.
+训练并非解决所有应用问题的默认方案。直接调用现有模型属于推理；在提示词（Prompt）中提供参考文档只会改变上下文，而未必需要改动模型参数。如果提示词工程或检索最新事实已经能够满足需求，修改权重反而会平添成本与风险而无实际收益。训练需要合规且可用的数据、独立于更新数据的评估集，以及针对过拟合（在训练见过的样本上表现优异，但在新样本上表现糟糕）的检验。
 
-### How one learning step works
+### 单次学习步如何运作
 
-Supervised fine-tuning (SFT) trains an existing model on selected input/target examples. Parameter-efficient fine-tuning (PEFT) limits the amount of trainable state; an adapter is an added trainable component attached to a base model. Low-rank adaptation (LoRA) is one PEFT technique: smaller matrix factors represent an update to selected frozen weights. Reward-guided training instead scores generated answers and adjusts the policy, the model's distribution over possible tokens. These terms identify different choices about supervision and trainable parameters, not one universal training procedure. A checkpoint is saved model or training state; later lessons distinguish a model export from a snapshot sufficient for exact resumption.
+监督微调（SFT）使用精选的输入/目标样本对已有模型进行训练。参数高效微调（PEFT）限制可训练状态的数量；适配器（Adapter）是附加在底座模型上的可训练组件。低秩适配（LoRA）是其中一种 PEFT 技术：它用较小的矩阵因子表示对选定冻结权重的更新量。奖励引导的训练则改为对模型生成的候选答案进行打分，并据此调整策略（Policy，即模型在可能 Token 上的概率分布）。这些术语界定的是监督信号与可训练参数的不同选择，而非某一种通用的训练流程。检查点（Checkpoint）是保存下来的模型或训练状态；后续课时将区分用于部署的模型权重导出与足以支持精确断点续训的完整快照。
 
-Take a small batch of examples. The forward pass computes predictions using the current weights. For next-token training, the model produces logits, which are unnormalized scores for vocabulary entries. Softmax converts scores into probabilities. A loss turns the probability assigned to each known target into a scalar penalty; cross-entropy penalizes low probability on the correct token. The backward pass calculates gradients: how sensitive that loss is to small changes in each trainable weight. An optimizer uses those gradients to change the weights. Repeat with more batches, evaluate on held-out data, and save checkpoints so the state can be used or resumed.
+取一小批样本。前向传播（Forward Pass）使用当前权重计算预测结果。在下一 Token 预测训练中，模型输出 Logits，即词表各项未经归一化的得分。Softmax 将这些得分转化为概率分布。损失函数（Loss）把模型分配给每个已知目标 Token 的概率转化为标量惩罚值；交叉熵（Cross-entropy）会对正确 Token 概率过低的情况施加惩罚。反向传播（Backward Pass）计算梯度（Gradient），即该损失对每个可训练权重微小变化的敏感程度。优化器（Optimizer）依据这些梯度更新权重。随后使用更多批次不断重复这一过程，在留出集（Held-out Data）上评估效果，并保存检查点以便使用或恢复训练。
 
-![Training lifecycle](#diagram-1-training-lifecycle)
+![训练生命周期](#diagram-1-training-lifecycle)
 
-The model's forward pass computes predictions and the loss function assesses their error. Backward does not itself update the weights; the optimizer performs the update. Labels are used to assess predictions during training; the answer for the next generated token is not supplied during ordinary inference. During a causal training forward, many known sequence positions can be processed in parallel while the attention mask prevents a position from seeing its future. Generation must instead obtain later tokens from earlier outputs.
+模型的前向传播负责计算预测值，损失函数负责评估预测误差。反向传播本身不会修改权重，真正的权重更新由优化器完成。标签仅在训练阶段用于评估预测结果；常规推理过程中并不会提供下一个待生成 Token 的标准答案。在因果训练前向传播中，可以并行处理序列中的大量已知位置，同时依靠注意力掩码防止当前位置看到未来信息；而自回归生成则必须依赖前面已生成的输出才能逐步产生后续 Token。
 
-The CPU prepares batches and submits operations. GPU kernels perform the large tensor operations in forward, backward and the update. Weights persist between batches; activations are intermediate values, gradients carry the current learning signal, and an optimizer may keep additional history. This is why training memory is more than a model-file size. GPU optimization must preserve the learning task, not merely make a different or incomplete update finish faster.
+CPU 负责准备输入批次并提交算子任务，GPU 核函数则承担前向传播、反向传播和参数更新中的大规模张量运算。权重在批次之间持久驻留；激活值（Activation）是前向产生的中间数值，梯度携带当前步的学习信号，优化器还可能维护额外的历史统计状态。这正是训练显存远大于模型文件体积的根本原因。GPU 性能优化必须完整保留学习任务本身，而不是让一个语义错误或不完整的更新跑得更快。
 
-Mean squared error (MSE) averages squared prediction-minus-target differences. Plain stochastic gradient descent (SGD) updates a weight by subtracting learning_rate × gradient. The learning rate controls the size of each update.
+均方误差（MSE）对「预测值减目标值」的平方求平均。朴素随机梯度下降（SGD）通过减去 `learning_rate × gradient` 来更新权重，其中学习率（Learning Rate）控制每次更新的步长。
 
-### Execution and dependencies
+### 执行与依赖关系
 
-GPU courses explain how operations execute; training adds the learning contract that decides which values change and why. Every optimization later must preserve this data-to-update lifecycle.
+前置 GPU 课程解释了算子如何在设备上执行；训练则在此基础上引入了学习契约，决定了哪些数值发生变化以及为何变化。后续的一切优化都必须严格维护这条从数据到参数更新的生命周期。
 
-A training procedure connects examples to a parameter update. Text becomes a tokenized batch; the model turns that batch into logits; a scalar objective scores those predictions; backward computes gradients; and the optimizer changes the trainable parameters. A learning-rate scheduler controls the update scale over time. Evaluation and checkpoints then assess and preserve the resulting state.
+完整的训练流程将样本与参数更新串联起来：原始文本经分词形成批次；模型将批次转化为 Logits；标量目标函数为预测打分；反向传播计算梯度；优化器修改可训练参数；学习率调度器（Learning-rate Scheduler）随训练进程调节更新幅度；随后评估与检查点分别用于检验并持久化所得状态。
 
-The training stage changes what enters this loop and what is allowed to change. Pretraining commonly learns next-token prediction from broad corpora while updating the full model. Continued pretraining starts from existing weights and applies a similar objective to another domain or distribution. Supervised fine-tuning uses curated input-response examples. Its loss policy determines whether prompt tokens, response tokens or both contribute; padding is normally excluded.
+所选训练阶段决定了进入该闭环的内容以及允许改变的状态。预训练通常在广泛语料上学习下一 Token 预测并更新全量模型参数。继续预训练从已有权重出发，将类似目标应用于新领域或新分布。监督微调使用精选的输入-响应样本，其损失策略决定提示词 Token、响应 Token 还是两者共同参与损失计算，而填充位（Padding）通常会被排除。
 
-Parameter-efficient methods change the trainable state rather than defining a separate kind of supervision. They freeze base weights and update smaller adapter components, so they can be combined with SFT. Reward-guided methods instead generate candidate responses, score them and use comparative signals to construct the policy objective. They add generation and scoring to the loop before the update.
+参数高效方法改变的是可训练状态的形式，而非定义一种新的监督方式。它们冻结底座权重并仅更新较小的适配器组件，因此可以与 SFT 结合使用。奖励引导方法则不同：它生成多个候选响应、为其打分，并借助组内或相对比较信号构造策略目标，从而在参数更新之前把生成与打分环节纳入训练闭环。
 
-![LLM training lifecycle](reference/diagrams/llm-training-lifecycle.svg)
+![大语言模型训练生命周期](reference/diagrams/llm-training-lifecycle.svg)
 
-To know which procedure a result describes, identify the trainable parameters, the examples and their provenance, the loss denominator, the held-out evaluation split and the checkpoint lineage. Two runs with the same architecture can still be performing different learning tasks if any of these differ.
+要弄清一份实验结果究竟对应哪种训练流程，必须明确可训练参数集合、样本数据及其来源、损失分母、留出评估切分以及检查点谱系。即使两次运行采用完全相同的模型架构，只要其中任何一项不同，它们执行的就可能是截然不同的学习任务。
 
-“Training an LLM” can mean fundamentally different objectives, datasets, trainable state, checkpoints, and evaluation signals. Mixing them makes memory estimates, throughput comparisons, and quality claims meaningless.
+“训练大语言模型”在不同语境下可能对应完全不同的目标函数、数据集、可训练状态、检查点内容与评估信号。将它们混为一谈，会让显存估算、吞吐对比和质量结论失去意义。
 
-### Try a small example
+### 动手算一个小例子
 
-Before a transformer, use the scalar model prediction = weight × input. For inputs 1 and 2 with targets 2 and 4, weight 0 predicts zero. The mean squared error is (4 + 16)/2 = 10 and its gradient is -10. A learning rate of 0.1 makes the next weight 0 - 0.1 × (-10) = 1. The new loss is 2.5. Repetition approaches weight 2; input 3, never used for updates, should then produce approximately 6. This demonstrates the update mechanism, not language understanding.
+在进入 Transformer 之前，先看一个标量模型：`prediction = weight × input`。给定输入 1 和 2、目标 2 和 4，当 `weight = 0` 时预测值全为 0。此时均方误差为 `(4 + 16) / 2 = 10`，其梯度为 `-10`。取学习率 `0.1`，下一步权重变为 `0 - 0.1 × (-10) = 1`，新损失降至 `2.5`。反复迭代后权重会逼近 `2`；随后对从未参与更新的新输入 `3` 进行预测，结果应接近 `6`。这个例子演示的是参数更新机制本身，而非语言理解。
 
 **Practice**
 
-Begin with Lab 32 to observe a weight changing during learning. Read Labs 01 and 05–07 only as previews of later training objectives; their full execution follows the corresponding lessons.
+请从 Lab 32 开始，直观观察权重如何在学习过程中发生变化。此时仅需将 Lab 01 与 Lab 05–07 作为后续训练目标的预览进行阅读；它们的完整执行将在对应课时中进行。
 
-- [Lab 32: Learn a weight and separate training from inference](reference/labs/32_learning_basics.md)
-- [Lab 01: Trace a complete tiny-transformer training step](reference/labs/01_tiny_transformer_train.md)
-- [Lab 05: Fine-tune a small model with LoRA adapters](reference/labs/05_lora_sft.md)
-- [Lab 06: Work through a group-relative policy objective](reference/labs/06_grpo_objective.md)
-- [Lab 07: Verify the GRPO generation-to-update loop](reference/labs/07_grpo_trainer.md)
+- [Lab 32: 学习单个权重并区分训练与推理](reference/labs/32_learning_basics.md)
+- [Lab 01: 追踪完整的微型 Transformer 训练步](reference/labs/01_tiny_transformer_train.md)
+- [Lab 05: 使用 LoRA 适配器微调小模型](reference/labs/05_lora_sft.md)
+- [Lab 06: 拆解组相对策略优化目标](reference/labs/06_grpo_objective.md)
+- [Lab 07: 验证 GRPO 从生成到更新的闭环](reference/labs/07_grpo_trainer.md)
 
 **Mental model**
 
-Data, tokenization, objective, trainable state, evaluation, and checkpoint content change across stages even when the decoder architecture stays fixed.
+即使仅解码器架构保持不变，不同训练阶段的数据、分词、目标函数、可训练状态、评估方式与检查点内容也会随之改变。
 
-## 2. Causal training data
+## 2. 因果训练数据
 
 **Objective**
 
-Produce correct shifted labels, ignored positions, attention masks, and packed examples.
+构造正确的移位标签、忽略位置、注意力掩码以及序列打包样本。
 
 **How it works**
 
-A training batch groups examples for one computation. Tokens are the model's discrete input symbols, represented by integer IDs; labels specify the answers used to calculate the learning error. In next-token training, each eligible position predicts the following token. Padding fills unused positions so examples fit a rectangular tensor, while truncation discards positions beyond a length limit. A loss mask excludes selected labels from the objective; an attention mask determines which input positions can influence each prediction. They control different things.
+训练批次将多条样本组织起来用于一次前向/反向计算。Token 是模型的离散输入符号，以整数 ID 表示；标签（Label）指定用于计算学习误差的标准答案。在下一 Token 预测训练中，每个有效位置都负责预测紧随其后的 Token。填充（Padding）补齐空余位置以使多条变长样本装入矩形张量，截断（Truncation）则丢弃超出长度上限的部分。损失掩码（Loss Mask）将选定标签排除在目标函数之外，而注意力掩码（Attention Mask）决定哪些输入位置能够影响当前位置的预测。两者控制的是截然不同的行为。
 
-Sequence packing places several examples in one tensor row to reduce padding. Position IDs describe positions within the intended sequence, and document boundaries determine whether one example may read another. Packing therefore requires a context policy as well as a storage plan: placing two texts next to each other does not automatically preserve the learning task. Start by tracing which tokens provide context and which labels contribute to loss.
+序列打包（Sequence Packing）将多条短样本放入同一张量行中以减少填充浪费。位置 ID（Position ID）描述每个 Token 在所属序列中的位置，文档边界则决定一个样本是否允许读取另一个样本的上下文。因此，打包不仅需要存储布局方案，还需要明确的上下文隔离策略：仅仅把两段文本拼接在一起并不会自动保持原有学习任务不变。请先追踪哪些 Token 提供上下文、哪些标签真正贡献损失。
 
-The selected training stage defines which text contributes to learning. A token ID is a vocabulary index; the model will output logits, one unnormalized score per possible next token. Cross-entropy turns those scores and the correct label into a scalar penalty; ignored labels do not contribute to its sum or valid-token denominator. A causal mask prevents a position from attending to future tokens, and a packed-example boundary also prevents it from attending to unrelated examples. A block-diagonal causal mask places one causal region per example along the diagonal of the token-to-token attention matrix. Tokens may read earlier positions within their own region; entries connecting different examples are blocked. Here construct the tensors; Lessons 3 and 4 explain their model and gradient paths.
+选定的训练阶段决定了哪些文本参与学习。Token ID 是词表索引；模型会输出 Logits，即为每个候选下一 Token 给出一个未归一化分数。交叉熵将这些分数和正确标签转化为标量惩罚；被忽略的标签既不计入损失总和，也不计入有效 Token 分母。因果掩码（Causal Mask）阻止当前位置关注未来 Token，而打包样本的边界同样会阻止它关注无关样本。分块对角因果掩码（Block-diagonal Causal Mask）在 Token 对 Token 的注意力矩阵对角线上为每条样本划出独立的因果下三角区域：Token 可以读取自身所属区域内更早的位置，但连接不同样本的矩阵项会被屏蔽。本课聚焦于张量构造；第 3 课和第 4 课将进一步解析它们的模型计算与梯度回传路径。
 
-Text first passes through a tokenizer's vocabulary and normalization rules to become token IDs. The model's embedding table maps those IDs to learned vectors. In causal language modeling, the logits at position `t` predict the next token at `t+1`; the loss must align each prediction with that next-token target rather than the token already supplied at the same position.
+文本首先经过分词器的词表和归一化规则，转化为 Token ID。模型的嵌入表（Embedding Table）将这些 ID 映射为可学习的向量。在因果语言建模中，位置 `t` 处的 Logits 用于预测 `t+1` 处的下一个 Token；因此损失计算必须将每个预测与下一位置的目标对齐，而不是与当前位置已经输入的 Token 对齐。
 
-A loss mask decides which predictions contribute to the objective. Padding and any excluded prompt positions receive an ignore label and are left out of both the loss sum and the valid-token denominator. An attention mask answers a separate question: which input positions may influence each prediction? Ignoring a label does not stop other positions from attending to its input token.
+损失掩码决定哪些预测位置计入目标函数。填充位以及任何被排除的提示词位置都会被赋值为忽略标签，从而同时从损失分子总和与有效 Token 分母中剔除。注意力掩码回答的则是另一个问题：哪些输入位置可以影响每个预测？忽略某个位置的标签并不会阻止后续位置在注意力中读取该位置的输入 Token。
 
-![Text, tokens, token IDs, embeddings, and shifted labels](reference/diagrams/text-tokens-token-ids-embeddings-and-shifted-labels.svg)
+![文本、Token、Token ID、嵌入向量与移位标签](reference/diagrams/text-tokens-token-ids-embeddings-and-shifted-labels.svg)
 
-Packing puts several examples into fewer tensor rows. If those examples must remain independent, their attention regions need boundaries: a block-diagonal causal mask, or explicit packed-sequence metadata understood by the selected backend, blocks cross-example attention. Position IDs must follow the intended positional scheme. Resetting positions alone does not isolate examples unless that backend explicitly converts the resets into attention boundaries.
+序列打包把多条样本放进更少的张量行里。如果这些样本在语义上必须保持独立，它们的注意力区域就必须具备边界隔离：借助分块对角因果掩码，或向所选注意力后端传递其明确支持的打包序列元数据，可以阻断跨样本注意力。位置 ID 也必须遵循预定的位置编码方案。仅仅重置位置 ID 并不能隔离样本，除非底层后端明确将位置重置转换为真实的注意力边界。
 
-![Causal batch](#diagram-2-causal-batch)
+![因果训练批次](#diagram-2-causal-batch)
 
-First-fit packing supplies a concrete storage plan. Process example lengths in order, place each in the first bin with enough capacity, and open a new bin if none fits. With capacity 8 and lengths 5, 3 and 4, lengths 5 and 3 share the first bin; length 4 starts a second. This simple rule need not find the fewest bins. Each stored example span must still receive its own lower-triangular causal region. Lab 25 checks the allocation and mask structure; constructing labels and validating an actual packed learning objective remain separate work.
+首次适应（First-fit）打包给出了一种具体的存储规划方式：按顺序遍历样本长度，将每个样本放入第一个剩余容量足够的箱（Bin）中；若没有合适的箱，则新开一个。假设箱容量为 8，样本长度依次为 5、3、4，则长度为 5 和 3 的样本共享第一个箱，长度为 4 的样本开启第二个箱。这条简单规则并不保证得到最少的箱数，而且每个存放进来的样本区间仍然必须拥有各自独立的下三角因果注意力区域。Lab 25 检验打包分配与掩码结构；构造移位标签并在真实模型中验证打包后的学习目标则属于独立步骤。
 
-Example identity, token count, retained or truncated regions, unmasked tokens and packed boundaries connect the batch back to the source data. Licensing, privacy, deduplication and strict train/evaluation separation remain part of the learning contract even when packing makes the storage more efficient.
+样本标识、Token 数量、保留或截断的区间、未屏蔽的有效 Token 数以及打包边界，共同将批次与源数据关联起来。即便打包大幅提升了存储利用率，数据许可、隐私合规、去重以及严格的训练集/评估集隔离依然是学习契约不可豁免的部分。
 
-Padding, prompt masking, truncation, chat templates, and packing change the loss denominator and sometimes which tokens can attend to one another. A faster pipeline with a different batch is not equivalent training.
+填充、提示词掩码、截断、对话模板以及序列打包都会改变损失分母，有时甚至会改变 Token 之间能否相互关注。如果更快的流水线改变了实际批次语义，它就不是等价训练。
 
-For tokens [A, B, C], a causal next-token objective pairs the representation after A with label B and the representation after B with label C. It must not train the position after C to predict the first token of an unrelated packed document. An attention boundary prevents reading the other document, while a loss mask excludes invalid prediction targets; those two controls solve different problems.
+对于 Token 序列 `[A, B, C]`，因果下一 Token 目标会将 `A` 之后的表示与标签 `B` 配对，将 `B` 之后的表示与标签 `C` 配对；它绝不能训练 `C` 之后的位置去预测另一篇无关打包文档的首个 Token。注意力边界阻止模型读取另一篇文档，而损失掩码剔除无效预测目标——这两项控制机制解决的是两个完全不同的问题。
 
 **Practice**
 
-Use Lab 25 for packing plans and mask checks, and inspect the masked positions in Lab 13. Defer the full loss and gradient comparison until Lesson 4.
+使用 Lab 25 练习打包规划与边界掩码校验，并在 Lab 13 中检查被屏蔽的标签位置。完整的损失与梯度对比留待第 4 课完成。
 
-- [Lab 25: Pack variable-length examples without crossing boundaries](reference/labs/25_sequence_packing.md)
-- [Lab 13: Decide which tokens contribute to the training loss](reference/labs/13_loss_masking.md)
+- [Lab 25: 在不跨越边界的前提下打包变长样本](reference/labs/25_sequence_packing.md)
+- [Lab 13: 决定哪些 Token 参与训练损失计算](reference/labs/13_loss_masking.md)
 
 **Mental model**
 
-A causal model predicts the next token. Padding and prompt regions may be excluded from loss; packing combines examples while preventing attention and labels from crossing example boundaries.
+因果语言模型预测下一个 Token。填充位与提示词区域可被排除在损失之外；序列打包在合并多条样本的同时，必须防止注意力与标签跨越样本边界。
 
-## 3. Decoder architecture and information flow
+## 3. 解码器架构与信息流
 
 **Objective**
 
-Follow embeddings, normalization, attention, residual paths, MLP, and logits with shapes.
+结合张量形状，完整追踪词嵌入、归一化、注意力、残差路径、MLP 与 Logits。
 
 **How it works**
 
-A decoder-only transformer is a neural-network architecture that builds a representation for each token using the context it is allowed to read, then scores possible next tokens. An embedding turns a token ID into a vector. Each transformer block combines attention, a feed-forward network and residual connections. Attention mixes information from permitted positions; a head is one attention component with its own learned projections. A projection is a learned linear transformation. The feed-forward network, often called a multilayer perceptron (MLP), transforms each position's vector through additional learned operations. An activation function introduces a nonlinear change: its output cannot be expressed as just a weighted sum plus bias. Placing it between learned linear operations prevents the MLP from collapsing into a single matrix-and-bias operation. An activation function is the transformation; activations are the values produced by the network.
+仅解码器 Transformer 是一种神经网络架构：它利用每个 Token 被允许读取的上下文为其构建向量表示，然后对所有可能的下一个 Token 打分。词嵌入（Embedding）将 Token ID 映射为向量。每个 Transformer 块由注意力层、前馈网络与残差连接组合而成。注意力层融合来自允许访问位置的信息；每个注意力头（Head）都是拥有独立可学习投影矩阵的注意力子组件。投影（Projection）指可学习的线性变换。前馈网络通常称为多层感知机（MLP），通过额外的可学习运算对每个位置的向量分别进行变换。激活函数（Activation Function）引入非线性变换，使其输出无法简化为单一的加权和加偏置；将其置于线性变换之间可防止多层 MLP 坍缩为单次矩阵乘加运算。注意区分两个相近术语：激活函数指非线性变换规则本身，而激活值（Activations）指网络前向传播过程中产生的中间张量数值。
 
-Activations are intermediate values produced during a forward pass. Normalization rescales them using statistics of the vector, and residual addition adds an earlier representation to a transformed one. Attention creates query, key and value vectors through learned projections: queries seek relevant context, keys supply information for matching, and values supply the information mixed into the result. Rotary positional embeddings (RoPE) encode relative position through rotations of query/key components. The final projection produces logits—unnormalized vocabulary scores. This architecture description explains the stages before the lesson follows their tensor shapes and memory costs.
+激活值是前向传播期间生成的中间数值。归一化（Normalization）利用向量的统计量对激活值进行重新缩放，残差相加（Residual Addition）将先前的表示直接叠加到变换后的表示上。注意力层通过可学习投影生成查询（Query）、键（Key）和值（Value）向量：查询用于寻找相关上下文，键提供用于相似度匹配的特征，值提供待加权混合的内容。旋转位置编码（RoPE）通过旋转查询和键向量中的分量来编码相对位置。最终的词表投影层输出 Logits——即未经归一化的词表得分。先理清这些架构组件的作用，本课再逐步追踪它们的张量形状与显存开销。
 
-![Decoder-only language model from token IDs to logits](reference/diagrams/decoder-only-language-model-from-token-ids-to-logits.svg)
+![仅解码器语言模型：从 Token ID 到 Logits](reference/diagrams/decoder-only-language-model-from-token-ids-to-logits.svg)
 
-Batches contain IDs, masks, positions, and labels. The transformer maps those tensors into logits while retaining intermediate activations needed by backward.
+输入批次包含 Token ID、掩码、位置信息与标签。Transformer 将这些张量映射为 Logits，同时保留反向传播所需的中间激活值。
 
-### From token IDs to attention inputs
+### 从 Token ID 到注意力输入
 
-Let `B` be batch size, `S` sequence length, `H` hidden width and `V` vocabulary size. Input IDs have shape `[B,S]`. Looking them up in the embedding table produces `[B,S,H]`: one H-value vector for each token position. Positional information tells the model where that vector occurs in the sequence.
+设 `B` 为批大小，`S` 为序列长度，`H` 为隐藏层宽度，`V` 为词表大小。输入 Token ID 的形状为 `[B, S]`。在嵌入表中查表后得到形状为 `[B, S, H]` 的张量，即每个 Token 位置对应一个长度为 `H` 的向量。位置信息则告诉模型该向量处于序列中的哪一个位置。
 
-The concrete decoder example uses learned positional embeddings, added to token embeddings. Its LayerNorm subtracts a vector's mean, divides by `sqrt(variance + epsilon)`, and applies a learned scale and offset. Other architectures make different choices: RoPE rotates query/key components rather than adding a learned position vector. The walkthrough must follow the actual architecture instead of treating these methods as interchangeable.
+本课的具体解码器示例采用可学习的位置嵌入，直接与词嵌入相加。其 LayerNorm 层减去向量均值、除以 `sqrt(variance + epsilon)`，再应用可学习的缩放因子与偏置。其他架构则会做出不同选择：例如 RoPE 旋转查询与键向量分量，而非直接叠加可学习的位置向量。分析架构时必须紧扣具体实现，切勿将这些位置编码方法混为一谈。
 
-### Mix information from allowed positions
+### 融合允许访问位置的信息
 
-From normalized hidden values, learned projections form queries Q, keys K and values V. Here V names the value tensor, not the vocabulary size above. Here, `heads` is the number of attention heads and `head_dim` is the number of values in each head's vector. These tensors are commonly arranged as `[B,heads,S,head_dim]`. A query describes what a position seeks, a key contributes a matching score, and a value supplies content to combine.
+归一化后的隐藏状态经由可学习投影生成查询 `Q`、键 `K` 与值 `V`（注意此处的 `V` 指 Value 张量，而非上文的词表大小）。设 `heads` 为注意力头数，`head_dim` 为每个头的向量维度，这些张量通常排布为 `[B, heads, S, head_dim]`。查询表达当前位置在寻找什么，键贡献匹配得分，值则提供需要加权融合的内容。
 
-For one head, scaled dot-product attention is `softmax(Q @ K.T / sqrt(head_dim) + mask) @ V`. Query-key products give scores; scaling controls their magnitude; the mask excludes forbidden positions; softmax converts allowed scores into weights; and those weights mix the value vectors. In square causal attention, each position can use itself and earlier positions. A fused implementation can perform this calculation without storing the entire score matrix. PyTorch's `scaled_dot_product_attention` expresses the operation and selects a supported implementation. Grouped-query attention (GQA) uses fewer K/V heads shared across more query heads.
+对单个注意力头而言，缩放点积注意力计算为 `softmax(Q @ K.T / sqrt(head_dim) + mask) @ V`。查询与键的点积得到原始相关性分数；缩放因子用于稳定分数幅度；掩码剔除禁止访问的位置；Softmax 将允许位置的分数转为权重；最后用这些权重对值向量加权求和。在方阵形式的因果注意力中，每个位置只能读取自身及更早的位置。融合算子实现无需在显存中实例化完整的分数矩阵即可完成该计算。PyTorch 的 `scaled_dot_product_attention` 负责表达该数学运算并自动分派受支持的底层实现。分组查询注意力（GQA）则让多个查询头共享更少数量的键/值头。
 
-### Return to the hidden representation and produce logits
+### 返回隐藏表示并生成 Logits
 
-The attention output projection returns to width H so it can be added to the residual path. The MLP expands the hidden dimension, applies a nonlinear activation and contracts it again before another residual addition. This example uses Gaussian error linear unit (GELU), `x*Phi(x)`, where Phi is the standard normal cumulative probability. Final normalization and a vocabulary projection produce logits `[B,S,V]`.
+注意力输出投影将特征映射回隐藏宽度 `H`，以便叠加到残差路径上。随后 MLP 将隐藏维度扩展、施加非线性激活，再压缩回宽度 `H` 并进行第二次残差相加。本示例采用高斯误差线性单元（GELU），即 `x * Phi(x)`，其中 `Phi` 为标准正态分布累积分布函数。经过最终归一化与词表投影后，模型输出形状为 `[B, S, V]` 的 Logits。
 
-![Causal self-attention and MLP data flow](reference/diagrams/causal-self-attention-and-mlp-data-flow.svg)
+![因果自注意力与 MLP 数据流](reference/diagrams/causal-self-attention-and-mlp-data-flow.svg)
 
-A logit is a score, not a probability. Softmax exponentiates the scores and divides by their sum, producing nonnegative probabilities that sum to one. Cross-entropy for a known next token is the negative natural logarithm of its probability, so assigning that token more probability lowers the loss.
+Logit 是未归一化得分，而非概率。Softmax 对得分取指数并除以其总和，从而得到非负且总和为 1 的概率分布。对于已知的下一目标 Token，交叉熵等于其预测概率的负自然对数，因此为正确 Token 分配更高概率会直接降低损失。
 
-Backward traces how that loss depends on each trainable parameter and computes its gradient. Simple gradient descent subtracts learning rate times gradient. AdamW instead uses running averages of gradients and squared gradients to adapt the update, with decoupled weight decay separately shrinking parameters toward zero. It does not mix that decay into the gradient used for the adaptive calculation.
+反向传播追踪该损失如何依赖于每个可训练参数，并计算对应梯度。朴素梯度下降直接减去「学习率 × 梯度」。而 AdamW 维护梯度及其平方的指数移动平均来自适应调节更新步长，同时采用解耦权重衰减（Decoupled Weight Decay）单独将参数向零收缩，而不会把衰减项混入自适应估计所用的梯度中。
 
-![Decoder training step](#diagram-3-decoder-training-step)
+![解码器训练步](#diagram-3-decoder-training-step)
 
-Shape reasoning reveals compute, activation memory, communication, and kernel efficiency. It also separates parameters that persist across steps from activations whose size grows with microbatch and sequence length.
+基于张量形状的定量推理能够清晰揭示计算量、激活显存、通信量与核函数效率，同时还能将跨步持久驻留的参数与随微批次大小及序列长度增长的激活值明确区分开来。
 
 **Practice**
 
-Inspect the forward shapes in Lab 01 and trace tokens to logits. Run the complete training update after Lesson 4.
+在 Lab 01 中检查前向传播各阶段张量形状，追踪从 Token 到 Logits 的完整路径。完整训练更新的执行请在第 4 课之后完成。
 
-- [Lab 01: Trace a complete tiny-transformer training step](reference/labs/01_tiny_transformer_train.md)
+- [Lab 01: 追踪完整的微型 Transformer 训练步](reference/labs/01_tiny_transformer_train.md)
 
 **Mental model**
 
-Token IDs select embeddings; repeated decoder blocks transform `[batch, sequence, hidden]`; the language-model head maps hidden states to vocabulary logits.
+Token ID 检索出词嵌入；堆叠的解码器块持续变换 `[batch, sequence, hidden]` 表示；最终的语言模型头将隐藏状态映射为词表 Logits。
 
-## 4. The parameter-update lifecycle
+## 4. 参数更新生命周期
 
 **Objective**
 
-Order forward, loss, backward, gradient handling, optimizer update, and zeroing correctly.
+以正确顺序编排前向传播、损失计算、反向传播、梯度处理、优化器更新与梯度清零。
 
 **How it works**
 
-A training step performs a parameter update. The forward pass computes predictions from current parameters; the loss turns prediction error into a scalar objective; backward computes gradients describing sensitivity of that loss to parameters; the optimizer then changes the parameters using those gradients and its update rule. Backward does not itself update the weights. PyTorch autograd is the automatic-differentiation system that records supported operations and applies their derivative rules.
+单个训练步的核心是完成一次参数更新：前向传播依据当前参数计算预测结果；损失函数把预测误差汇总为标量目标；反向传播计算该损失对各参数的敏感度（即梯度）；优化器随后结合这些梯度和自身更新规则修改参数。反向传播本身并不更新权重。PyTorch Autograd 是自动微分引擎，负责记录受支持的前向算子并在反向阶段按链式法则求导。
 
-A microbatch is a smaller group processed within a larger intended update. Several microbatches may contribute before the optimizer runs, provided their losses are normalized consistently. Gradient clipping limits the gradient's magnitude, while a learning-rate scheduler changes the update scale over training. These operations have an order because later stages consume earlier results. The distributed averaging and precision-scaler cases below are extensions of this basic loop, not prerequisites for understanding why one weight changes.
+微批次（Microbatch）是在一次更大的预期更新中分批处理的小样本组。只要各微批次的损失归一化权重保持一致，多个微批次的梯度就可以在优化器执行前依次累积。梯度裁剪（Gradient Clipping）用于限制梯度幅值，学习率调度器则随训练进度调整更新步长。由于后续阶段消费前序阶段的输出，这些步骤具有严格的执行顺序。下文提及的分布式梯度平均与精度缩放器属于该基础循环的扩展情形，而非理解单个权重如何更新的前提。
 
-The decoder produces logits and the batch supplies valid labels. Training converts their scalar loss into parameter updates through autograd and optimizer state.
+解码器产出 Logits，批次提供有效标签；训练通过 Autograd 与优化器状态将它们的标量损失转化为参数更新。
 
-### Build gradients, then update parameters
+### 先构建梯度，再更新参数
 
-Forward computes logits from the current parameters, and the loss combines errors over valid labels. Backward differentiates that scalar and accumulates gradients into parameter buffers. The optimizer consumes those gradients to change the weights. Clearing gradients after the update, or before the next intended backward, prevents an earlier step from unintentionally contributing to the next one.
+前向传播利用当前参数算出 Logits，损失函数对所有有效标签的误差进行聚合。反向传播对该标量求导，并将算出的梯度累加到参数对应的梯度缓冲区中。优化器读取这些梯度来更新权重。在更新之后或下一次预期反向传播之前清空梯度，可避免上一步的残余梯度意外混入下一步更新。
 
-![Forward, backward, optimizer, and next training step](reference/diagrams/forward-backward-optimizer-and-next-training-step.svg)
+![前向传播、反向传播、优化器与下一训练步](reference/diagrams/forward-backward-optimizer-and-next-training-step.svg)
 
-Lab 01 runs forward and loss inside CUDA bfloat16 (BF16) autocast, then exits the context before backward. Autocast selects computation formats for supported operations; it does not convert every stored parameter to BF16. This BF16 recipe does not use 16-bit floating point (FP16) loss scaling. When a separate FP16 recipe does use scaling, gradients must be unscaled before their true magnitudes are checked or clipped.
+Lab 01 在 CUDA bfloat16（BF16）自动混合精度上下文（`autocast`）内执行前向传播与损失计算，并在进入反向传播前退出该上下文。Autocast 为受支持的算子自动选择计算精度格式，而不会把所有存储参数统统转换为 BF16。这种 BF16 配方不需要 16 位浮点（FP16）损失缩放；而在另行采用损失缩放的 FP16 配方中，必须在检查真实梯度幅值或执行梯度裁剪之前先对梯度取消缩放（Unscale）。
 
-### Control gradient magnitude at the correct point
+### 在正确时机控制梯度幅值
 
-Gradient-norm clipping acts on the combined parameter-gradient vector before the optimizer update. A gradient `[3,4]` has Euclidean (L2) norm 5. A limit of 1 scales it to `[0.6,0.8]`, preserving direction while reducing magnitude. `clip_grad_norm_` modifies the gradients and reports their pre-clipping norm. Non-finite gradients must be rejected before updating. Clipping bounds the gradient, not necessarily the adaptive optimizer's parameter-update norm.
+梯度范数裁剪在优化器更新之前作用于合并后的整体参数梯度向量。例如向量 `[3, 4]` 的欧氏（L2）范数为 `5`，若上限设为 `1`，则会将其按比例缩放为 `[0.6, 0.8]`，在缩小幅值的同时保持方向不变。`clip_grad_norm_` 会原地修改梯度并返回裁剪前的范数。一旦检测到非有限（NaN/Inf）梯度，必须在参数更新之前予以拒绝。需要注意，梯度裁剪限制的是梯度范数，而未必直接限定自适应优化器最终施加的参数更新量范数。
 
-The optimizer may also maintain persistent state. AdamW keeps first and second moments; a separate higher-precision master-weight copy depends on the mixed-precision implementation and is not an automatic extra allocation in every recipe. The learning-rate scheduler advances according to its declared unit, such as optimizer updates. These states belong in memory and restart accounting. Lab 01's optional save is only a partial snapshot; Lesson 5 explains complete resume state.
+优化器自身也可能维护持久状态。AdamW 会保存一阶矩和二阶矩；至于是否额外保留一份更高精度的主权重（Master Weights）副本，则取决于具体的混合精度实现，并非所有混合精度配方都会自动产生这笔分配。学习率调度器须按其声明的计数单位（例如优化器更新步数）推进。所有这些状态都必须纳入显存核算与断点恢复账本。Lab 01 中的可选保存仅是部分快照；第 5 课将详细讲解完整的恢复状态。
 
-### Keep the same objective across microbatches and ranks
+### 在跨微批次与跨 Rank 场景下保持同一目标
 
-Several microbatches can contribute before one update. With unequal valid-token counts, averaging their mean losses equally gives short microbatches too much weight. Instead, combine loss sums and valid-token counts, or weight each contribution so the accumulated gradient matches the intended reference batch.
+在单次优化器更新前，可以由多个微批次共同贡献梯度。如果各微批次的有效 Token 数不相等，直接对它们的平均损失取算术平均会让较短的微批次获得过高的权重。正确做法是汇总所有微批次的损失总和与有效 Token 总数，或按各微批次有效 Token 占比加权，使累积得到的梯度与预期的全局参考批次完全一致。
 
-The same issue occurs across ranks. Under ordinary DistributedDataParallel (DDP) averaging over R ranks, each rank can backpropagate **R × local_loss_sum / global_valid_tokens**. DDP's later division by R cancels that factor, leaving the global token-weighted gradient. Count valid tokens across all ranks and the **entire intended accumulation window**. With two ranks holding 100 and 300 valid labels, this gives the concatenated 400-token objective; averaging their two local means does not.
+同样的问题也会出现在多 Rank 分布式训练中。在常规 DistributedDataParallel（DDP）对 `R` 个 Rank 求平均的语义下，每个 Rank 可以反向传播 `R × local_loss_sum / global_valid_tokens`。DDP 随后执行的除以 `R` 操作会恰好抵消该系数，留下严格的全局按有效 Token 加权的梯度。这里的有效 Token 计数必须跨越所有 Rank 以及**整个预期的梯度累积窗口**。例如两个 Rank 分别拥有 100 和 300 个有效标签时，上述做法等价于拼接后的 400 Token 全局目标；简单平均两者的局部均值则会偏离该目标。
 
-DDP's `no_sync` can suppress intermediate communication while microbatches accumulate, with synchronization at the final microbatch. It does not choose the correct loss denominator for the program. This derivation assumes default averaging, not a custom hook or rank-joining policy with different semantics. It is a preview for Lesson 11; the first single-GPU pass needs only the forward, loss, backward and update sequence.
+DDP 的 `no_sync` 上下文管理器可以在微批次累积期间抑制中间梯度通信，仅在最后一个微批次触发同步，但它并不会自动为程序选出正确的损失分母。上述推导基于默认的梯度平均语义，不适用于自定义通信钩子或改变了归约语义的 Rank 加入策略。此处仅作为第 11 课的前瞻；首次单卡实践只需牢固掌握前向、损失、反向与更新这一核心序列。
 
-A loop can run quickly while applying the wrong gradient scale, clipping at the wrong time, accumulating stale gradients, or stepping its scheduler on the wrong cadence. Performance evidence is invalid until update semantics are tested.
+一个训练循环即便运行速度极快，如果应用了错误的梯度缩放比例、在错误时机裁剪、累积了陈旧梯度，或按错误节奏步进调度器，其结果依然无效。在更新语义通过检验之前，任何性能数据都不成立。
 
 **Practice**
 
-Run Labs 01 and 13, then revisit Lab 25 to connect mask structure to valid-token loss. Preview Lab 02; its matched-work accumulation experiment belongs to Lesson 8.
+请运行 Lab 01 和 Lab 13，然后重温 Lab 25，将掩码结构与有效 Token 损失串联起来。预览 Lab 02 即可，其等价工作量的梯度累积对比实验属于第 8 课。
 
-- [Lab 01: Trace a complete tiny-transformer training step](reference/labs/01_tiny_transformer_train.md)
-- [Lab 13: Decide which tokens contribute to the training loss](reference/labs/13_loss_masking.md)
-- [Lab 25: Pack variable-length examples without crossing boundaries](reference/labs/25_sequence_packing.md)
-- [Lab 02: Trade microbatch size for peak memory](reference/labs/02_gradient_accumulation.md)
+- [Lab 01: 追踪完整的微型 Transformer 训练步](reference/labs/01_tiny_transformer_train.md)
+- [Lab 13: 决定哪些 Token 参与训练损失计算](reference/labs/13_loss_masking.md)
+- [Lab 25: 在不跨越边界的前提下打包变长样本](reference/labs/25_sequence_packing.md)
+- [Lab 02: 权衡微批次大小与峰值显存](reference/labs/02_gradient_accumulation.md)
 
 **Mental model**
 
-Autograd records the forward graph, backward accumulates gradients into parameter buffers, and the optimizer updates parameters from those buffers and its state.
+Autograd 记录前向计算图，反向传播将梯度累积写入参数梯度缓冲区，优化器再依据梯度缓冲区和自身状态更新模型参数。
 
-## 5. Training evaluation and recovery
+## 5. 训练评估与故障恢复
 
 **Objective**
 
-Save every state needed to reproduce the next training step after interruption.
+完整保存中断后复现下一个训练步所需的全部状态。
 
 **How it works**
 
-Evaluation measures a model's behavior on examples not used for the current parameter updates. A checkpoint is a saved snapshot of training state; resuming means restoring enough state to perform the intended next update. Saving model weights alone can support inference or a new fine-tuning run, but does not necessarily reproduce a paused training run. Optimizer history, learning-rate position and random choices can affect what happens next.
+评估（Evaluation）用于衡量模型在未参与当前参数更新的样本上的表现。检查点（Checkpoint）是保存下来的训练状态快照；恢复（Resuming）指还原足以执行预期下一步更新的全部状态。仅保存模型权重足以支持推理部署或开启一次新的微调，却未必能忠实复现被中断的训练轨迹——优化器历史矩状态、学习率调度位置以及随机数状态都会直接影响下一步的计算结果。
 
-A random-number generator (RNG) produces reproducible pseudorandom sequences from its state. An epoch is a pass through a dataset; a sampler chooses examples and their order; a data cursor records how far consumption has progressed. Atomic checkpoint publication makes a completed snapshot become visible as a unit rather than exposing a partly written file. This saved restart checkpoint differs from activation checkpointing, which later recomputes intermediate values during backward to save GPU memory.
+随机数生成器（RNG）依据内部状态产生可复现的伪随机序列。轮次（Epoch）表示遍历数据集的一整遍；采样器（Sampler）决定样本的选取与排列顺序；数据游标（Data Cursor）记录数据消费的当前进度。原子检查点发布（Atomic Checkpoint Publication）使完整快照作为一个不可分割的整体对外可见，避免暴露只写了一半的残缺文件。这种持久化到存储介质的断点续训检查点，与后文为了节省 GPU 显存而在反向传播中重计算中间值的激活检查点（Activation Checkpointing）完全不同。
 
-A correct step is a state transition. Exact resume means restoring the complete pre-transition state and consuming the same next data, not merely loading similar weights.
+正确的训练步本质上是一次确定的状态转移。精确恢复意味着还原状态转移前的全部状态并消费完全相同的下一批数据，而不仅仅是加载数值相近的权重。
 
-A resumable checkpoint captures the state just before a well-defined next transition. The model weights are only one part. The optimizer's moments and step counts affect the next update; the scheduler's position affects its scale; and a precision scaler or 8-bit floating point (FP8) recipe can affect the arithmetic. Adapters and their configuration must also match the base model.
+一份支持精确续训的检查点必须完整捕获清晰边界之前的状态。模型权重只是其中一部分：优化器的一阶/二阶矩和步数计数决定下一步更新量；调度器位置决定当前学习率；精度缩放器（GradScaler）或 8 位浮点（FP8）配方历史会影响底层算术行为；若使用了适配器，其权重与配置也必须与底座模型严格匹配。
 
-The next batch is state too. CPU and accelerator RNG states affect random choices, while the distributed sampler epoch and data cursor determine which examples come next. If a checkpoint is taken inside an accumulation window, the accumulated gradients and current microbatch position must be retained. Version, configuration and artifact identity establish how these values are interpreted.
+下一个输入批次同样属于状态的一部分。CPU 与加速器（GPU）的 RNG 状态决定了 Dropout 等随机行为，分布式采样器的 Epoch 与数据游标决定了下一批读取哪些样本。若在梯度累积窗口中途保存检查点，还必须保留已累积的梯度及当前微批次进度。此外，软件版本、配置参数与产物标识决定了应如何解析这些持久化数值。
 
-Saving should expose only a complete snapshot. Data is written to a temporary private location, participating ranks coordinate at the declared boundary, and completeness is checked before the snapshot is made visible atomically. A partially written file or a mix of states from different updates cannot define a valid restart.
+保存机制应确保对外只暴露完整的快照：先将数据写入私有的临时路径，各参与 Rank 在约定的训练步边界完成同步，校验文件完整性后再通过原子操作将其切换为可见。写入不完整的文件，或混杂了不同更新步状态的快照，都无法定义有效的断点恢复。
 
-Restoration is tested by continuing both an uninterrupted run and a restored run from the same boundary with the same next data. A deterministic supported recipe may require bitwise equality; a nondeterministic kernel path needs an explicit tolerance-based continuation claim. Merely loading the file proves neither. Evaluation separately uses held-out data and weights loss by valid tokens so unequal batch lengths do not distort the reported mean.
+检验恢复正确性的标准方法是：从同一边界出发、喂入相同的下一批数据，对比不中断连续运行与从检查点恢复后的运行轨迹。在受支持的确定性配方下可要求按位一致；而在包含非确定性核函数的路径上，则需要明确声明带误差容忍度的续训验收标准。仅仅能够无报错地加载检查点文件，既不能证明按位一致，也不能证明续训等价。评估阶段则应独立使用留出集，并按有效 Token 数对损失加权，防止变长批次扭曲平均指标。
 
-![Exact resume](#diagram-4-exact-resume)
+![精确恢复训练](#diagram-4-exact-resume)
 
-For example, save immediately after update 40 with no partial gradients. The checkpoint records the model and optimizer after that update, the scheduler position, the RNG states and the cursor for the next batch, B41. Both an uninterrupted run and a restored run must now consume B41 and use the same update-41 learning rate and random choices. Restoring only the weights can instead restart optimizer moments, replay an earlier batch or draw different dropout masks. Compare the next update under the declared deterministic or tolerance-based contract; these update numbers illustrate the boundary, not a measured run.
+举个例子：假设在第 40 次参数更新刚完成且不存在未完成累积梯度的边界保存检查点。该检查点记录更新 40 之后的模型权重与优化器状态、调度器位置、RNG 状态以及指向下一批数据 `B41` 的游标。此时，连续运行与恢复后的运行都必须读取 `B41`，并采用完全相同的第 41 步学习率与随机掩码。如果只恢复模型权重，就可能导致优化器矩估计被清零重算、重放旧批次数据，或采出不同的 Dropout 掩码。请按照声明的确定性或容忍度契约对比下一步更新（此处步数仅为示意边界，非实测数据）。
 
-Missing optimizer, scheduler, scaler, RNG, sampler, or partial-accumulation state can silently fork the run. A checkpoint that loads successfully may still fail continuation equivalence.
+遗漏优化器、调度器、缩放器、RNG、采样器或未完成累积梯度中的任何一项，都会导致训练轨迹静默分叉。能够成功加载的检查点，依然可能在续训等价性检验中失败。
 
 **Practice**
 
-Use Lab 24 to compare uninterrupted and restored continuation at the same saved boundary, including the next parameter update.
+运行 Lab 24，在同一保存边界上对比不中断运行与检查点恢复后的后续执行，包括下一次参数更新。
 
-- [Lab 24: Reproduce the next update after checkpoint restoration](reference/labs/24_checkpoint_resume.md)
+- [Lab 24: 在检查点恢复后复现下一步更新](reference/labs/24_checkpoint_resume.md)
 
 **Mental model**
 
-Exact resume may require model, optimizer, scheduler, scaler, RNG, data position, sampler, and accumulation state. Evaluation uses held-out data and must not update training state.
+精确恢复可能需要同时保存模型、优化器、调度器、精度缩放器、RNG、数据游标、采样器及梯度累积状态。评估必须使用留出集，且绝不能修改训练状态。
 
-## 6. Training memory and state lifetimes
+## 6. 训练显存与状态生命周期
 
 **Objective**
 
-Account for weights, gradients, optimizer state, activations, temporaries, communication buffers, and allocator reserve.
+系统核算模型权重、梯度、优化器状态、激活值、临时缓冲区、通信缓冲区以及分配器预留显存。
 
 **How it works**
 
-A training memory ledger accounts for the values that must exist at each stage and for how long they are needed. Persistent state survives between steps, including parameters and optimizer history. Activations are intermediate forward values, some of which backward needs. Temporary state, such as an operation's workspace, may exist only while that operation runs. Peak memory is the greatest simultaneous requirement, not the sum of every allocation made over the entire run.
+训练显存账本记录每个阶段必须驻留的各类数值以及它们的存活时长。持久状态在训练步之间持续存在，包括模型参数和优化器历史状态。激活值是前向传播生成的中间张量，其中一部分需要保留至反向传播。临时状态（例如算子工作空间）可能仅在单个算子执行期间短暂存在。峰值显存（Peak Memory）是任意时刻**同时共存**的最大显存需求，而非整个训练步内所有分配字节数的简单累加。
 
-Allocated memory is storage currently held by tensors; reserved memory also includes blocks retained by the allocator for reuse. Some mixed-precision recipes keep wider master weights for updates alongside lower-precision computation values. Offload moves selected state to another storage tier, usually host memory, and introduces transfer costs. Distributed buffers add another lifetime to the ledger. Their detailed sharding rules come later; first identify which values must coexist even for one ordinary training step.
+已分配显存（Allocated Memory）是当前由活跃张量占用的存储空间；已预留显存（Reserved Memory）则在此基础上额外包含显存分配器缓存起来供复用的内存块。某些混合精度配方除了低精度计算权重外，还会保留更高精度的主权重副本用于更新。卸载（Offload）将选定状态迁移到另一层存储（通常是主机内存），但会引入 PCIe 等传输开销。分布式通信缓冲区则为账本增加了另一类生命周期。详细的状态分片规则将在后续课时展开；本课先理清即便在单卡普通训练步中，究竟有哪些数值必须同时共存。
 
-The correct update and resume lessons established model parameters, gradients, optimizer buffers and saved activations. A phase-aware ledger now places persistent and temporary state in forward, backward, optimizer and checkpoint time; distributed replication/sharding will build on this ledger later.
+前序关于参数更新与断点恢复的课时已经确立了模型参数、梯度、优化器缓冲区与保存激活值的存在。现在，我们用阶段感知的显存账本将持久状态与临时状态分别定位到前向、反向、优化器和检查点加载时间轴上；后续的分布式复制与分片分析都将建立在这本账本之上。
 
-Start with state that survives between updates. Parameter count multiplied by bytes per stored value gives parameter storage. Apply the same reasoning to gradients and each optimizer moment, using their actual dtypes. Count a separate master-weight copy only when the chosen implementation maintains one; do not assume every mixed-precision optimizer does.
+先从跨步持久驻留的状态算起。参数总数乘以每个参数的存储字节数即得到参数显存占用。按照各自实际的数据类型（dtype），用同样的方法核算梯度以及优化器的每一份矩估计。只有在所选实现确实维护独立主权重副本时才计入主权重，切勿想当然地认为所有混合精度优化器都会额外分配一份。
 
-Forward adds activations and temporary workspaces. Some activations remain until backward uses them; others can be discarded or recomputed. Their sizes depend on the layer, microbatch, sequence length and format. Attention and MLP temporaries can create a peak even when persistent state is modest.
+进入前向传播后，显存账本增加激活值与临时工作空间。部分激活值必须一直存活到反向传播使用完为止，另一些则可以被释放或在反向时重计算。它们的体积取决于网络层结构、微批次大小、序列长度及数值格式。即便持久状态不大，注意力层和 MLP 的临时张量也常常造就整个训练步的显存峰值。
 
-Distributed or specialized execution adds more intervals: Fully Sharded Data Parallel (FSDP) all-gather buffers, DistributedDataParallel (DDP) buckets, 8-bit floating point (FP8) metadata and graph pools. Place each allocation on a timeline from creation to last use. The forward, backward and optimizer peaks are the totals that coexist at those moments, not the sum of everything allocated during the step.
+分布式或特定执行优化还会引入更多存活区间：例如全分片数据并行（FSDP）的 All-Gather 缓冲区、DistributedDataParallel（DDP）的梯度通信桶、8 位浮点（FP8）缩放元数据以及 CUDA Graph 内存池。将每一项分配按「创建时刻至最后使用时刻」标在时间轴上，前向、反向与优化器阶段的峰值就是对应时刻同时存活的各项总和，而不是单步期间全部历史分配量的总和。
 
-Allocator accounting overlaps this tensor ledger. Reserved bytes already include active allocations plus capacity retained for reuse. Add only additional unused reservation or other uncounted overhead when reconciling against reserved memory; adding the entire reserved total to live tensor bytes double-counts them. Snapshots and peak APIs help compare calculated, measured and still-unknown quantities.
+显存分配器统计与张量账本存在包含重叠关系。已预留字节（Reserved Bytes）本身已经包含了活跃张量分配加上分配器为复用而保留的空闲块。将理论账本与实测已预留显存对账时，只需加上额外未使用的预留空间或其他未计入的底层开销；如果把总预留显存直接加到活跃张量字节上，就会造成重复计算。显存快照（Memory Snapshot）和峰值统计 API 有助于对照理论推算值、实测值与尚未解释的差额。
 
-![Training memory](#diagram-5-training-memory)
+![训练显存账本](#diagram-5-training-memory)
 
-Checkpoint loading has a separate peak: model files, optimizer shards and temporary load or staging buffers can coexist differently from training. A model-file size therefore cannot stand in for either the training peak or the load-time peak.
+检查点加载有其独立的显存峰值：模型文件反序列化对象、优化器分片以及临时加载或中转缓冲区共存的方式与训练步不同。因此，磁盘上的模型文件大小既不能代表训练峰值显存，也不能代表加载时刻的峰值显存。
 
-Checkpoint file size is not live training footprint. Optimizer moments, master weights, saved activations, temporary workspaces, gathers, reduction buckets, graph pools, and allocator headroom can exceed visible parameter bytes.
+检查点文件体积绝不等同于运行时的训练显存占用。优化器矩估计、主权重副本、保存的激活值、临时工作空间、汇聚缓冲区、梯度归约桶、图内存池以及分配器富余空间加在一起，往往远超可见的模型参数字节数。
 
-As a deliberately simplified ledger, one million parameters stored in 32-bit floating point (FP32) need 4 million bytes. An equally sized FP32 gradient needs another 4 million bytes, and two FP32 optimizer moment arrays add 8 million, giving 16 million bytes before activations, temporary buffers or allocator overhead. Changing the parameter dtype alone does not halve all four terms. Master weights, sharding and the actual optimizer recipe can change this accounting, so enumerate the state that the implementation really retains.
+来看一个刻意简化的核算示例：100 万个以 32 位浮点（FP32）存储的参数占用 400 万字节；等规模的 FP32 梯度再占 400 万字节；AdamW 的两份 FP32 矩估计数组增加 800 万字节——在尚未计入任何激活值、临时缓冲区或分配器开销之前，合计就已达到 1600 万字节。仅仅改变参数的存储类型并不会把这四项全部减半。主权重副本、分片策略以及具体的优化器配方都会改变核算结果，因此必须逐项清点实际实现中真正保留的状态。
 
-High-bandwidth memory (HBM) is the GPU’s device memory. This ledger concerns live storage there; moving or sharding state changes ownership and communication costs rather than making the state disappear.
+高带宽显存（HBM）是 GPU 的片外设备显存。本账本追踪的正是 HBM 中的活跃存储；将数据卸载到主机内存或跨卡分片，改变的是状态归属与通信/传输代价，并不会让这些状态凭空消失。
 
 **Practice**
 
-Inspect the memory accounting in Lab 21 and identify persistent versus transient state. Run its precision comparisons after Lesson 7.
+审视 Lab 21 中的显存核算项，区分持久状态与瞬态状态。精度对比实验请在第 7 课之后运行。
 
-- [Lab 21: Validate precision changes across a full training update](reference/labs/21_mixed_precision_training.md)
+- [Lab 21: 在完整训练更新中验证精度变化](reference/labs/21_mixed_precision_training.md)
 
 **Mental model**
 
-Persistent model/optimizer states scale with parameters; activations scale with batch and sequence; temporaries and collectives create phase-specific peaks. Activation or optimizer offload trades HBM for host-memory capacity and transfer latency, so it is a capacity escape hatch rather than a default speed optimization.
+持久的模型与优化器状态随参数量缩放；激活值随批次大小与序列长度缩放；临时缓冲区和集合通信则形成阶段性的峰值。激活或优化器卸载是用主机内存容量和传输延迟换取 HBM 空间，属于容量受限时的兜底手段，而非默认的性能加速优化。
 
-## 7. Numerical precision in training
+## 7. 训练中的数值精度
 
 **Objective**
 
-Select state-specific precision and verify loss, gradients, updates, and kernels.
+为不同状态选定合适的数值精度，并验证损失、梯度、参数更新与实际执行的核函数。
 
 **How it works**
 
-Mixed precision uses different numerical formats for different parts of a training calculation. FP32 means 32-bit floating point, FP16 means 16-bit floating point, BF16 means bfloat16, and FP8 denotes an 8-bit floating-point format. Range describes the largest and smallest magnitudes represented, while precision describes the spacing between representable values. A smaller format can reduce storage or enable faster supported arithmetic, but can also alter losses, gradients and updates.
+混合精度（Mixed Precision）在训练计算的不同环节使用不同的数值格式。FP32 表示 32 位浮点，FP16 表示 16 位浮点，BF16 表示 bfloat16，FP8 表示 8 位浮点格式。动态范围（Range）描述格式所能表示的最大与最小量级，精度（Precision）则描述相邻可表示数值之间的间距。更窄的格式可以降低显存占用或启用更快的受支持硬件算术路径，但也可能改变损失、梯度与最终参数更新。
 
-Autocast selects operation-appropriate formats within a region; it does not simply convert all model state to one dtype. Loss scaling multiplies the loss before backward and later unscales gradients to help small gradients survive limited range. NVIDIA Transformer Engine is a library for supported low-precision transformer operations and scaling state. An amax value is an observed maximum absolute magnitude, and a recipe defines how such measurements select scales and formats. These mechanisms must be checked across the complete update, not only its forward output.
+Autocast 在指定代码区域内为每个算子选择合适的计算格式，而并非简单地将所有模型状态强行转为同一种数据类型。损失缩放（Loss Scaling）在反向传播之前将损失放大，并在反向传播之后将梯度等比缩小，以帮助微小梯度在有限动态范围内免于下溢。NVIDIA Transformer Engine 是提供受支持的低精度 Transformer 算子与缩放状态管理的专用库。`amax` 值是观测到的张量最大绝对值，而配方（Recipe）则定义了如何依据这些统计量动态选择缩放因子与数值格式。所有这些机制都必须跨越完整的参数更新链路进行验证，而不能只看前向输出。
 
-The memory ledger shows where bytes live; mixed precision chooses formats for individual states and operations without changing the mathematical training objective.
+显存账本明确了字节存放在何处；混合精度则在不改变数学训练目标的前提下，为各类状态与算子逐一选定数值格式。
 
-### Choose formats for operations and state separately
+### 分别为算子与状态选择数值格式
 
-Mixed precision changes selected representations along the update path. TensorFloat-32 (TF32) permits particular reduced-precision matrix arithmetic on FP32 inputs without changing their storage type. BF16 retains an FP32-like exponent range with fewer fraction bits. FP16 has a narrower range, so small gradients can disappear or large values can overflow more readily. Normalization, reductions, accumulation and optimizer state may need suitable higher precision even when matrix inputs use a smaller format.
+混合精度会沿参数更新路径有选择地改变数值表示。TensorFloat-32（TF32）允许对 FP32 输入执行特定的降精度矩阵乘运算，而无需改变其存储类型。BF16 保留了与 FP32 相近的指数动态范围，但尾数位更少。FP16 的动态范围则窄得多，因此微小梯度更容易下溢归零，大数值也更容易上溢。即便矩阵乘法输入采用了更窄的格式，归一化、归约、累加以及优化器状态往往仍需保持足够高的精度。
 
-Loss scaling helps FP16 gradients survive that range. Multiply the loss before backward, compute scaled gradients, then unscale them before finite checks, clipping and the optimizer update. Scaling does not create more precision; it changes magnitudes during the vulnerable calculation. BF16 often needs no such scaling, but its coarser precision still requires checking the update.
+损失缩放有助于 FP16 梯度在窄范围内幸存：先在反向传播前乘以缩放系数，算出放大后的梯度，再在有限值检查、梯度裁剪与优化器更新之前将其取消缩放（Unscale）。缩放并不能凭空增加有效精度位，它只是在脆弱的计算区间内平移数值量级。BF16 通常不需要这类损失缩放，但其较粗的表示精度依然要求检验最终更新结果。
 
-### Follow the FP8 recipe
+### 追踪 FP8 配方执行链路
 
-Transformer Engine's `te.autocast` applies a selected low-precision recipe to supported forward modules. Backward uses the corresponding precision context recorded by forward. A scale maps a tensor's values into a representable range. Delayed scaling uses prior maximum-absolute-value (amax) history; current or block recipes choose scales using different data and support requirements. Warmed recipe state and its history can therefore affect results as well as speed.
+Transformer Engine 的 `te.autocast` 会将选定的低精度配方应用于受支持的前向模块；反向传播则会沿用前向记录的对应精度上下文。缩放因子（Scale）将张量数值映射到目标格式的可表示范围内。延迟缩放（Delayed Scaling）依据历史最大绝对值（`amax`）确定缩放因子，而当前缩放（Current Scaling）或分块缩放（Block Scaling）配方则使用不同的统计数据，并具备各自的硬件与软件支持前提。因此，已预热的配方状态及其历史记录既会影响运行速度，也会影响数值结果。
 
-FP8 is a family of encodings. E4M3 uses four exponent bits and three fraction bits; E5M2 uses five and two. The exponent controls range and the fraction controls precision within that range. Both also have a sign bit, and their special-value rules are format-specific. E4M3 retains more fraction precision, while E5M2 offers greater exponent range. A hybrid recipe can use different encodings for forward tensors and gradients. Block scaling, outlier handling and higher-precision operations complete the recipe; saying “FP8” alone does not describe the calculation.
+FP8 是一组编码格式家族。E4M3 分配 4 位指数与 3 位尾数，E5M2 分配 5 位指数与 2 位尾数。指数位决定动态范围，尾数位决定该范围内的表示精度；两者各含 1 位符号位，且特殊值规则随格式而异。E4M3 保留更高的尾数精度，E5M2 提供更宽的指数范围。混合配方（Hybrid Recipe）可以为前向张量与反向梯度采用不同的编码格式。分块缩放、离群值处理以及高精度的非矩阵算子共同构成完整配方——单说“FP8”并不足以界定实际发生的数值计算。
 
-Stochastic rounding probabilistically selects adjacent representable values to reduce systematic rounding bias over repeated conversions. It cannot guarantee an individual value's accuracy or recover a saturated value. NVIDIA NVFP4 recipes can combine rounding and transforms, but those Blackwell-specific training paths are comparison-only here, not H100 lab capabilities.
+随机舍入（Stochastic Rounding）按概率在相邻的两个可表示数值间进行选择，以减小反复类型转换累积的系统性舍入偏差。它既无法保证单个数值的精确度，也无法挽救已经饱和溢出的数值。NVIDIA NVFP4 配方可结合随机舍入与特定变换，但这些面向 Blackwell 架构的训练路径在本课程中仅作概念对比，不属于 H100 实验能力范围。
 
-### Check the resulting update
+### 检验最终参数更新结果
 
-Matching initial parameters and inputs allow loss, gradients and parameter changes to be compared across recipes. Relative Euclidean (L2) error divides the candidate-minus-reference vector magnitude by the reference magnitude; it describes aggregate discrepancy rather than the worst element. Finite checks, scaling/amax behavior and selected kernels explain what happened along the path. A short correct update test can detect a broken recipe, but cannot establish training convergence.
+在完全相同的初始参数和输入数据下，可以跨配方对比损失、梯度和参数变化量。相对欧氏（L2）误差将「候选向量与参考向量之差的范数」除以「参考向量的范数」，它刻画整体偏离程度，而非单个元素的最坏误差。结合有限值检查、缩放因子/`amax` 行为以及实际分派执行的核函数，就能解释计算路径上究竟发生了什么。短步长的正确更新测试足以暴露损坏的配方，但不能证明长期训练收敛性。
 
-![Precision ledger](#diagram-6-precision-ledger)
+![精度账本](#diagram-6-precision-ledger)
 
-“FP8 training” does not mean every tensor is FP8. Unsupported shapes, cast/scaling overhead, overflow/underflow, cold scaling history, or a changed optimizer can erase performance or learning equivalence.
+“FP8 训练”绝不意味着模型中每一个张量都是 FP8。不受支持的张量形状、类型转换与缩放开销、上溢/下溢、未预热的缩放历史或优化器变更，都可能彻底抵消性能收益或破坏学习等价性。
 
-FP8 weight caching retains a quantized copy of unchanged weights across microbatches in an accumulation window, avoiding repeated conversions. Fused weight-gradient accumulation writes matrix-product gradients directly into an accumulation buffer, combining gradient production and addition instead of requiring a separate temporary gradient and addition step. These techniques can remove conversions or launches only for supported recipes, modules and shapes. Weight caching still needs numerical checks because changing scale history can make cached and freshly converted values differ.
+FP8 权重缓存（Weight Caching）在梯度累积窗口内保留一份未改动权重的量化副本，避免跨微批次重复执行量化转换。融合权重梯度累加（Fused Weight-gradient Accumulation）将矩阵乘产生的权重梯度直接写入累积缓冲区，省去单独生成临时梯度再做加法的额外步骤。这些技术只有在受支持的配方、模块与张量形状下才能消除冗余转换或核函数启动；此外，由于缩放历史可能随步更新，缓存值与新量化值可能出现偏差，因此权重缓存依然必须经过数值检验。
 
 **Practice**
 
-Run Lab 21 with full-update correctness checks. Attempt Lab 22 only in its separately qualified Transformer Engine environment.
+运行 Lab 21 并执行覆盖完整参数更新的正确性检查。仅在独立通过验证的 Transformer Engine 环境中尝试可选的 Lab 22。
 
-- [Lab 21: Validate precision changes across a full training update](reference/labs/21_mixed_precision_training.md)
-- [Lab 22: Qualify a warmed Transformer Engine FP8 recipe](reference/labs/22_transformer_engine_fp8.md)
+- [Lab 21: 在完整训练更新中验证精度变化](reference/labs/21_mixed_precision_training.md)
+- [Lab 22: 验证预热后的 Transformer Engine FP8 配方](reference/labs/22_transformer_engine_fp8.md)
 
 **Mental model**
 
-Choose a representation for each kind of computation and state. Scaling protects useful numerical range, while accumulation and sensitive operations may need greater precision; the full training result decides whether the recipe is acceptable.
+应针对每类计算与状态分别选定数值表示。缩放用于保护有效动态范围，而累加与敏感算子往往需要更高精度；最终是否接受该配方，取决于完整的训练更新结果。
 
-## 8. Memory savings through accumulation and recomputation
+## 8. 借助梯度累积与激活重计算节省显存
 
 **Objective**
 
-Compare microbatching and selective/full activation recomputation at fixed effective tokens.
+在保持有效 Token 总量不变的前提下，对比微批次切分与选择性/全层激活重计算。
 
 **How it works**
 
-Gradient accumulation and activation checkpointing are two different ways to change a training step's memory needs. Accumulation processes smaller microbatches, combines their correctly weighted gradients and performs one optimizer update for the intended effective batch. It saves memory by not holding every example's activations at once. The global batch counts the work contributing to that update across microbatches and, where used, ranks; variable valid-token counts require token-aware weighting.
+梯度累积（Gradient Accumulation）与激活检查点（Activation Checkpointing）是两种截然不同的训练显存优化手段。梯度累积先处理更小的微批次，将其正确加权后的梯度合并累加，待达到预期有效批大小后再执行一次优化器更新。它之所以能省显存，是因为不必在同一时刻持有全部样本的激活值。全局批大小（Global Batch）统计跨所有微批次（以及分布式场景下跨所有 Rank）共同贡献给单次更新的总工作量；当各微批次有效 Token 数不等时，必须执行 Token 感知加权。
 
-Activation checkpointing retains selected forward values and recomputes missing intermediates when backward needs them. It trades extra computation for fewer saved activations. Selective recomputation repeats chosen operations or regions; full-block recomputation repeats a larger region. This is not saving a restart checkpoint to disk. The two techniques can be combined, but each changes a different part of the step, so measure memory, total work and update equivalence separately.
+激活检查点则只保留选定的前向节点数值，丢弃其余中间激活值，并在反向传播需要时重新计算它们。这是典型的以额外计算换取更低激活显存的权衡。选择性重计算（Selective Recomputation）仅重算选定的算子或子区域，而全块重计算（Full-block Recomputation）则重算整个解码器块。这与将断点续训快照写入磁盘完全是两回事。两种技术可以叠加使用，但各自作用于训练步的不同部分，因此必须分别测量显存变化、总计算量以及参数更新等价性。
 
-![Two ways to save training memory](#diagram-11-two-ways-to-save-training-memory)
+![节省训练显存的两种途径](#diagram-11-two-ways-to-save-training-memory)
 
-The training step defines effective tokens and update cadence; the memory ledger identifies saved activations that dominate peak capacity. Accumulation and checkpointing change different parts of that ledger.
+训练步定义了有效 Token 数与更新节奏，显存账本则揭示出往往主导峰值容量的已保存激活值。梯度累积与激活检查点分别改写账本中的不同项。
 
-Accumulation divides one intended update into smaller microbatches. Each forward/backward pair needs activations for only its microbatch, while gradients accumulate until the optimizer runs once. Global valid tokens per update must remain fixed, and unequal microbatches need token-weighted contributions. DistributedDataParallel (DDP) may use `no_sync` for intermediate microbatches, but that controls communication rather than objective weighting.
+梯度累积将一次预期更新拆分为多个微批次。每一轮前向/反向传播只需为当前微批次保存激活值，同时梯度持续累加，直至最后统一执行一次优化器更新。每次更新对应的全局有效 Token 总数必须保持固定，且长度不均的微批次必须按有效 Token 占比加权。DistributedDataParallel（DDP）可在中间微批次使用 `no_sync` 延迟梯度同步，但这只控制通信时机，并不会自动修正目标加权。
 
-Activation checkpointing changes what is saved within each forward. It retains selected values and omits other intermediates that backward will need. During backward, those missing values are produced again by repeating part of forward. Selective recomputation targets intermediates that are large to store and relatively cheap to recreate; full-layer checkpointing is simpler but can repeat expensive attention and MLP work.
+激活检查点改变的是单次前向传播内部保留哪些中间结果：它只留存关键输入边界，省略其余反向传播仍需用到的中间张量。进入反向传播后，框架重新执行该段前向计算以重建缺失的中间值。选择性重计算专门瞄准「存储体积大、重算代价低」的中间结果；全层检查点实现更简洁，但可能会重复执行昂贵的注意力层与 MLP 计算。
 
-Here reentrant refers to invoking a nested differentiation execution during backward. PyTorch's non-reentrant implementation records the autograd dependency graph during forward while omitting selected saved tensors. Backward recreates the tensors needed by that graph; with early stopping enabled, recomputation stops once those intermediates exist. The qualified path selects it explicitly with `use_reentrant=False`.
+这里的“可重入（Reentrant）”指在反向传播期间嵌套触发一次新的微分执行。PyTorch 的非可重入（Non-reentrant）实现会在前向阶段记录完整的 Autograd 依赖图，同时跳过选定中间张量的保存；反向传播时按需重建该依赖图所需的张量，并在启用提前停止（Early Stopping）时，一旦所需中间值生成即刻终止重算。经过验证的推荐路径通过 `use_reentrant=False` 显式启用非可重入模式。
 
-Re-execution must preserve semantics. Random operations, stateful modules, autocast/8-bit floating point (FP8) state and side effects can behave differently when run again unless the chosen implementation handles them correctly. The resulting trade includes bytes no longer retained, added floating-point operations (FLOPs) or kernels, peak memory, step-time distribution and valid tokens/s. Numerical update equivalence establishes whether the smaller-memory execution still performs the same learning task.
+重算过程必须严格保持语义一致。随机操作（如 Dropout）、有状态模块、Autocast 或 8 位浮点（FP8）状态以及外部副作用在二次执行时可能产生不同结果，除非所选实现妥善管理了这些状态。该权衡的完整代价体现在释放的激活字节数、新增的浮点运算（FLOP）或核函数启动、峰值显存、单步耗时分布以及有效 Token 吞吐（有效 tokens/s）。只有通过数值更新等价性检验，才能确认低显存执行依然在求解同一个学习任务。
 
-For a matched-work example, suppose one update uses 64 examples with equal valid-token counts. A microbatch of 16 needs four forward/backward passes; a microbatch of 8 needs eight. Weight each mean loss by one quarter or one eighth respectively, then apply the optimizer once. With unequal valid-token counts, use each microbatch’s share of the total valid tokens instead. Hold that microbatch plan fixed when studying recomputation: checkpointing a block keeps its chosen inputs but recreates omitted intermediates during backward. It does not add new training examples or authorize an extra optimizer update. The memory saved and computation added must be measured.
+来看一个等价工作量示例：假设单次更新包含 64 个有效 Token 数相同的样本。微批次大小为 16 时需要执行 4 轮前向/反向传播；微批次大小为 8 时则需要 8 轮。分别将每轮平均损失乘以 1/4 或 1/8 后累加梯度，最后执行一次优化器更新。若各微批次有效 Token 数不等，则改用每个微批次占全局有效 Token 总数的比例进行加权。在研究激活重计算时，应保持这套微批次方案固定不变：对某个块启用激活检查点只保留其选定输入，在反向阶段重建省略的中间值——它既不会引入新训练样本，也不会多执行一次优化器更新。省下的显存与增加的计算耗时必须实测核验。
 
-Accumulation reduces per-microbatch activations but does not remove parameter/optimizer state. Checkpointing removes selected saved activations but executes forward work again during backward. Comparing different effective batches hides the real exchange.
+梯度累积降低了单微批次激活占用，但不会减少参数与优化器状态显存。激活检查点消除了选定的已保存激活值，但会在反向传播中重复执行前向计算。如果对比了不同有效批大小的运行，就会掩盖真实的显存与计算权衡。
 
 **Practice**
 
-Run Labs 02 and 14 as separate matched-work comparisons: vary microbatching first, then recomputation, preserving effective tokens and each lab’s stated correctness scope.
+将 Lab 02 与 Lab 14 作为两组独立的等价工作量对比实验分别运行：先改变微批次切分，再改变激活重计算策略，全过程严格保持有效 Token 总数与各实验声明的正确性范围不变。
 
-- [Lab 02: Trade microbatch size for peak memory](reference/labs/02_gradient_accumulation.md)
-- [Lab 14: Compare checkpointing on alternate blocks and all blocks](reference/labs/14_activation_checkpointing.md)
+- [Lab 02: 权衡微批次大小与峰值显存](reference/labs/02_gradient_accumulation.md)
+- [Lab 14: 对比隔层与全层激活检查点](reference/labs/14_activation_checkpointing.md)
 
 **Mental model**
 
-Accumulation reduces per-microbatch activation size but adds launches and delays updates; checkpointing discards selected activations and recomputes them during backward.
+梯度累积缩小了单微批次激活显存，但会增加核函数启动次数并延后参数更新；激活检查点丢弃选定激活值并在反向传播期间按需重计算。
 
-## 9. Training input readiness
+## 9. 训练输入数据就绪度
 
 **Objective**
 
-Keep training data ready without changing sample order or semantics.
+在不改变样本顺序或数据语义的前提下，保障训练数据持续就绪。
 
 **How it works**
 
-The training input pipeline turns stored examples into GPU-ready batches. It reads and transforms examples, assembles them through collation, and transfers the resulting tensors from host to device (H2D). Workers are processes or threads preparing data. Prefetch means preparing future batches before the trainer requests them; queue depth counts prepared batches waiting for consumption. Starvation occurs when the GPU has reached its next step but the needed batch is not ready.
+训练输入流水线负责将存储介质中的原始样本转化为 GPU 就绪的批次张量：依次完成数据读取与变换、通过拼批（Collation）组装张量，并将结果从主机内存传输至设备显存（H2D）。Worker 是负责准备数据的进程或线程。预取（Prefetch）指在训练循环发起请求之前提前备好后续批次；队列深度（Queue Depth）统计已备妥等待消费的批次数。数据饥饿（Starvation）发生在 GPU 已到达下一步计算，但所需批次尚未准备就绪之时。
 
-Pinned host memory supports suitable asynchronous transfers, and nonblocking submission allows the CPU to continue before a copy finishes. Neither removes the need for correct buffer lifetime and dependencies. More workers can prepare faster or compete for the same storage and CPU resources. In training, sample identity and order are part of the workload: feeding different examples or dropping slow ones is not a valid optimization of the same learning task.
+页锁定主机内存（Pinned Host Memory）支持高效的异步数据传输，非阻塞提交（Nonblocking Submission）则允许 CPU 不必等待拷贝完成便继续推进。但这两者都无法免除对缓冲区生命周期与同步依赖的严格管理。增加 Worker 数量既可能加速数据生产，也可能在共享存储与 CPU 带宽上引发剧烈争用。在训练任务中，样本身份与顺序本身就是工作负载契约的一部分：喂入不同样本或丢弃读取缓慢的样本，绝不是对同一学习任务的有效优化。
 
-Accumulation and recomputation optimize the GPU step only when a valid next batch is available. The input pipeline is a distributed producer system whose correctness includes exact sample ownership.
+只有当合法的下一批次按时送达时，梯度累积与激活重计算对 GPU 训练步的优化才能发挥作用。输入流水线本质上是一个分布式生产者系统，其正确性包含精确的样本归属权。
 
-A dataset maps an index to sample content. Workers read, decompress, parse and tokenize that content; packing and collation assemble the selected examples into tensors; pinning and H2D copies make those tensors available to the GPU. A delay at any producer stage can leave the trainer waiting for its next batch.
+数据集（Dataset）将索引映射到样本内容；Worker 执行读取、解压、解析与分词；序列打包与拼批将选定样本组装成张量；页锁定与 H2D 拷贝将这些张量送达 GPU。生产者链路上任一环节发生延迟，都会让训练器空等下一批次。
 
-![Input pipeline](#diagram-9-input-pipeline)
+![输入数据流水线](#diagram-9-input-pipeline)
 
-Prefetch lets workers prepare future batches while the current batch runs. It can absorb variation, but its queue consumes memory and eventually empties if production is consistently slower than consumption. Persistent workers avoid restarting their processes. Offline tokenization removes repeated CPU work but creates a prepared artifact tied to the tokenizer, configuration and data revision.
+预取允许 Worker 在当前批次执行 GPU 计算的同时准备后续批次。它能平滑单步抖动，但缓冲队列会额外消耗主机内存，且一旦长期生产速率低于消费速率，队列终将被耗尽。持久化 Worker（Persistent Workers）可避免每轮重建进程开销。离线分词能省去在线训练时重复的 CPU 计算，但生成的预处理产物与特定分词器、配置及数据版本强绑定。
 
-Training correctness follows the examples through these changes. Worker seeds, distributed sampler ownership and epoch updates must preserve the intended global sample IDs, order, content and unmasked-token counts. Dropping a slow example or giving two ranks the same sample changes the task even if the device becomes busier.
+训练正确性必须伴随每一条样本贯穿所有优化改动。Worker 随机种子、分布式采样器的样本归属与 Epoch 更新，都必须严格保证全局样本 ID、顺序、内容以及未屏蔽的有效 Token 数完全不变。哪怕丢弃一条慢样本或让两个 Rank 重复读取同一条样本，即使 GPU 利用率看起来变高了，实际执行的也已是另一个任务。
 
-Ready-time distributions and queue depth beside GPU steps reveal where waiting occurs. Synthetic inputs remove the real source path; resident inputs remove preparation and transfer as well. These controls distinguish loader starvation from later delays. On shared storage, adding workers may increase contention instead of readiness, so per-node behavior matters. Pinned source batches must remain valid and unchanged until their nonblocking copies complete.
+将批次就绪时间分布、队列深度与 GPU 训练步时间线并排对照，可以准确定位等待发生在哪一环节。使用合成输入可以剥离真实存储读取路径，使用常驻显存输入则连准备和传输一并剥离——借助这类对照组，可以把数据加载饥饿与后续 GPU 内部延迟明确区分开。在共享文件系统上，盲目增加 Worker 数反而可能加剧 I/O 争用而拖慢就绪速度，因此必须考察单节点级实际表现。此外，页锁定源缓冲区在非阻塞 H2D 拷贝彻底完成之前，必须保持有效且不可被覆写。
 
-Loader starvation creates idle gaps; careless tuning can duplicate, omit, reorder, or retokenize data differently. Throughput gained by changing examples is not an optimization.
+数据加载器饥饿会在 GPU 时间线上留下空闲断层；而草率调优则可能导致样本重复、遗漏、乱序或分词结果偏移。靠篡改样本换来的吞吐提升不是优化。
 
 **Practice**
 
-Use Lab 26 to locate producer waiting and change input preparation while preserving sample order and ownership.
+运行 Lab 26 定位生产者等待瓶颈，并在严格保持样本顺序与所有权不变的条件下调整输入准备策略。
 
-- [Lab 26: Diagnose a slow training-data producer](reference/labs/26_input_pipeline.md)
+- [Lab 26: 诊断缓慢的训练数据生产者](reference/labs/26_input_pipeline.md)
 
 **Mental model**
 
-Storage, tokenization, collation, packing, pinning, and transfer form a staged producer. Queue depth and worker count trade latency hiding against memory and contention.
+存储读取、分词、拼批、打包、页锁定与主机到设备传输构成一条多级生产者流水线。队列深度与 Worker 数量本质上是在延迟隐藏与内存开销、资源争用之间做权衡。
 
-## 10. Training execution optimization
+## 10. 训练执行优化
 
 **Objective**
 
-Reduce launch and intermediate traffic while respecting autograd and optimizer semantics.
+在严格遵守 Autograd 与优化器语义的前提下，降低核函数启动开销与中间显存读写流量。
 
 **How it works**
 
-Fusion combines operations so a program may launch fewer kernels and avoid writing some intermediate tensors. Compilation transforms a program region into executable implementations. A CUDA Graph represents GPU operations and their dependencies as a reusable execution plan; capture records compatible work, and replay submits that plan again with less repeated host setup. Replay is not a saved numerical result and does not itself fuse kernels. These are related but distinct techniques.
+算子融合（Fusion）将多个算子合并执行，从而减少核函数启动次数并避免将部分中间张量写回显存。编译（Compilation）将一段程序区域变换为更高效的可执行实现。CUDA Graph 将一系列 GPU 操作及其依赖关系表示为可复用的执行计划：捕获（Capture）录制兼容的计算流程，重放（Replay）则以极低的主机端重复调度开销重新提交整张图。注意，重放既不是复用旧的数值计算结果，其本身也不会自动融合核函数——算子融合、编译与图重放是相互关联但职责各异的技术。
 
-For training, the replayed work can change parameter, gradient and optimizer-state values while using retained storage. A graph memory pool manages allocations associated with captured work. Compiler guards check assumptions such as shape; a graph break ends a compiler-captured region and is not the same thing as a failed CUDA Graph capture. A profiler records execution activity, and NVIDIA Tools Extension (NVTX) annotations name regions in a trace. The lesson applies these tools to the complete update rather than assuming an optimized forward pass guarantees faster training.
+在训练场景下，重放的图会继续利用保留下来的固定显存地址，动态更新其中的参数、梯度与优化器状态数值。图内存池（Graph Memory Pool）负责管理与捕获图关联的显存分配。编译器守卫（Guard）用于校验张量形状等前置假设；图断（Graph Break）指编译器提前终止当前捕获区域，这与 CUDA Graph 捕获失败是两码事。性能剖析器（Profiler）记录执行活动，NVIDIA Tools Extension（NVTX）标记则在时间线上为各逻辑阶段命名。本课将这些手段应用于完整的参数更新过程，而不是误以为优化了前向片段就能自动加速整体训练。
 
-A correct update, explicit memory/precision policy and a supplied next batch establish the single-GPU baseline. Fusion, compilation and graph replay now target local launch gaps and intermediates before distributed placement and communication are introduced.
+在具备正确更新语义、明确显存/精度策略以及稳定输入供给的单卡基线之后，我们现在借助融合、编译与图重放消除本地的核函数启动空隙与多余中间访存，随后再引入分布式状态放置与通信。
 
-A training update contains more than forward kernels. Input preparation, forward, loss, backward, optimizer work and communication each create dependencies. A short profiler window with named NVTX ranges connects those phases to repeated pointwise chains, intermediate allocations and CPU submission gaps.
+一次完整的训练更新远不止前向核函数。输入准备、前向传播、损失计算、反向传播、优化器更新与通信各自构成依赖边界。借助带有命名 NVTX 区间的短窗口剖析，可以将这些阶段精准对应到重复的逐元素算子链、临时显存分配以及 CPU 发射空隙上。
 
-Fusion can combine compatible operations and avoid writing some intermediates. Maintained fused operators or a qualified `torch.compile` region may provide that change, but guards and graph breaks limit which operations the compiler can transform. The generated forward and backward kernels, remaining allocations and gradient results reveal whether the intended fusion happened without changing the update.
+算子融合可合并兼容操作并省去部分中间读写。成熟的融合算子库或经验证的 `torch.compile` 区域均可带来此类收益，但编译守卫与图断会限制编译器能够变换的范围。只有检查实际生成的前向/反向核函数、残余显存分配以及梯度数值结果，才能确认预期的融合确实发生且未改变更新语义。
 
-CUDA Graph replay addresses repeated submission of stable work. After warm-up, capture records operations whose addresses, control flow and dependencies remain compatible across replays. Parameters and optimizer state can change values in their retained storage. Graph pools retain memory, and a bounded set of captures can handle selected microbatch or sequence-shape buckets. Unsupported cases need an explicitly supported fallback.
+CUDA Graph 重放专门针对结构稳定的重复提交场景。在完成预热后，捕获阶段录制显存地址、控制流与依赖关系在多次重放间保持兼容的算子序列。参数与优化器状态仍可在保留的存储地址中原地演变。图内存池会持续占用显存；对于可变的微批次或序列长度，可通过有限个形状分桶（Bucket）分别捕获图，而对不受支持的情形则必须提供明确支持的回退路径。
 
-![Training execution strategies](#diagram-12-training-execution-strategies)
+![训练执行策略对比](#diagram-12-training-execution-strategies)
 
-These transformations must preserve random number generator (RNG) advancement, gradient zeroing, scaler or 8-bit floating point (FP8) state and collective ordering. A faster forward fragment does not establish a faster complete update. Compilation, capture and steady replay have separate time and memory costs, and backward/update equivalence must be checked alongside the final step time.
+上述所有变换都必须完整保留随机数生成器（RNG）状态推进、梯度清零、梯度缩放器或 8 位浮点（FP8）状态以及集合通信顺序。前向片段变快并不能证明完整更新变快。编译耗时、图捕获耗时与稳态重放耗时以及各自的显存占用必须分开核算，并且必须在评估最终单步耗时的同时验证反向传播与参数更新等价性。
 
-Training graphs include autograd, mutation, RNG, optimizer state, dynamic shapes, and collective boundaries. A transformation that works for an inference fragment can produce graph breaks or incorrect gradients in training.
+训练计算图同时包含 Autograd、原地状态修改、RNG、优化器分支、动态形状与集合通信边界。一项在推理片段中运行良好的执行变换，放到训练中很可能引发图断或产出错误梯度。
 
 **Practice**
 
-Use Lab 30 to identify the local update operators, then Lab 27 to separate compiler transformations from graph capture and replay.
+先运行 Lab 30 识别本地更新中的核心算子，再运行 Lab 27 将编译变换与 CUDA Graph 捕获/重放明确区分开来。
 
-- [Lab 30: Inspect the operators in a tiny training step](reference/labs/30_training_profiler.md)
-- [Lab 27: Separate compiled expressions from captured training steps](reference/labs/27_fused_graph_trace.md)
+- [Lab 30: 剖析微型训练步中的算子执行](reference/labs/30_training_profiler.md)
+- [Lab 27: 区分编译表达式与捕获的训练步](reference/labs/27_fused_graph_trace.md)
 
 **Mental model**
 
-Compilation can fuse forward/backward operators; CUDA Graphs can replay stable step regions. Dynamic shapes, optimizer branches, and allocation changes require buckets or fallbacks.
+编译可融合前向/反向算子，CUDA Graph 可重放稳定的训练步区域；而动态形状、优化器分支以及显存分配变化则需要借助分桶策略或显式回退路径来处理。
 
-## 11. Distributed training-state ownership
+## 11. 分布式训练状态所有权
 
 **Objective**
 
-Compare replicated and sharded training state with one rank on each advanced worker.
+在每个高级工作节点运行一个 Rank 的配置下，对比参数复制与参数分片两种训练状态布局。
 
 **How it works**
 
-Distributed Data Parallel (DDP) keeps a complete model replica on each participating process. The input pipeline supplies each process its assigned data; DDP combines gradients so updates stay consistent. A rank is a process identifier; a replica is a complete copy; a shard is one piece of a larger tensor or state. Fully Sharded Data Parallel version 2 (FSDP2) divides parameters and associated training state across ranks and gathers needed parameter pieces for computation. It targets state capacity as well as distributed execution.
+分布式数据并行（DDP）在每个参与进程上保留一份完整的模型副本。输入流水线为各个进程分配不同的数据切片，DDP 负责同步合并梯度以保证所有副本的参数更新保持一致。Rank 是进程编号；副本（Replica）指完整的模型拷贝；分片（Shard）指大型张量或状态切分后的一小块。全分片数据并行第 2 版（FSDP2）将参数及相关训练状态切分到各个 Rank 上，在计算需要时再临时汇聚（Gather）所需参数片段。它同时解决显存容量受限与分布式执行问题。
 
-A collective involves a group of ranks: all-reduce combines values and returns the result to all; all-gather assembles their pieces; reduce-scatter combines values but returns a different reduced piece to each rank. ZeRO, the Zero Redundancy Optimizer family, describes related stages of training-state sharding. These terms explain where state lives and how it moves; they do not imply that adding ranks always reduces step time.
+集合通信（Collective）涉及一组 Rank 的协同操作：All-Reduce 归约合并各 Rank 的数值并将完整结果返回给所有 Rank；All-Gather 将各 Rank 持有的片段拼接还原为完整张量；Reduce-Scatter 在归约合并数值的同时，将不同区段的归约结果分别发回对应的 Rank。零冗余优化器（ZeRO）系列定义了按阶段递进切分训练状态的思路。这些概念清晰刻画了状态存放在何处以及数据如何搬运，但绝不意味着增加 Rank 数量就一定能缩短单步耗时。
 
-The memory ledger divides model, gradient, and optimizer state; distributed data parallelism decides which ranks own copies or shards and which collectives reconstruct a consistent update.
+显存账本已经拆解了模型参数、梯度与优化器状态；分布式数据并行则进一步决定哪些 Rank 拥有完整副本或分片，以及通过哪些集合通信重建一致的参数更新。
 
-Begin with one training rank and its state. In DDP, adding ranks creates complete model replicas with their own optimizer state. The application assigns each rank its input; DDP does not split a batch automatically. Each replica computes local gradients, then ordinary DDP all-reduces and averages them so every replica can apply the same update.
+先从单个训练 Rank 及其状态出发。在 DDP 中，增加 Rank 会创建多份各自带有完整优化器状态的模型副本。由应用程序负责为每个 Rank 喂入不同的输入切片——DDP 本身不会自动切分批次。每个副本独立计算局部梯度，随后常规 DDP 通过 All-Reduce 求平均，使所有副本应用完全相同的参数更新。
 
-All-reduce returns the complete reduced gradient to every rank. Reduce-scatter alone instead returns one reduced shard per rank, which is insufficient for an ordinary optimizer that owns the full replicated model. An all-reduce may internally use reduce-scatter followed by all-gather, but its externally visible result remains a full gradient on every rank.
+All-Reduce 向每个 Rank 返回完整的归约梯度。单纯的 Reduce-Scatter 则只向每个 Rank 返回一个归约后的分片，这对于需要更新完整副本参数的普通优化器来说是不够的。虽然 All-Reduce 内部常实现为「先 Reduce-Scatter 再 All-Gather」，但对外呈现的语义始终是每个 Rank 都拿到完整梯度。
 
-FSDP2 changes ownership. It shards selected parameters, gradients and optimizer state. Before computation needs a full parameter group, all-gather assembles its pieces; after gradients are computed, reduce-scatter returns the reduced pieces to their owners. This reduces persistent per-rank state while introducing temporary gathered parameters and communication. Its mixed-precision policy can also distinguish parameter-computation and gradient-reduction formats.
+FSDP2 改变了状态所有权：它对选定的参数、梯度与优化器状态执行分片存储。在某层计算需要完整参数组之前，先用 All-Gather 汇聚出完整参数；反向算出梯度后，再用 Reduce-Scatter 将归约后的梯度分片返还给各自所有者。这大幅降低了单卡持久显存占用，但同时引入了临时汇聚参数缓冲区和额外的集合通信开销。此外，FSDP2 的混合精度策略还可以分别指定参数计算精度与梯度归约精度。
 
-![Replicated and sharded state](#diagram-13-replicated-and-sharded-state)
+![参数复制与分片状态对比](#diagram-13-replicated-and-sharded-state)
 
-ZeRO-style stages describe progressively sharding optimizer state, gradients and parameters. Actual implementations differ in when they gather or retain tensors, so the persistent ledger alone cannot predict peak memory or step time. Global non-padding tokens, sample ownership, loss reduction and optimizer semantics must remain the same in a comparison. Transient buffers, bucket overlap, the slowest-rank step and checkpoint/restart behavior describe the resulting execution.
+ZeRO 风格的各阶段描述了依次切分优化器状态、梯度和模型参数的演进层次。具体框架实现在何时汇聚、何时释放张量上各不相同，因此仅凭静态持久显存账本无法准确预测运行时的峰值显存或单步耗时。进行对比时，全局非填充有效 Token 数、样本所有权、损失归约方式与优化器语义必须完全一致；而瞬态缓冲区、通信桶重叠、最慢 Rank 的步耗时以及检查点保存/恢复行为则共同刻画实际执行表现。
 
-DDP and FSDP2 solve different constraints. A small two-rank job may run faster with replication, while a larger model may require sharding merely to fit.
+DDP 与 FSDP2 解决的是不同的约束问题。小规模双 Rank 任务使用复制模式可能跑得更快，而更大的模型往往必须依赖分片才能装进显存。
 
-Megatron Core's distributed optimizer separately shards optimizer state and coordinates reduce-scatter/update/all-gather, but this two-rank PyTorch course does not qualify its production implementation.
+Megatron Core 的分布式优化器（Distributed Optimizer）单独对优化器状态进行分片，并协调 Reduce-Scatter、本地更新与 All-Gather 流程；但本双 Rank PyTorch 课程不对该生产级实现做实机验证。
 
 **Practice**
 
-On the fabric cluster, complete Advanced Lab 03 before Labs 15 and 16; compare replicated and sharded state with the same gradient objective.
+在高速互联集群上，先完成高级实验 Lab 03，再依次运行 Lab 15 和 Lab 16；在保持相同梯度目标的前提下对比复制状态与分片状态。
 
-- [Lab 03: Verify the distributed training allocation](../advanced-gpu-communication/reference/labs/03_training_readiness.md)
-- [Lab 15: Train replicated models with DDP](../advanced-gpu-communication/reference/labs/15_ddp_train.md)
-- [Lab 16: Observe FSDP2 sharded training state](../advanced-gpu-communication/reference/labs/16_fsdp2_train.md)
+- [Lab 03: 验证分布式训练资源分配](../advanced-gpu-communication/reference/labs/03_training_readiness.md)
+- [Lab 15: 使用 DDP 训练参数复制模型](../advanced-gpu-communication/reference/labs/15_ddp_train.md)
+- [Lab 16: 观测 FSDP2 分片训练状态](../advanced-gpu-communication/reference/labs/16_fsdp2_train.md)
 
 **Mental model**
 
-Replication gives each rank full persistent state; sharding assigns persistent pieces to different owners. Communication supplies the temporary full values or combined gradients needed at each computation boundary.
+复制模式让每个 Rank 持有完整的持久状态，分片模式则将持久状态切分归属不同所有者；集合通信负责在每个计算边界补齐所需的临时完整参数或归约后的梯度。
 
-## 12. Model partitioning and communication
+## 12. 模型切分与通信依赖
 
 **Objective**
 
-Map tensor, pipeline, context, and expert parallelism to partitioned state and communication.
+将张量并行、流水线并行、上下文并行与专家并行映射到对应的状态切分与通信模式。
 
 **How it works**
 
-Model parallelism divides one model's work when replication alone is not the desired layout. Tensor parallelism (TP) splits tensors and parts of an operation across ranks. Pipeline parallelism (PP) puts groups of layers on different stages and passes intermediate activations between them. Context parallelism (CP) partitions sequence context and coordinates the attention information needed across those partitions. Expert parallelism (EP) distributes the experts in a mixture-of-experts (MoE) layer: a router selects which expert networks process each token.
+当单纯的数据并行复制或分片无法满足显存或扩展需求时，就需要引入模型并行（Model Parallelism）来切分单个模型的计算。张量并行（TP）将张量及单个算子内部的计算拆分到多个 Rank 上。流水线并行（PP）把不同的网络层分组放置到各个阶段（Stage），并在阶段之间传递中间激活值。上下文并行（CP）沿序列维度切分长上下文，并跨分区协同交换注意力所需信息。专家并行（EP）将混合专家（MoE）层中的多个专家网络分布到不同 Rank 上，由路由器（Router）为每个 Token 选择对应的专家处理。
 
-A pipeline bubble is idle time while a stage waits for work or results. All-to-all communication exchanges different pieces between ranks, often for expert routing. Grouped matrix multiplication, also called grouped general matrix multiplication (GEMM), executes several matrix problems together. A capacity factor sets an expert's token-capacity allowance relative to a stated average. Sequence parallelism can instead partition particular non-attention activations or operations within another parallel layout; it is not a universal synonym for CP. Each scheme changes a different ownership boundary.
+流水线气泡（Pipeline Bubble）指某些阶段因等待上游输入或下游梯度而产生的空闲时段。All-to-All 通信在各 Rank 之间交换互不相同的数据块，常用于 MoE 的专家路由分发与回收。分组矩阵乘法（Grouped GEMM）将多个独立的矩阵乘法打包在一起批量执行。容量因子（Capacity Factor）用于设定每个专家相对于均匀平均值的最大 Token 承载上限。序列并行（Sequence Parallelism）则常在另一种并行布局（如 TP）内对特定的非注意力激活与算子沿序列维分片，它并非上下文并行（CP）的通用同义词。每种并行方案切分的都是不同的所有权边界。
 
-![Parallelism map](#diagram-7-parallelism-map)
+![并行策略图谱](#diagram-7-parallelism-map)
 
-DistributedDataParallel (DDP) and Fully Sharded Data Parallel (FSDP) partition data and training state. Model parallel strategies partition computation or model structure when one rank cannot efficiently own the full layer, sequence, pipeline, or expert set.
+DistributedDataParallel（DDP）与全分片数据并行（FSDP）划分的是数据与训练状态；而当单个 Rank 无法高效承载完整单层、超长序列、深层流水线或全部专家集合时，模型并行策略则进一步划分计算或模型结构本身。
 
-A parallel layout first assigns ownership: which rank holds a tensor, computes a layer or processes an expert's tokens? Communication then supplies the values that computation needs from other owners. The useful distinction is what crosses that boundary and when its consumer can proceed.
+任何并行布局都始于所有权划分：哪个 Rank 持有哪块张量、负责哪几层，或处理哪批专家的 Token？随后，通信机制负责把计算所需的缺失数值从其所有者处搬运过来。真正关键的区分在于：什么数据跨越了边界，以及下游消费者何时才能继续推进。
 
-### Partition one matrix operation
+### 切分单个矩阵运算
 
-Tensor parallelism divides an operation's dimensions. Each rank computes its assigned output or a partial contribution, then an all-gather, all-reduce or reduce-scatter forms the representation needed next. Sequence parallelism can shard compatible activation work alongside TP.
+张量并行沿矩阵维度切分算子。每个 Rank 算出分配给自己的输出分片或局部求和项，随后通过 All-Gather、All-Reduce 或 Reduce-Scatter 拼出下游所需的完整表示。序列并行还可与 TP 配合，对兼容的归一化、Dropout 等激活计算进行序列维分片。
 
-Use matrix algebra to derive a partition before launching it. For `Y = X @ W`, splitting W into output-column shards gives each rank different columns of Y; all-gather concatenates them in the declared order. Splitting X's features and matching rows of W instead gives partial products whose sum is Y, so all-reduce reconstructs it. If G is the output gradient, the full derivatives are `dW = X.T @ G` and `dX = G @ W.T`. A column shard produces a weight-gradient shard and one contribution to dX; sum those input-gradient contributions. Normalize each partial loss by the global output-element count so summing contributions preserves the original mean objective. Validate reconstructed outputs, gradients and one update; retained full references must stay in the memory accounting.
+动手启动并行计算前，应先用矩阵代数推导出切分后的前向与反向关系。对于 `Y = X @ W`，若按输出列将 `W` 切分，各 Rank 得到 `Y` 的不同列分片，按约定顺序执行 All-Gather 拼接即可还原 `Y`。若改为同时切分 `X` 的特征维和 `W` 对应的行，各 Rank 得到局部乘积之和的部分项，通过 All-Reduce 求和即可还原 `Y`。设 `G` 为输出梯度，完整导数为 `dW = X.T @ G` 和 `dX = G @ W.T`：列切分下每个 Rank 独立算出对应的权重梯度分片，但对 `dX` 只贡献一个局部加项，因此必须跨 Rank 对输入梯度贡献求和。若要保持原始均值损失不变，须按全局输出元素总数归一化局部损失，这样求和后的结果才严格等价。验证时需检查重构后的输出、梯度及单步参数更新，同时不要忘记用于对照的完整参考张量也会占用显存。
 
-### Pass activations and gradients between stages
+### 在流水线阶段间传递激活值与梯度
 
-Pipeline parallelism assigns groups of layers to stages. Microbatches move forward through those stages and their gradients travel back, creating fill and drain bubbles when some stages have no ready work. Context parallelism instead partitions sequence context and communicates the K/V or attention state needed across partitions.
+流水线并行将连续的网络层分组分配到不同阶段。微批次依次向前流经各个阶段，其梯度再沿反方向回传，当部分阶段无就绪任务时便会产生填充（Fill）与排空（Drain）气泡。上下文并行则切分序列长度，跨分区传递注意力计算所需的 K/V 或局部注意力统计状态。
 
-Point-to-point communication sends a tensor from one rank to another instead of involving the whole group. In a pipeline, the receiving rank starts its local differentiation from that activation and sends its activation gradient back. A plain send/receive is not a distributed autograd graph: the sender must apply the returned gradient to its retained local activation. In the context mechanics example, sum local squared values and divide by the full context's element count to preserve the global mean; gathering context shards checks reconstruction, not distributed attention.
+点对点（Point-to-Point）通信在两个特定 Rank 之间直接发送张量，而不必牵动整个通信组。在流水线中，接收端 Rank 以收到的激活值为起点启动本地反向微分，再把算出的激活梯度发回上游。普通点对点收发本身不会自动构建分布式 Autograd 计算图：上游发送端必须把回传的梯度显式接回到自己保留的本地激活张量上继续反向传播。在上下文切分机制实验中，汇总各分区的局部平方和并除以完整上下文的元素总数即可保持全局均值不变；注意，单纯汇聚上下文分片仅验证了张量重构，并不等同于完整的分布式注意力实现。
 
-### Route tokens to their expert owners
+### 将 Token 路由至对应专家所有者
 
-Expert parallelism places MoE experts on ranks. Grouped GEMM can batch several local expert operations. Router balance, capacity factors, dropped or padded tokens and slow experts affect how much useful work each rank completes.
+专家并行把 MoE 层的各个专家分散部署到不同 Rank 上，并可利用 Grouped GEMM 合并执行本地多个专家的矩阵计算。路由器负载均衡度、容量因子、被丢弃或填充的 Token 以及慢专家长尾效应，共同决定了每个 Rank 实际完成了多少有效工作。
 
-Expert routing groups tokens by owner, exchanges those groups with all-to-all, applies each owner's expert, then reverses the routing to restore input order. The training path must also return token gradients and update expert weights. Advanced Lab 17 explicitly carries these values across communication boundaries rather than assuming communication builds an autograd connection. Batched matrix multiplication (`bmm`) computes corresponding matrix products in a batch; padding unequal expert groups to a common size permits that comparison but performs extra work. Keep padding costs and the actual grouped implementation visible.
+专家路由先按目标所有者对 Token 分组，通过 All-to-All 交换分组数据，由各所有者执行本地专家计算，最后反向路由还原输入顺序。训练路径还必须沿原路回传 Token 梯度并更新专家权重。高级实验 Lab 17 显式地跨越通信边界传递这些前向与反向数值，而不是假设通信原语会自动搭建 Autograd 连接。批量矩阵乘（`bmm`）处理等尺寸矩阵批；将不等长的专家分组填充到统一尺寸虽然可用于对照测试，但会引入无效计算。务必让填充开销与真实的分组实现细节保持透明可见。
 
-### Make completion and correctness a group decision
+### 将完成判定与正确性验收变为全组共识
 
-A distributed acceptance decision must reach the same verdict on every rank. Advanced Lab 18 converts any non-finite tensor, norm or relative error into a failing infinite error, then reduces the integer pass flags with MIN across all ranks. One failed rank therefore prevents publication everywhere. This infinite error is a rejection marker, not a valid measurement. Keep ranks participating through the verdict collective rather than raising on just one rank before its peers reach that operation.
+分布式训练的验收决策必须在所有 Rank 上达成完全一致的结论。高级实验 Lab 18 将任意非有限张量、范数或相对误差标记为表示失败的无穷大误差，随后在所有 Rank 间对整数通过标志执行 `MIN` 归约。这样只要有一个 Rank 失败，全组都会阻止发布结果。这里的无穷大误差是明确的拒收标记，而非有效测量值。务必让所有 Rank 一同走到该集体裁决点，切忌某个 Rank 提前单方面抛异常退出导致其余同伴卡死。
 
-The same parallel degree can produce very different communication, bubbles, memory, and load balance. A topology choice must begin from what is sharded and when consumers need it.
+相同的并行度在不同切分方案下会产生截然不同的通信量、流水线气泡、显存占用与负载均衡表现。选择并行拓扑必须从「什么被分片了」以及「消费者何时需要它」出发。
 
-A virtual pipeline stage is a logical chunk of layers; one physical rank can own several chunks and interleave their microbatch work. An asymmetric layout assigns different numbers or types of layers to physical stages to balance their costs. These choices change assignment and scheduling, not the model's required layer order. Each strategy targets a different capacity, bubble, or scaling constraint.
+虚拟流水线阶段（Virtual Pipeline Stage）把网络层切成更细的逻辑块，让单个物理 Rank 持有多个不相邻的层块并交错调度微批次以压缩气泡。非对称布局则为不同物理阶段分配不同数量或类型的层（例如补偿词嵌入与语言模型头的额外开销）以均衡负载。这些手段改变的是任务归属与调度次序，而不改变模型固有的层间计算顺序；每种策略各自瞄准不同的显存容量、气泡或扩展瓶颈。
 
-For a context-parallel attention example, split a four-token sequence so one rank owns positions 1–2 and another owns 3–4. The query at position 4 still needs allowed keys and values from all four positions; the query at position 2 must not see later positions. Exchanging key/value blocks lets each owner accumulate its local queries' attention contributions while maintaining the causal mask. The normalization must include all allowed keys, not a separate softmax average per rank. Backward must also return gradient contributions to the owners of those keys and values. This explains the communication dependency; the scalar context-partition lab only checks ownership, reconstruction and global normalization, not a distributed attention implementation.
+来看一个上下文并行注意力示例：将长度为 4 的序列切分，Rank 0 持有位置 1–2，Rank 1 持有位置 3–4。位置 4 的查询（Query）仍然需要读取全部 4 个位置的键（Key）和值（Value），而位置 2 的查询绝不能看到后续位置。通过跨 Rank 交换键/值分块，每个所有者都能在严格遵守因果掩码的同时累积本地查询的注意力结果；并且 Softmax 归一化必须覆盖所有允许访问的键，绝不能在各 Rank 内部各自独立归一化再取平均。反向传播同样必须把梯度贡献送回对应键和值的所有者。这一分析清晰说明了真实的通信依赖；课程中的标量上下文切分实验仅检验所有权划分、张量重构与全局归一化，并非完整的分布式注意力实现。
 
 **Practice**
 
-Use Advanced Labs 17, 18 and 20 to trace expert, tensor, pipeline and context ownership through backward; preserve each lab’s reference checks.
+运行高级实验 Lab 17、Lab 18 和 Lab 20，沿反向传播全链路追踪专家并行、张量并行、流水线并行与上下文并行的状态所有权，并严格保留每个实验的参考值校验。
 
-- [Lab 17: Trace expert routing, gradients, and grouped work](../advanced-gpu-communication/reference/labs/17_training_expert_parallel.md)
-- [Lab 18: Partition a linear layer and verify its backward pass](../advanced-gpu-communication/reference/labs/18_training_tensor_parallel.md)
-- [Lab 20: Follow pipeline and context partitions through backward](../advanced-gpu-communication/reference/labs/20_parallelism_mechanics.md)
+- [Lab 17: 追踪专家路由、梯度与分组计算](../advanced-gpu-communication/reference/labs/17_training_expert_parallel.md)
+- [Lab 18: 切分线性层并验证其反向传播](../advanced-gpu-communication/reference/labs/18_training_tensor_parallel.md)
+- [Lab 20: 追踪流水线与上下文切分在反向传播中的执行](../advanced-gpu-communication/reference/labs/20_parallelism_mechanics.md)
 
 **Mental model**
 
-Partitioning changes who owns tensors, layers, context or experts. The model's dependencies remain, so each consumer must receive the missing values and backward must return the corresponding gradients.
+模型切分改变的是张量、网络层、序列上下文或专家的所有权归属。模型固有的数学依赖并未消失，因此每个消费者都必须获取缺失的数值，反向传播也必须把对应梯度准确送回原所有者。
 
-## 13. Gradient readiness and communication overlap
+## 13. 梯度就绪与通信重叠
 
 **Objective**
 
-Measure exposed communication rather than total collective duration.
+聚焦测量暴露通信时间，而非孤立地看集合通信总耗时。
 
 **How it works**
 
-Communication overlap means a transfer or collective progresses while independent useful computation also runs. In training, backward produces gradients at different times, so an already-ready group can communicate while later gradients are still being computed. A gradient bucket is a group of gradient values communicated together. Readiness means all inputs needed by that communication are available. A dependency says one operation must wait for another; the critical path is the chain of dependencies that determines completion time.
+通信重叠（Communication Overlap）指数据传输或集合通信在与它相互独立的有效计算运行期间同步推进。在训练过程中，反向传播按层逆序在不同时刻产出梯度，因此先就绪的一组梯度可以在后续层仍在计算梯度时率先启动通信。梯度桶（Gradient Bucket）是被合并在一起执行通信的一组梯度。就绪（Readiness）意味着该次通信所需的全部输入已经产生完毕。依赖（Dependency）决定了某项操作必须等待另一项操作完成；关键路径（Critical Path）则是最终决定整体完成耗时的最长依赖链。
 
-Exposed communication is the portion that still delays completion after available overlap. Returning from an asynchronous application programming interface (API) call does not prove that the network and useful arithmetic overlapped. NVIDIA Scalable Hierarchical Aggregation and Reduction Protocol (SHARP) is network-assisted collective processing on supported infrastructure, not a feature supplied merely by an H100 GPU. This course first teaches software scheduling and observed overlap on the actual two-node path.
+暴露通信（Exposed Communication）是指在扣除了可与计算重叠的部分之后，依然拖慢整体完成时间的那段通信时长。仅仅调用异步应用程序接口（API）并立刻返回，并不能证明网络传输与有效算术计算真的实现了硬件级重叠。NVIDIA 可扩展分层聚合与归约协议（SHARP）是受支持网络基础设施提供的网内集合通信加速能力，并非只要拥有 H100 GPU 就会自动具备的特性。本课程首先在真实双节点高速互联路径上教授软件调度机制与实测重叠分析。
 
-Each parallel strategy creates a collective dependency. Overlap is possible only after a chunk becomes ready and before a consumer needs its result.
+每种并行策略都会引入特定的集合通信依赖。通信重叠只能发生在某块数据就绪之后、下游消费者需要使用其结果之前。
 
-### Start communication when its inputs are ready
+### 在输入就绪时立即启动通信
 
-Backward produces different gradients at different times. DistributedDataParallel (DDP) assigns gradients to buckets; a bucket can communicate when every gradient it needs is ready. Its collective can then progress while independent backward work computes other gradients. The optimizer must wait for all reduced gradients it consumes, so an unfinished collective at that point still extends the step.
+反向传播会在不同时间点依次算出各层梯度。DistributedDataParallel（DDP）把参数梯度划入多个通信桶；当某个桶内的所有梯度都就绪时，该桶即可立刻启动集合通信，同时独立进行的反向传播继续计算其余更早层的梯度。优化器必须等待它所需的所有归约梯度完成，因此如果此时仍有通信尚未结束，超出的部分就会直接拉长整个训练步耗时。
 
-![Communication overlap](#diagram-8-communication-overlap)
+![通信与计算重叠](#diagram-8-communication-overlap)
 
-Smaller buckets may become ready earlier but create more calls and fixed latency. Larger buckets amortize that overhead but start later, leaving less independent computation available to overlap their transfer. Parameter sizes, readiness order and topology determine the trade-off. A rank-aligned timeline connects readiness, launch, transfer, completion and the optimizer wait; a fast-returning API call cannot establish overlap.
+较小的梯度桶能够更早达到就绪并启动通信，但会增加集合通信调用次数与固定启动延迟；较大的梯度桶能摊薄每次调用的固定开销，却必须等更久才就绪，留给通信用来隐藏的剩余反向计算时间也随之减少。参数尺寸、梯度就绪次序与互联拓扑共同决定了最佳平衡点。只有借助跨 Rank 对齐的时间线，把梯度就绪、通信启动、实际传输、通信完成与优化器等待全部串联起来，才能确认真实重叠；异步 API 返回极快本身不能证明发生了重叠。
 
-Other layouts expose different opportunities. Fully Sharded Data Parallel (FSDP) can schedule gradient reduce-scatter or parameter all-gather alongside suitable independent work. TP collectives, EP all-to-all and PP point-to-point communication each have their own producer and consumer dependencies. Rank arrival skew and contention matter because communication and computation can compete for memory or fabric resources.
+其他并行布局同样存在各自的重叠窗口。全分片数据并行（FSDP）可以将梯度 Reduce-Scatter 或下一层参数的 All-Gather 与不相关的计算并行调度；张量并行（TP）集合通信、专家并行（EP）All-to-All 以及流水线并行（PP）点对点通信也各有其生产者与消费者依赖边界。此外，各 Rank 到达集合通信的时间偏斜（Arrival Skew）与底层资源争用同样至关重要，因为通信与计算可能会竞争显存带宽或流多处理器（SM）及互联资源。
 
-### Change the communication representation deliberately
+### 审慎调整通信数值表示
 
-The allreduce hook averages 32-bit floating point (FP32) buckets. 16-bit floating point (FP16) and bfloat16 (BF16) hooks cast communication buffers down, reduce them and cast back; they reduce nominal payload precision, not the model's stored parameter dtype. FP16 can overflow sooner, while BF16 has coarser precision. PowerSGD approximates sufficiently large matrix-shaped gradients with low-rank factors. Forming and reducing those factors costs compute and extra collectives; small tensors may remain uncompressed. Error feedback retains approximation residuals, and warm start reuses factor information. These are lossy algorithms, not lossless transport compression. Finite values, declared update-error and task-quality checks, and compatible collective behavior on every rank remain acceptance requirements.
+默认 All-Reduce 通信钩子对 32 位浮点（FP32）梯度桶执行求平均。16 位浮点（FP16）和 bfloat16（BF16）通信钩子先将通信缓冲区向下转换、执行归约后再转回原精度——它们降低的是通信载荷的名义精度，而非模型存储参数的数据类型。FP16 更容易发生溢出，BF16 的尾数精度则更粗糙。PowerSGD 则用低秩矩阵因子近似足够大的二维梯度矩阵；分解和归约这些因子会引入额外计算与多次集合通信，且小尺寸张量往往保持不压缩。误差反馈（Error Feedback）用于保存近似残差，热启动（Warm Start）则复用上一步的因子信息。这些方法本质上是有损算法，而非无损传输压缩。有限值检验、明确声明的更新误差与任务质量门禁，以及所有 Rank 上完全一致的集合通信行为，依然是不可妥协的验收要求。
 
-PowerSGD approximates a large gradient matrix using two smaller matrices whose product reconstructs an approximation. Communicating these low-rank factors can require fewer values than communicating the full matrix. Error feedback stores the omitted residual and adds it to a later gradient before compression so the same information is not silently discarded every step. SGD means stochastic gradient descent. Lower communication volume still has to repay factorization work and preserve acceptable training behavior.
+PowerSGD 使用两个小矩阵的乘积来近似一个大型梯度矩阵，传输这两个低秩因子所需的数据量可远小于完整矩阵。误差反馈将本次近似丢弃的残差留存下来，并在下一步压缩之前叠加到新梯度上，避免同一部分信息每步都被静默丢弃。此处的 SGD 指随机梯度下降。通信量的降低必须足以弥补低秩分解的计算代价，并保证训练行为处于可接受范围内。
 
-### Distinguish readiness observation from a replacement reduction
+### 区分就绪观测与替换归约路径
 
-A gradient hook is a callback triggered at a defined point in differentiation. A post-accumulate hook runs after a parameter's gradient has been accumulated, allowing an already-complete gradient to be reduced while independent backward work continues. It must not communicate an unfinished accumulation window. A DDP communication hook instead replaces the bucket's communication path and returns a future for its result. Keep the framework's averaging contract and identical collective order on every rank; observing readiness is different from silently changing the reduction.
+梯度钩子（Gradient Hook）是在自动微分特定时机触发的回调函数。累积后钩子（Post-accumulate Hook）在单个参数的梯度完成累积后执行，使得已经完整的梯度可以在其余反向计算继续时尽早启动归约——但切勿在尚未结束的梯度累积窗口中途提前触发通信。DDP 通信钩子（Communication Hook）则直接接管梯度桶的集合通信实现，并返回一个表示最终结果的 Future 对象。必须严格维护框架约定的平均语义以及各 Rank 上完全一致的集合通信调用顺序；观测梯度就绪与悄然替换归约数学语义是截然不同的两件事。
 
-![Observe DDP before choosing a hook](reference/diagrams/ddp-bucket-decision.svg)
+![先观测 DDP 行为再选择通信钩子](reference/diagrams/ddp-bucket-decision.svg)
 
-Total collective duration can remain unchanged while step time improves, or an “asynchronous” collective can remain fully exposed. The optimization target is critical-path wait, not merely a shorter communication bar.
+优化后集合通信总时长可能毫无变化，但整体训练步耗时却显著缩短；反之，一次标称“异步”的集合通信也可能完全暴露在关键路径上。真正需要优化的目标是关键路径上的暴露等待，而不仅仅是一条更短的通信时间条。
 
 **Practice**
 
-Use Advanced Lab 19 to establish gradient readiness, then Lab 21 to test real DDP bucket behavior against the complete step time.
+先运行高级实验 Lab 19 建立梯度就绪观测基线，再运行 Lab 21 对照完整训练步耗时检验真实 DDP 梯度桶与通信钩子行为。
 
-- [Lab 19: Reduce gradients when they become ready](../advanced-gpu-communication/reference/labs/19_gradient_overlap.md)
-- [Lab 21: Tune real DDP buckets and communication hooks](../advanced-gpu-communication/reference/labs/21_ddp_buckets.md)
+- [Lab 19: 梯度就绪时即时触发归约通信](../advanced-gpu-communication/reference/labs/19_gradient_overlap.md)
+- [Lab 21: 调优真实 DDP 通信桶与通信钩子](../advanced-gpu-communication/reference/labs/21_ddp_buckets.md)
 
 **Mental model**
 
-Gradients become ready from later to earlier layers. Buckets can launch collectives as soon as their gradients are complete while backward continues elsewhere. Lower-precision collective buffers change bandwidth and error, while SHARP can offload supported reductions to the fabric; both require topology- and recipe-specific qualification.
+梯度按从深层到浅层的顺序依次就绪；梯度桶一旦填满即可立即发起集合通信，与其余反向计算并行推进。低精度通信缓冲区会改变带宽需求与数值误差，而 SHARP 可将受支持的归约运算卸载到网络交换架构中；两者均需结合具体拓扑与配方完成专项验证。
 
-## 14. Parameter-efficient adaptation
+## 14. 参数高效微调适配
 
 **Objective**
 
-Measure trainable-state reduction and evaluate adapter behavior independently from throughput.
+量化可训练状态的缩减幅度，并将适配器任务效果评估与系统吞吐测量独立开来。
 
 **How it works**
 
-Supervised fine-tuning (SFT) continues training an existing model on selected input/target examples, such as instructions paired with desired responses. Low-rank adaptation (LoRA) changes how an update is represented: selected base weights stay frozen while smaller trainable matrix factors contribute an additional transformation. A frozen parameter participates in computation but is not changed by the optimizer. The base model is the starting model, and an adapter is the added trainable component or its saved state.
+监督微调（SFT）在精选的输入/目标样本（例如指令与期望回复对）上继续训练已有模型。低秩适配（LoRA）改变的是参数更新的表达形式：选定的底座权重保持冻结，同时挂载较小的可训练低秩矩阵因子来贡献附加变换。冻结参数照常参与前向与反向计算，但不会被优化器修改。底座模型（Base Model）指初始预训练模型，适配器（Adapter）指新增的可训练组件或其保存下来的状态。
 
-LoRA's rank is the limited dimension through which the update factors are composed; it is unrelated to a distributed process's rank number. SFT specifies the supervision, while LoRA specifies which parameters express the change, so they can be used together. LoRA is not automatically quantization, and freezing weights does not eliminate every activation or backward cost. End-of-sequence (EOS) labels and response masks determine which behavior the fine-tuning objective actually teaches.
+LoRA 中的秩（Rank）是更新因子组合所经过的低维瓶颈宽度，它与分布式进程编号（Rank）毫无关系。SFT 界定监督信号来源，LoRA 界定由哪些参数表达更新，因此二者可以组合使用。LoRA 并不自动等同于量化，冻结底座权重也不会消除全部激活显存或反向计算开销。序列结束（EOS）标签与回复损失掩码决定了微调目标实际教会模型什么行为。
 
-For an input column vector x, a bias-free projection produces `Wx`. LoRA adds a second path: `y = Wx + s * B(Ax)`. A maps input width to the smaller rank r, B maps that r-dimensional result to output width, and s scales the update. Train A and B while W stays fixed. For a hand calculation, let W be the 2-by-2 identity, A=[1, 0], B=[0, 2] as a column, s=0.5 and x=[3, 4]. Then Ax=3, B(Ax)=[0, 6], the scaled update is [0, 3], and y=[3, 7]. This illustrates composition, not the library's initialization. Standard scaling is alpha/r unless a different recipe is explicitly selected; the lab's configuration defines it. The shapes of A and B explain the parameter count below.
+对于无偏置线性投影与列向量输入 `x`，底座路径输出 `Wx`。LoRA 并联增加第二条路径：`y = Wx + s * B(Ax)`。其中 `A` 将输入宽度映射到更小的秩 `r`，`B` 将该 `r` 维中间结果映射回输出宽度，`s` 为缩放系数。训练过程中 `W` 保持固定，仅更新 `A` 和 `B`。手算一个小例子：设 `W` 为 2×2 单位矩阵，`A = [1, 0]`，`B = [0, 2]`（列向量），`s = 0.5`，输入 `x = [3, 4]`。则 `Ax = 3`，`B(Ax) = [0, 6]`，缩放后的适配更新为 `[0, 3]`，最终 `y = [3, 7]`。该例仅演示算式组合，并非具体库的初始化方式。除非显式选定其他配方，标准缩放因子通常为 `alpha / r`，具体以实验配置为准。矩阵 `A` 和 `B` 的形状直接决定了下述可训练参数量。
 
-![Frozen base and trainable adapter paths](reference/diagrams/adapter-paths.svg)
+![冻结底座权重与可训练适配器路径](reference/diagrams/adapter-paths.svg)
 
-The core training path now explains updates, optimizer memory, precision, data flow and distributed placement. Apply that ledger to SFT, which changes the supervised-data contract, and LoRA, which changes the trainable parameterization. The supplied single-GPU adapter lab does not require a distributed run; the preceding distributed lessons provide context for scaling it later.
+前序核心路径已经完整阐明了参数更新、优化器显存、数值精度、数据流与分布式放置。现在我们将这本账本应用到 SFT（改变监督数据契约）与 LoRA（改变可训练参数化形式）上。随附的单卡适配器实验无需分布式集群；前面的分布式课时为其后续规模化扩展提供了上下文基础。
 
-SFT first determines the supervised examples and the tokens that contribute to loss. The model and tokenizer revision, chat template, EOS handling, truncation, prompt-loss policy and held-out split define that objective. A prompt mask is a recipe choice; it must not be assumed merely because a run uses LoRA.
+SFT 首先确立监督样本以及真正参与损失计算的 Token 范围：模型与分词器锁定版本、对话模板、EOS 处理规则、截断策略、提示词损失策略以及留出评估集共同构成该训练目标。是否屏蔽提示词损失属于配方选择，绝不能因为使用了 LoRA 就想当然地默认已开启提示词掩码。
 
-LoRA then changes how selected weight updates are represented. For a projection W with shape `d_out × d_in`, the frozen base path remains in the computation. A trainable input factor maps into rank r, and a second factor maps back to the output width. Their scaled result is added to the base output. Together they contain `r(d_in+d_out)` trainable parameters instead of `d_in*d_out` for a full matrix update.
+LoRA 继而改变选定权重更新的参数化方式。对于形状为 `d_out × d_in` 的线性投影 `W`，冻结的底座路径依然留在前向计算中；可训练输入因子将维度压至秩 `r`，第二个因子再映射回输出宽度，两者乘积经缩放后加到底座输出上。与全矩阵更新所需的 `d_in × d_out` 个参数相比，适配器总共仅需 `r × (d_in + d_out)` 个可训练参数。
 
-Backward still passes through the computation needed to train those factors, but the optimizer does not update the frozen base weights. Adapter weights, gradients and optimizer state can therefore be much smaller. Base weights, activations, workspaces and temporary tensors still consume memory, so total savings need not match the reduction in trainable parameter count.
+反向传播仍然必须穿过训练这些适配器因子所依赖的计算图，只是优化器不再更新冻结的底座权重。因此适配器权重、适配器梯度与优化器状态可以大幅缩小。然而，冻结底座权重本身、前向保存的激活值、算子工作空间以及临时张量依然占用显存，所以总显存节省比例往往远低于可训练参数量的缩减比例。
 
-Reconstructing the effective model requires the adapter values and configuration plus the matching base revision. Evaluation checks whether that model performs the intended task and avoids regressions on held-out cases. Throughput describes a separate system outcome; a fast adapter update is not evidence of useful fine-tuning by itself.
+重建完整有效模型需要适配器权重、适配器配置以及与之严格匹配的底座模型版本。效果评估负责检验该模型是否真正习得目标任务且未在留出用例上出现能力退化；吞吐则刻画另一项独立的系统指标——适配器更新跑得快，本身绝不构成微调有效的证据。
 
-Small trainable state is often confused with proportionally smaller total memory or faster steps. The frozen base still occupies memory and participates in forward/backward activation computation.
+人们常把极少的可训练状态误认为总显存按同比例骤降或单步速度大幅飙升。实际上，冻结底座不仅继续占用显存，还全程参与前向与反向的激活计算。
 
 **Practice**
 
-Run Lab 05 for adapter training and revisit Lab 13 to verify which tokens supply supervision; account separately for frozen and trainable parameters.
+运行 Lab 05 实践适配器微调，并重温 Lab 13 核实究竟哪些 Token 提供了监督信号；请将冻结参数与可训练参数分开核算。
 
-- [Lab 05: Fine-tune a small model with LoRA adapters](reference/labs/05_lora_sft.md)
-- [Lab 13: Decide which tokens contribute to the training loss](reference/labs/13_loss_masking.md)
+- [Lab 05: 使用 LoRA 适配器微调小模型](reference/labs/05_lora_sft.md)
+- [Lab 13: 决定哪些 Token 参与训练损失计算](reference/labs/13_loss_masking.md)
 
 **Mental model**
 
-LoRA learns low-rank updates while base weights remain frozen. It reduces trainable parameters and optimizer state but does not automatically remove base-model activations or all compute.
+LoRA 在冻结底座权重的同时学习低秩更新；它显著削减可训练参数与优化器状态，但并不会自动消除底座模型的激活显存或全部计算量。
 
-## 15. Reward-guided policy optimization
+## 15. 奖励引导的策略优化
 
 **Objective**
 
-Compute group-relative advantages and locate rollout, reward, policy, and synchronization costs.
+计算组相对优势，并定位采样生成、奖励打分、策略更新与权重同步的各项开销。
 
 **How it works**
 
-Group Relative Policy Optimization (GRPO) is a reinforcement-learning method that adjusts a model using several scored answers to the same prompt. The policy is the model's distribution over possible actions—in this case generated tokens. A rollout is a sampled answer, a reward is its score, and an advantage expresses how favorable it was relative to a baseline, here derived from the group. This provides a learning signal without requiring a desired token at every position as supervised training does.
+组相对策略优化（GRPO）是一种强化学习方法：它针对同一提示词采样生成多个候选回答并分别打分，再依据组内相对优劣来调整模型。策略（Policy）指模型在所有可能动作（在此即待生成 Token）上的概率分布。采样轨迹（Rollout）是一条采样生成的回答，奖励（Reward）是其评分，优势（Advantage）衡量该回答相较于基线的优劣程度（在 GRPO 中基线由同组样本统计导出）。这种方式无需像监督训练那样为每个位置都提供固定标准答案，即可提供学习信号。
 
-The old policy generated the sampled answers; a reference policy can separately anchor behavior. A probability ratio compares a sampled token's new and old probabilities. The surrogate objective is a tractable training expression using these sampled quantities. Clipping moderates that expression; it is not a hard bound on every policy change. Kullback–Leibler (KL) divergence measures a difference between probability distributions. Reward hacking means improving the score without improving the intended behavior, so successful optimization of the toy objective is not proof of answer quality.
+旧策略（Old Policy）指生成该批采样回答的策略；参考策略（Reference Policy）则可作为独立锚点约束模型行为偏离幅度。概率比（Probability Ratio）比较同一采样 Token 在新策略与旧策略下的概率变化。代理目标（Surrogate Objective）是利用这些采样量构造出的可优化训练表达式；裁剪（Clipping）用于缓和该目标中的剧烈更新激励，但它并非对所有策略变化的绝对硬边界。Kullback–Leibler（KL）散度用于衡量两个概率分布之间的差异。奖励投机（Reward Hacking）指模型刷高了奖励分数却并未真正提升预期行为质量，因此仅在玩具目标上看到指标上升，绝不能证明回答质量变好。
 
-Supervised fine-tuning (SFT) learns from fixed target tokens. GRPO-style post-training samples several outputs from the current or near-current policy and learns from relative reward within each group.
+监督微调（SFT）从固定的目标 Token 中学习；而 GRPO 风格的后训练从当前或近期策略采样多个输出，并从每组内部的相对奖励中学习。
 
-### Generate candidates and turn scores into advantages
+### 生成候选响应并将分数转化为优势
 
-For one prompt, the recorded behavior policy generates a group of candidate responses. A reward function scores them. Subtracting the group's mean reward expresses whether each response performed better or worse than its peers. A common recipe divides that difference by a stabilized standard deviation to form an advantage. A zero-variance group needs an explicit rule so normalization does not divide by zero.
+对于每条提示词，由记录在案的行为策略生成一组候选响应，再由奖励函数（或验证器）为其打分。用每个响应的得分减去组内均值，即可反映该响应相较同伴表现更好还是更差；常见做法再除以经数值稳定处理后的组内标准差，得到归一化优势。当组内所有响应得分完全相同（方差为零）时，必须定义显式规则以防除以零异常。
 
-### Compare the new policy with the policy that sampled the data
+### 将新策略与采样数据的旧策略进行对比
 
-The old policy is the frozen behavior policy that generated the rollouts. The new policy is the one being optimized. For a sampled token, `ratio = exp(new_log_probability - old_log_probability)` expresses how its probability changed. A ratio above one means the new policy assigns it more probability.
+旧策略是生成该批采样轨迹时冻结的行为策略，新策略则是当前正在优化更新的策略。对每个采样 Token，概率比 `ratio = exp(new_log_probability - old_log_probability)` 刻画了其生成概率的相对变化：比值大于 1 表示新策略赋予该 Token 更高的概率。
 
-For advantage A and clip width epsilon, the maximized surrogate is `min(ratio × A, clamp(ratio, 1-epsilon, 1+epsilon) × A)`. It limits the incentive from some large probability changes in the sampled objective; it is not a hard bound on every change to the complete policy. A separate reference policy, often the initial model, can anchor behavior through a divergence penalty with a declared coefficient. That reference need not be the old sampling policy.
+给定优势 `A` 与裁剪宽度 `epsilon`，待最大化的代理目标为 `min(ratio × A, clamp(ratio, 1 - epsilon, 1 + epsilon) × A)`。它限制了采样目标中某些过大的概率变化激励，但并非对完整策略一切改动的刚性约束。此外，可通过带声明系数的散度惩罚项引入独立的参考策略（常取初始模型）以锚定行为——注意参考策略未必与采样所用的旧策略相同。
 
-### Keep the system synchronized with the objective
+### 保持系统状态与优化目标严格同步
 
-The full loop includes generation, reward or verifier execution, objective computation and a trainer update. Colocating generation and training avoids some weight transfers; separating them allows independent scaling but adds queues and synchronization. Policy versions identify which weights produced each sample and prevent stale rollouts from being interpreted as fresh ones.
+完整后训练闭环涵盖候选生成、奖励/验证器执行、目标计算以及训练器参数更新。将生成引擎与训练后端共置（Colocate）可减少部分权重传输，但受限于单组资源的时分复用；将两者拆分（Disaggregate）可实现独立扩缩容，却引入了任务队列与跨节点权重同步开销。策略版本号用于精确标识每条样本由哪一版权重生成，防止陈旧轨迹被误当作新鲜采样参与更新。
 
-![Post-training rollout and update loop](reference/diagrams/post-training-rollout-and-update-loop.svg)
+![后训练采样生成与策略更新闭环](reference/diagrams/post-training-rollout-and-update-loop.svg)
 
-Candidate lengths, filtering, reward components, rollout latency, verifier latency and trainer time explain where work is spent. Held-out and adversarial cases test whether the score rewards the intended behavior. Improving the surrogate or reward alone cannot rule out reward hacking.
+候选响应长度分布、样本过滤规则、各项奖励分量、采样延迟、验证器延迟以及训练步耗时共同解释了系统时间花在哪里。必须使用留出集与对抗用例检验奖励函数是否真的鼓励了预期行为；仅凭代理目标或奖励分数上升，无法排除奖励投机风险。
 
-The objective is only one part of the system. Rollout generation, verifier/reward execution, variable output lengths, policy weight transfer, and stale samples can dominate time or corrupt learning.
+优化目标公式只是整个系统的一小部分。采样生成、验证器/奖励执行、变长输出带来的长尾等待、策略权重传输以及陈旧样本，都可能主导整体耗时或破坏学习过程。
 
-Consider three completions with rewards 1, 2 and 3. Their group mean is 2. If this illustration uses a population standard deviation, it is sqrt(2/3), about 0.816, so the normalized advantages are approximately −1.225, 0 and +1.225 before any stabilizing epsilon. The chosen estimator and reward grouping are part of the objective. With clipping width 0.2, probability ratio 1.4 and advantage +1, the smaller of 1.4 and clipped 1.2 contributes 1.2. With advantage −1 and ratio 0.6, the smaller of −0.6 and clipped −0.8 is −0.8. The sign matters: clipping limits the incentive to move too far in the favorable direction.
+举个数值例子：设同一提示词的 3 个补全回答得分分别为 `1`、`2` 和 `3`，组均值为 `2`。若此处按总体标准差计算，标准差为 `sqrt(2/3) ≈ 0.816`，在施加稳定化 `epsilon` 前归一化优势约为 `−1.225`、`0` 和 `+1.225`；所选方差估计量与奖励分组方式本身都是目标定义的一部分。设裁剪宽度 `epsilon = 0.2`：当概率比 `ratio = 1.4`、优势 `A = +1` 时，未裁剪项 `1.4` 与裁剪项 `1.2` 取较小值贡献 `1.2`；当优势 `A = −1`、概率比 `ratio = 0.6` 时，未裁剪项 `−0.6` 与裁剪项 `−0.8` 取较小值贡献 `−0.8`。符号至关重要：裁剪专门限制策略朝有利方向迈出过大步幅的激励。
 
 **Practice**
 
-Work through Lab 06’s arithmetic objective before running Lab 07’s generation-to-update loop. Check rewards, policy ratios and updated parameters before performance.
+先运行 Lab 06 吃透目标函数的算术细节，再运行 Lab 07 演练从采样生成到参数更新的完整闭环。在考察性能之前，务必先校验奖励、概率比与实际参数变化。
 
-- [Lab 06: Work through a group-relative policy objective](reference/labs/06_grpo_objective.md)
-- [Lab 07: Verify the GRPO generation-to-update loop](reference/labs/07_grpo_trainer.md)
+- [Lab 06: 拆解组相对策略优化目标](reference/labs/06_grpo_objective.md)
+- [Lab 07: 验证 GRPO 从生成到更新的闭环](reference/labs/07_grpo_trainer.md)
 
 **Mental model**
 
-A rollout system generates candidates, scores them, normalizes relative rewards, and updates a policy under clipping or divergence constraints.
+后训练采样系统生成候选响应、为其打分、在组内归一化相对奖励，并在裁剪与散度约束下更新策略参数。
 
-## 16. Evidence-based training optimization
+## 16. 基于证据的训练性能优化
 
 **Objective**
 
-Select one verified training change from profiler evidence and defend keep or reject.
+依据性能剖析证据选定一项经过验证的训练改动，并严谨论证保留或拒绝该改动。
 
 **How it works**
 
-A causal training-optimization report argues that one controlled change affected performance while preserving the learning task. The baseline is the reference implementation; the candidate contains the change; a control helps test whether the proposed cause really explains the observation. An independent trial starts a separate run, rather than taking another sample from the same warmed process. Counterbalanced order alternates which variant runs first so startup or time-dependent effects do not consistently favor one side.
+一份具备因果说服力的训练优化报告，需要论证某一项受控改动在严格保持学习任务不变的前提下切实影响了性能。基线（Baseline）是参考实现；候选方案（Candidate）包含待评估改动；对照组（Control）用于检验所提出的因果机制是否真正解释了观测现象。独立试验（Independent Trial）指重新启动一个全新进程运行，而不是在同一已预热进程内多采几次样本。平衡交替顺序（Counterbalanced Order）轮换哪个变体先运行，以防冷启动或随时间漂移的环境因素持续偏向某一方。
 
-Uncertainty describes how much the evidence leaves unresolved, including run-to-run variation and measurement limits. Model FLOPs utilization (MFU), where FLOPs means floating-point operations, compares an estimate of useful model arithmetic per second with an appropriate hardware ceiling; hardware FLOPs utilization (HFU) also accounts for extra executed arithmetic under its stated convention. Neither ratio diagnoses a bottleneck by itself. This capstone connects these definitions to a scoped keep-or-reject decision, not a requirement to produce a speedup.
+不确定性（Uncertainty）刻画现有证据仍未消除的波动与边界，包括跨次运行的方差与测量精度极限。模型 FLOPs 利用率（MFU，其中 FLOPs 指浮点运算）将每秒估计的有效模型算术运算量与相应的硬件算力上限相比；硬件 FLOPs 利用率（HFU）则在声明的统计口径下额外计入实际执行的重计算等硬件算术量。单凭这两个比值本身都无法诊断具体瓶颈。本综合实践旨在把上述定义落实为一份边界清晰的「保留或拒绝」决策，而不是强求必须测出加速。
 
-Every earlier lesson supplied one causal model and evidence type. The capstone joins them into a complete training decision rather than a collection of unrelated speed tips.
+前面每一课都提供了一类因果模型与证据形式；本综合实践将它们融为一套完整的训练决策方法，而非零散的提速技巧合集。
 
-A causal report connects an observed delay to one change that should remove it. The baseline defines model, tokenizer and data revisions, global valid tokens, sequence distribution, optimizer, precision and which operations must finish before timing stops. At least three independent runs expose variation in step time, valid tokens/s, phase memory peaks and per-rank timing.
+一份严谨的因果报告会把观测到的耗时延迟准确映射到某一项旨在消除该延迟的改动上。基线必须明确锁定模型、分词器与数据版本、全局有效 Token 数、序列长度分布、优化器、数值精度以及计时结束前必须完成的所有操作边界。至少三次独立运行可以暴露单步耗时、有效 tokens/s、各阶段峰值显存以及逐 Rank 耗时的真实波动。
 
-A short profiler window identifies a plausible limiting stage. The candidate changes that stage, while a disconfirming control tests whether the proposed explanation survives an alternative. DistributedDataParallel (DDP) versus Fully Sharded Data Parallel, second-generation interface (FSDP2) or eager versus checkpointed comparisons are meaningful only when they preserve the same work and update semantics. A keep/reject decision combines numerical gates, the complete-step result, uncertainty and the next unresolved question.
+通过短窗口性能剖析定位可能的主导瓶颈阶段后，候选方案针对该阶段做出单一改动，同时设计证伪对照组检验该解释在替代条件下是否依然成立。无论是 DistributedDataParallel（DDP）对比第二代全分片数据并行（FSDP2），还是 Eager 对比激活检查点，只有在双方工作量与参数更新语义严格等价时才具备可比性。最终的保留或拒绝结论必须综合数值验收门禁、完整训练步实测结果、不确定性范围以及下一步尚未解决的问题。
 
-![Training decision](#diagram-10-training-decision)
+![训练优化决策流程](#diagram-10-training-decision)
 
-Utilization ratios summarize work under a stated counting convention. MFU uses useful model arithmetic and measured useful token rate; HFU may also count extra executed arithmetic. Neither ratio identifies the bottleneck. The following calculation explains why they can move in opposite directions.
+利用率比值是在既定计数口径下对工作量的汇总：MFU 使用有效模型算术量与实测有效 Token 速率；HFU 还可能计入额外执行的硬件运算量。两者本身都不能指明瓶颈所在——下面的算例清晰展示了为何它们甚至可能朝相反方向变化。
 
-For a purely illustrative calculation, suppose a step performs 100 trillion useful floating-point operations in 1 second against a matching 200-trillion-operations/second peak: both ratios are 50 percent under this counting convention. Recomputing another 50 trillion operations while taking 1.2 seconds raises HFU to 150/(1.2 × 200) = 62.5 percent, but MFU falls to 100/(1.2 × 200) ≈ 41.7 percent. More hardware work did not produce more useful updates. State the exact FLOP convention, precision, dense/sparse peak, time boundary and measured inputs. These hypothetical numbers are not H100 results.
+来看一个纯示意计算：假设某训练步在 1 秒内完成了 100 万亿次有效浮点运算，对应硬件匹配峰值为 200 万亿次运算/秒，在此口径下 MFU 与 HFU 均为 50%。如果开启激活重计算额外增加 50 万亿次运算并使单步耗时增至 1.2 秒，那么 HFU 会上升至 `150 / (1.2 × 200) = 62.5%`，而 MFU 反而下降至 `100 / (1.2 × 200) ≈ 41.7%`——硬件确实多干了活，但产出的有效参数更新反而变慢了。报告利用率时必须完整披露 FLOP 统计口径、精度、稠密/稀疏峰值基准、计时边界与实测输入量（上述假设数字仅为说明概念，非 H100 实测数据）。
 
-Tokens per second and MFU summarize outcomes but do not diagnose causes. A credible report preserves failed hypotheses, numerical gates, workload identity, and limitations alongside a successful or rejected change.
+每秒 Token 数和 MFU 只是结果摘要，而非病因诊断。一份可信的工程报告无论最终保留还是拒绝候选改动，都应如实保留被证伪的假设、数值门禁、工作负载标识以及实验局限性。
 
 **Practice**
 
-Reuse Lab 30’s attribution method on Lab 31’s matched workload in a separate diagnostic run, then complete the unprofiled Lab 31 campaign. Keep optional matmul utilization distinct from full-model utilization.
+先在独立的诊断运行中将 Lab 30 的算子归因方法复用到 Lab 31 的等价工作负载上，随后完成不开启剖析器的 Lab 31 独立试验测试活动。务必将可选的矩阵乘利用率与完整大模型 MFU 严格区分。
 
-- [Lab 30: Inspect the operators in a tiny training step](reference/labs/30_training_profiler.md)
-- [Lab 31: Validate an optimization across complete training updates](reference/labs/31_training_capstone.md)
+- [Lab 30: 剖析微型训练步中的算子执行](reference/labs/30_training_profiler.md)
+- [Lab 31: 在完整训练更新中验证一项优化](reference/labs/31_training_capstone.md)
 
 **Mental model**
 
-A report connects equivalent-work correctness to step time, tokens/s, memory, communication, and an explicitly bounded MFU estimate.
+一份扎实的优化报告把等价工作量正确性检验与单步耗时、tokens/s、显存、通信以及口径明确、边界清晰的 MFU 估算有机串联起来。
 
-## 17. Scaling a fixed training workload
+## 17. 固定训练工作负载的强扩展
 
 **Objective**
 
-Preserve the global training objective while comparing microbatching and rank counts, and validate parameter updates before interpreting scaling.
+在改变微批次切分与 Rank 数量的同时严格保持全局训练目标不变，并在解读扩展效率前先验证参数更新等价性。
 
 **How it works**
 
-Strong scaling holds useful global work fixed while changing available resources. A rank is one training process; an accumulation window is the set of microbatches whose gradients contribute to one optimizer update. DistributedDataParallel (DDP) keeps a model replica on each rank and synchronizes gradients across the group. For data parallel training, global batch equals rank count times microbatch size times accumulation count. A 128-example batch on 16 ranks with microbatch 4 needs two accumulation steps; on eight ranks it needs four. Divide each microbatch loss consistently and reduce accumulated gradients before the optimizer step. DDP’s `no_sync` context suppresses intermediate gradient synchronization, but must wrap both forward and backward; leave the context for the final microbatch that synchronizes the accumulated gradients. Check the parameter update against a full-batch reference. Step time uses the slowest rank, throughput counts global examples once, and memory uses the maximum rank. The controlled multilayer perceptron (MLP), a sequence of learned linear layers and activations, is a mechanism experiment; production large language model (LLM) efficiency additionally depends on attention, optimizer state, checkpointing and the input pipeline.
+强扩展（Strong Scaling）指在保持全局有效工作量固定不变的前提下增加可用计算资源。Rank 指单个训练进程；梯度累积窗口是指其梯度共同贡献给单次优化器更新的一组微批次。DistributedDataParallel（DDP）在每个 Rank 上保留一份模型副本并在通信组内同步梯度。在数据并行训练中，全局批大小等于「Rank 数 × 微批次大小 × 累积步数」。例如，128 个样本的全局批次在 16 个 Rank、微批次大小为 4 时需要 2 步梯度累积；在 8 个 Rank 上则需要 4 步累积。必须一致地缩放每个微批次的损失，并在优化器更新前完成累积梯度归约。DDP 的 `no_sync` 上下文可以抑制中间微批次的梯度同步，但必须同时包裹前向与反向传播，并在最后一次微批次前退出该上下文以触发累积梯度的同步归约。务必将更新后的参数与全批次参考解进行校验。单步耗时以最慢 Rank 为准，吞吐量对全局样本仅计数一次，显存则取所有 Rank 中的最大值。受控多层感知机（MLP，由一系列可学习线性层与激活函数组成）属于机制验证实验；生产级大语言模型（LLM）的扩展效率还额外受注意力计算、优化器状态、激活检查点与输入流水线的共同影响。
 
-The linked advanced labs require the separate two-node, sixteen-H100 cluster. Confirm eight full GPUs per worker, healthy NVLink/NVSwitch and active InfiniBand. Capture each rank separately; profiler overhead belongs to diagnostic evidence. Grafana provides measured comparison summaries and job-window context. State what the evidence can establish before choosing the next change.
+本课关联的高级实验需要独立的双节点、16 张 H100 集群环境。请确认每个工作节点具备 8 张完整 GPU、NVLink/NVSwitch 状态健康且 InfiniBand 处于活跃状态。对各个 Rank 分别采集数据，且将性能剖析开销严格划归诊断证据。Grafana 提供实测对比摘要与作业时间窗上下文。在决定下一步优化方向之前，先明确现有证据究竟能够证明什么。
 
-For the small workload, 128 global examples on eight ranks means 16 examples per rank. At microbatch 4, each rank accumulates four gradients; on sixteen ranks it accumulates two. This changes the communication-to-compute balance while preserving the global objective. A valid strong-scaling report states speedup as the eight-rank step duration divided by the sixteen-rank duration, and efficiency as that speedup divided by two. For example, 20 ms becoming 12 ms yields about 1.67 times speedup and 83 percent efficiency. A faster run with half the global examples is not that experiment. Recheck update equivalence and loss before interpreting the ratio.
+对于该小型工作负载，128 个全局样本分摊到 8 个 Rank 上相当于每 Rank 处理 16 个样本；当微批次大小为 4 时，每个 Rank 执行 4 步梯度累积，而在 16 个 Rank 上则执行 2 步累积。这种调整改变了计算与通信的比例，同时保持全局优化目标完全一致。一份严谨的强扩展报告将加速比定义为「8 Rank 单步耗时除以 16 Rank 单步耗时」，并将扩展效率定义为「该加速比除以 2」。例如，耗时从 20 ms 降至 12 ms 对应约 1.67 倍加速比与 83% 的强扩展效率。如果让全局样本数减半来换取耗时缩短，那根本不是强扩展实验。在解读任何扩展比值之前，必须先复核损失与参数更新等价性。
 
-![Scaling a fixed training workload](#diagram-14-scaling-a-fixed-training-workload)
+![固定训练工作负载的强扩展](#diagram-14-scaling-a-fixed-training-workload)
 
 **Practice**
 
-Use Advanced Lab 22 on the fabric cluster to compare eight and sixteen ranks at fixed global batch; check update equivalence before calculating speedup and efficiency.
+在高速互联集群上运行高级实验 Lab 22，在固定全局批大小下对比 8 Rank 与 16 Rank 的表现；务必先检验参数更新等价性，再计算加速比与强扩展效率。
 
-- [Lab 22: Tune microbatching at fixed global batch](../advanced-gpu-communication/reference/labs/22_fabric_training.md)
+- [Lab 22: 在固定全局批大小下调优微批次切分](../advanced-gpu-communication/reference/labs/22_fabric_training.md)
 
 **Mental model**
 
-Strong scaling keeps global work fixed. Microbatching, accumulation and gradient reduction must preserve the same update before step time or efficiency becomes meaningful.
+强扩展要求全局有效工作量恒定不变。微批次切分、梯度累积与梯度归约必须先保证产出完全相同的参数更新，单步耗时与扩展效率才具备意义。

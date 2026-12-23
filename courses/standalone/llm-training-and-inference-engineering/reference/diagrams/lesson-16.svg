@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 188" role="img" aria-labelledby="fig-16-t fig-16-d" font-family="system-ui, sans-serif">
-<title id="fig-16-t">Two filters on the same ranked candidates</title>
-<desc id="fig-16-d">Top-k. Keep a fixed number of candidates. Top-p. Keep enough to reach the probability target.</desc>
+<title id="fig-16-t">作用于同一组排序候选的两种过滤规则</title>
+<desc id="fig-16-d">Top-k：始终保留固定数量的最高分候选。Top-p：按概率从高到低累计，保留刚好达到目标概率阈值的最少候选。</desc>
 <rect x="4" y="6" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
-<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Top-k</text>
-<text x="15" y="52" font-size="17" fill="#24343d">Keep a fixed number of</text>
-<text x="15" y="73" font-size="17" fill="#24343d">candidates.</text>
+<text x="15" y="30" font-size="17" font-weight="650" fill="#193f45">Top-k</text>
+<text x="15" y="54" font-size="16" fill="#24343d">保留固定数量的得分最高</text>
+<text x="15" y="75" font-size="16" fill="#24343d">候选 Token。</text>
 <rect x="4" y="98" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
-<text x="15" y="122" font-size="18" font-weight="650" fill="#193f45">Top-p</text>
-<text x="15" y="144" font-size="17" fill="#24343d">Keep enough to reach the</text>
-<text x="15" y="165" font-size="17" fill="#24343d">probability target.</text>
+<text x="15" y="122" font-size="17" font-weight="650" fill="#193f45">Top-p</text>
+<text x="15" y="146" font-size="16" fill="#24343d">保留足够多的高概率候选，</text>
+<text x="15" y="167" font-size="16" fill="#24343d">直至累计概率达到阈值。</text>
 </svg>

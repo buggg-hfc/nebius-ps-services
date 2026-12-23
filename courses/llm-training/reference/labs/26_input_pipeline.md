@@ -1,14 +1,14 @@
-# Lab 26: Diagnose a slow training-data producer
+# Lab 26: 诊断缓慢的训练数据生产者
 
-A training accelerator can wait because its next batch is not ready, even when the model itself is efficient. This lab compares a serial producer with worker-prefetched loading using deterministic sample identities and a configurable producer delay.
+即使模型本身计算高效，训练加速器仍可能因下一批次未能及时就绪而被迫等待。本实验利用确定性的样本标识和可配置的生产者延迟，对比串行数据加载与多 Worker 预取（Prefetch）加载。
 
 ## Run
 
 ```bash
-# Normal execution
+# 常规执行
 sbatch slurm/26_input_pipeline.sbatch --workload small --workers 2 --prefetch 2
 
-# Optional profiling
+# 可选性能剖析
 sbatch slurm/26_input_pipeline.sbatch --workload small --workers 2 --prefetch 2 --profiler all
 ```
 
@@ -19,4 +19,4 @@ sacct -j <JOB_ID> --format=JobID,State,ExitCode
 cat results/26_input_pipeline/jobs/<JOB_ID>/result.json
 ```
 
-Input optimization must preserve data completeness and order semantics.
+输入流水线优化必须保持数据完整性与样本顺序语义不变。

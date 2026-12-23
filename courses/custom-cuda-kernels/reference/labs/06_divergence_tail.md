@@ -1,14 +1,14 @@
-# Lab 06: Group unequal work while preserving output order
+# Lab 06: 保持输出顺序重排不等长工作负载
 
-Neighboring lanes that execute different amounts of work can leave some lanes inactive while others continue. This lab compares alternating long/short work with a grouped arrangement that preserves every input's assigned calculation.
+当相邻通道（Lane）执行不同规模的工作量时，先完成的通道会处于闲置状态并等待其他通道继续执行。本实验对比长短任务交错排布与分组重排方案，同时严格保留每个输入项原本对应的计算语义与输出位置。
 
 ## Run
 
 ```bash
-# Normal execution
+# 常规执行
 sbatch slurm/06_divergence_tail.sbatch --workload small
 
-# Optional profiling
+# 可选性能剖析
 sbatch slurm/06_divergence_tail.sbatch --workload small --profiler all
 ```
 
@@ -19,4 +19,4 @@ sacct -j <JOB_ID> --format=JobID,State,ExitCode
 cat results/06_divergence_tail/jobs/<JOB_ID>/result.json
 ```
 
-Regrouping is useful only when its complete cost is justified.
+只有在重排所带来的收益能够覆盖打包与回写等全部额外成本时，分组重排才值得采纳。

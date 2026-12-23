@@ -1,19 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 322" role="img" aria-labelledby="fig-23-t fig-23-d" font-family="system-ui, sans-serif">
-<title id="fig-23-t">The path from saved numbers to execution</title>
-<desc id="fig-23-d">Checkpoint and configuration. Specify weights and model structure. Runtime and engine. Select implementations and schedule work. Device kernels. Read the numbers and perform operations.</desc>
+<title id="fig-23-t">从保存的数字到硬件执行的路径</title>
+<desc id="fig-23-d">检查点与配置文件：描述权重数值与模型结构。运行时与推理引擎：选择算子实现并调度请求工作。设备内核：读取数字并在硬件上执行计算。</desc>
 <rect x="4" y="6" width="302" height="106" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
-<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Checkpoint and</text>
-<text x="15" y="52" font-size="18" font-weight="650" fill="#193f45">configuration</text>
-<text x="15" y="74" font-size="17" fill="#24343d">Specify weights and model</text>
-<text x="15" y="95" font-size="17" fill="#24343d">structure.</text>
+<text x="15" y="32" font-size="17" font-weight="650" fill="#193f45">检查点与配置文件</text>
+<text x="15" y="62" font-size="16" fill="#24343d">提供保存的模型权重、</text>
+<text x="15" y="85" font-size="16" fill="#24343d">分词器与网络架构定义。</text>
 <path d="M155 114 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
 <rect x="4" y="130" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
-<text x="15" y="154" font-size="18" font-weight="650" fill="#193f45">Runtime and engine</text>
-<text x="15" y="176" font-size="17" fill="#24343d">Select implementations and</text>
-<text x="15" y="197" font-size="17" fill="#24343d">schedule work.</text>
+<text x="15" y="154" font-size="17" font-weight="650" fill="#193f45">运行时与推理引擎</text>
+<text x="15" y="178" font-size="16" fill="#24343d">挑选兼容的算子实现，</text>
+<text x="15" y="199" font-size="16" fill="#24343d">并统筹调度批次与缓存。</text>
 <path d="M155 216 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
 <rect x="4" y="232" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
-<text x="15" y="256" font-size="18" font-weight="650" fill="#193f45">Device kernels</text>
-<text x="15" y="278" font-size="17" fill="#24343d">Read the numbers and perform</text>
-<text x="15" y="299" font-size="17" fill="#24343d">operations.</text>
+<text x="15" y="256" font-size="17" font-weight="650" fill="#193f45">底层设备内核</text>
+<text x="15" y="280" font-size="16" fill="#24343d">从显存读取数值并在</text>
+<text x="15" y="301" font-size="16" fill="#24343d">计算单元上真正执行运算。</text>
 </svg>

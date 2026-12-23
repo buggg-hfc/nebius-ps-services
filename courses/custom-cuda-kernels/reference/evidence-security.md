@@ -1,18 +1,7 @@
-# Evidence security
+# 实验证据与隐私安全
 
-Keep raw build logs, original profiler reports, scheduler output, device inventory, and
-runtime artifacts private. Public summaries may include official component
-versions, H100 family, compute capability, shapes, metrics, correctness, and
-the scoped decision. Remove usernames, absolute paths, hostnames, scheduler
-identifiers, private image registries, endpoints, credentials, and customer or
-model data before publication.
+请将原始构建日志、原始 Profiler 报告、调度器输出、设备清单与运行时产物保持在私有目录中。公开汇总报告可包含官方组件版本号、H100 产品系列、计算能力、张量形状、性能指标、正确性结论以及限定范围内的技术决策。对外分享前，务必清除用户名、绝对路径、主机名、调度器作业标识、私有镜像仓库地址、服务端点、凭据以及任何客户或模型业务数据。
 
-## Shared viewer copies
+## 共享查看器报告副本
 
-A successful profiling stage automatically delivers a verified copy of its native
-reports to the installed Nsight viewer directory. These copies are readable by
-the existing shared viewer audience; the viewer does not provide per-user report
-isolation. Submit only workloads whose report contents are approved for that
-audience. Private originals, logs and other results remain in the job directory.
-Check `viewer_delivery` and use the exact viewer paths printed by the job;
-no manual copy or permission change is needed after `sbatch`.
+当性能剖析阶段顺利完成时，作业脚本会自动将一份经校验的原生报告副本投递至集群已安装的 Nsight 可视化查看器目录。该目录中的副本对共享查看器的既有受众可见；查看器本身不提供按用户隔离的报告访问控制。因此，请仅提交报告内容获准向该受众展示的工作负载。原始私有文件、日志及其他运行结果仍保留在作业专属目录中。请核查 `viewer_delivery` 字段，并直接使用作业打印的精确查看器路径；执行 `sbatch` 后无需手动拷贝报告或修改文件权限。

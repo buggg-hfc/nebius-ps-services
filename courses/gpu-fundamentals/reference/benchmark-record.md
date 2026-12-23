@@ -1,42 +1,30 @@
-# Benchmark record
+# 基准测试记录表
 
-Record the lab ID, run ID, public software versions, GPU family, compute
-capability, profile, shapes, dtypes, seed, warm-up, repetitions, correctness,
-raw sample summary, memory, profiler evidence, observation, inference, and
-keep/reject decision. Keep raw artifacts private.
+请完整记录实验编号、运行 ID、公开软件版本、GPU 型号系列、计算能力、配置档位、张量形状、数据类型、随机种子、预热次数、重复次数、正确性校验结果、原始样本统计摘要、显存占用、剖析器证据、直接观测、推论以及保留/驳回决策。原始实验产物务必私密留存。
 
-Apply the lab's declared correctness criterion. For elementwise comparisons
-without a different declared criterion, use FP32 `rtol=1e-5, atol=1e-6` and
-FP16/BF16 `rtol=1e-2, atol=1e-2`. Broader teaching checks or finite-value checks
-support only their stated diagnostic scope; they do not establish production
-numerical equivalence.
+请严格套用各实验声明的正确性判定标准。对于未另行声明标准的逐元素数值比较，默认采用 FP32 `rtol=1e-5, atol=1e-6` 与 FP16/BF16 `rtol=1e-2, atol=1e-2`。更宽松的教学检查或有限值（非 NaN/Inf）检查仅支撑其声明的诊断范围，不能等同于生产级数值等价。
 
-## Comparison worksheet
+## 对比记录表
 
-Copy this worksheet into the private experiment record before changing one
-factor. Fill both columns for equivalent work; mark unavailable evidence
-explicitly. Retain raw artifacts privately and publish only separately reviewed
-aggregates following [evidence-security.md](evidence-security.md).
+在改变任意单一变量之前，请将下表复制到你的私有实验记录中。在严格等价的工作量下填满两列，对不可用的证据请显式标注。原始产物必须保存在私有空间内，对外公开前仅可发布遵循 [evidence-security.md](evidence-security.md) 规范并经单独审核的汇总数据。
 
-| Field | Baseline | Candidate / observation |
+| 记录字段 | 基线（Baseline） | 候选方案 / 观测结果 |
 | --- | --- | --- |
-| Date and random course run ID (keep artifact location private) | To record | To record |
-| Lab, source/commit identity, exact arguments, single change | To record | To record |
-| H100 SKU, node/rank count, MIG state, topology class (no asset IDs) | To record | To record |
-| Approved environment lock or immutable image; driver/CUDA/framework/NCCL/Slurm versions | To record | To record |
-| Input shapes, layouts, dtype, seeds, batch/workload semantics | To record | To record |
-| Primary metric, timer, included operations, completion condition, correctness/quality tolerances | To record | To record |
-| Warm-up, measured iterations, three independent trial IDs and order | To record | To record |
-| Correctness result and maximum error; missing/non-finite data | To record | To record |
-| Raw timing distribution, minimum, median, p90/p95 and dispersion | To record | To record |
-| Baseline allocated memory, peak allocated/reserved memory, incremental peak | To record | To record |
-| Sanitized profiler observation, selected range/kernel, tool version | To record | To record |
-| Supporting observation and disconfirming control | To record | To record |
-| Decision: keep, reject, or investigate; limitation and next experiment | To record | To record |
-| CPU execution, CUDA-event interval with resident inputs, end-to-end time with transfers | To record | To record |
-| Useful byte/FLOP accounting, roofline assumptions, view/repack break-even | To record | To record |
-| Collective message size, algorithm/bus bandwidth, slowest-rank time | To record | To record |
+| 日期与随机课程运行 ID（产物路径保持私有） | 待记录 | 待记录 |
+| 实验编号、源码/提交标识、精确参数、单一变更项 | 待记录 | 待记录 |
+| H100 SKU、节点数/Rank 数、MIG 状态、拓扑类别（不含资产 ID） | 待记录 | 待记录 |
+| 经批准的环境锁或不可变镜像；驱动/CUDA/框架/NCCL/Slurm 版本 | 待记录 | 待记录 |
+| 输入形状、内存布局、数据类型、随机种子、批次与负载语义 | 待记录 | 待记录 |
+| 主指标、计时器类型、涵盖操作、完成判定条件、正确性/精度容差 | 待记录 | 待记录 |
+| 预热次数、实测迭代次数、三次独立试验 ID 及执行顺序 | 待记录 | 待记录 |
+| 正确性校验结论与最大误差；缺失或非有限值记录 | 待记录 | 待记录 |
+| 原始耗时分布：最小值、中位数、p90/p95 及离散程度 | 待记录 | 待记录 |
+| 基线已分配显存、峰值已分配/已预留显存、增量峰值 | 待记录 | 待记录 |
+| 脱敏后的剖析器观测、选定范围/内核、剖析工具版本 | 待记录 | 待记录 |
+| 支持性证据与反证控制实验 | 待记录 | 待记录 |
+| 决策结论：保留、驳回或继续排查；局限性与下一步实验 | 待记录 | 待记录 |
+| CPU 执行耗时、常驻输入 CUDA Event 区间耗时、含传输端到端耗时 | 待记录 | 待记录 |
+| 有效字节/FLOP 核算、Roofline 假设、视图/重排盈亏平衡点 | 待记录 | 待记录 |
+| 集合通信消息尺寸、算法带宽/总线带宽、最慢 Rank 耗时 | 待记录 | 待记录 |
 
-A faster result is accepted only when its declared correctness, workload,
-timed operations, and environment constraints all hold. Record rejected
-hypotheses and slower candidates; they are useful evidence for the next choice.
+只有当声明的正确性校验、工作负载语义、计时边界与环境约束全部满足时，更快的结果才可被采纳。被证伪的假设与变慢的候选方案同样值得如实记录，它们是制定下一步优化方向的重要依据。

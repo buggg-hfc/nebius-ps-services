@@ -1,66 +1,44 @@
-# Version qualification
+# 版本与环境验证说明
 
-## Completed prepared-environment runs
+## 已完成的预配环境实测记录
 
-All 14 practical labs completed both `small` and `large` profiles (28 verified exports) on the prepared NVIDIA H200 cluster. See [lab results](reference/lab-results/) and the [catalog validation record](../docs/profiling-validation.md) for evidence scope and limitations.
+全部 14 个本地实操实验均已在预配好的 NVIDIA H200 集群上完整跑通 `small` 与 `large` 两档配置（共 28 份经核验的导出记录）。有关证据覆盖范围与限制条件，请参阅[实验结果记录](reference/lab-results/)与[课程目录验证记录](../docs/profiling-validation.md)。
 
-The recorded framework is PyTorch `2.14.0+cu130` with CUDA runtime `13.0`.
+实测记录使用的深度学习框架版本为 PyTorch `2.14.0+cu130`，配套 CUDA 运行时版本为 `13.0`。
 
-The observed profiler CLI/viewer pairs were Nsight Systems `2026.4.1` and Nsight Compute `2026.2.1`; the scheduler reported Slurm `25.11.3`. These runs qualify the recorded experiments in their prepared environments. They do not establish a clean installation, every optional extension, or performance on H100.
+实测环境观测到的剖析器命令行/查看器配套版本为 Nsight Systems `2026.4.1` 与 Nsight Compute `2026.2.1`；作业调度器版本为 Slurm `25.11.3`。上述运行记录仅验证了对应实验在这些预配环境中的可执行性，并不代表全新的裸机安装验证、所有可选扩展项验证，亦不直接代表在 H100 硬件上的性能表现。
 
-## H100 target and installation candidates
+## H100 目标环境与候选安装组件
 
-The following targets and pending checks describe the H100 teaching environment. Keep them separate from the completed H200 evidence above.
+下表列出的目标规格与待验证项面向 H100 教学环境，请勿将其与上方已完成的 H200 实测证据混为一谈。
 
-| Component | Course target | Evidence status |
+| 组件 | 课程目标规格 | 验证状态 |
 | --- | --- | --- |
-| Python | 3.12 | Installed locally; cluster parity pending |
-| PyTorch | 2.14.0 manifest authority | Clean Linux/H100 install and qualification pending; no fallback approved |
-| Nsight Systems and Compute | Site-compatible current tools | Live profiler activation pending |
-| GPU | One full non-MIG H100; distributed labs use the separate advanced course | Live validation pending |
+| Python | 3.12 | 已在本地安装；集群一致性待核验 |
+| PyTorch | 清单权威版本 2.14.0 | Linux/H100 洁净安装与验收待完成；不批准降级回退 |
+| Nsight Systems 与 Compute | 适配站点的当前可用版本 | 线上剖析器启用验证待完成 |
+| GPU | 单张完整非 MIG H100；分布式实验使用独立进阶课程环境 | 线上实机验收待完成 |
 
-Exact profiler and framework versions belong in every benchmark record because
-trace schemas, kernel dispatch, and compiler behavior can change.
+由于 Trace 数据结构、算子分发逻辑与编译器行为均可能随版本演进发生变化，每一份基准测试记录都必须如实附上精确的剖析器与框架版本号。
 
-## Networking workshop qualification
+## 网络性能工坊环境验证
 
-NCCL Tests v2.20.0, source commit
-`b4d5beebca8a76cf01335f724d154b9b9d394d96`, is the reviewed external benchmark
-candidate. Its MPI-enabled build, exact per-node binary hashes and loaded
-CUDA/NCCL/MPI libraries still require Linux/H100 qualification. The course
-does not install it or change the PyTorch environment. Current official NCCL
-documentation describes 2.31.2; this is a research context, not a runtime pin.
-Record `torch.cuda.nccl.version()` separately from the external benchmark's
-nccl_headers and nccl_library records.
+NCCL Tests v2.20.0（源码提交 `b4d5beebca8a76cf01335f724d154b9b9d394d96`）是本课程评审通过的外部基准测试候选版本。其支持 MPI 的构建产物、各节点精确二进制哈希以及动态加载的 CUDA/NCCL/MPI 库仍需在 Linux/H100 节点上完成实机验收。本课程不会自行安装该工具，也不会改动既有 PyTorch 环境。当前官方 NCCL 文档已更新至 2.31.2，但此处仅作调研背景参考，并非运行时版本锁定。请将 `torch.cuda.nccl.version()` 与外部基准记录中的 `nccl_headers` 和 `nccl_library` 分别登记。
 
-Advanced Lab 10 accepts the v2.20.0 float/sum standard table with eight ranks
-on one eight-H100 node or sixteen ranks across two eight-H100 nodes. The site
-supplies a qualified MPI/Slurm integration.
-Optional per-iteration and tuning-report columns are separate diagnostics,
-not accepted by the stable parser. RoCE/GDR/QP trials require a qualified
-fabric and registration path; they are not implicit core platform features.
+《高级通信实验》的 Lab 10 仅接收 v2.20.0 标准 float/sum 输出表，适用于单节点八卡 H100（8 Rank）或双节点十六卡 H100（16 Rank）配置，并由集群站点提供经验证的 MPI/Slurm 集成。可选的逐迭代列与调优报告列属于额外诊断信息，不被稳定解析器接受。RoCE、GPUDirect RDMA（GDR）与队列对（QP）调优试验均依赖于经验证的底层互联网络与显存注册路径，并非默认自带的核心平台特性。
 
-## Transfer-pipeline qualification
+## 数据传输流水线验证说明
 
-Labs 19 and 20 use the existing PyTorch candidate environment. Their source
-contracts follow the documented transfer and profiling APIs, but CUDA stream
-ordering, buffer lifetimes and overlap still require H100 qualification. CPU
-control tests check loop logic; they do not establish concurrent device execution.
+Lab 19 与 Lab 20 直接运行在现有 PyTorch 候选环境中。其源码契约遵循官方传输与剖析 API 规范，但 CUDA Stream 定序、缓冲区生命周期与并发重叠行为仍须在 H100 上完成实机核验。CPU 控制逻辑单测只能检验循环代码逻辑，无法证明设备端确实实现了并发执行。
 
-## Shared profiling qualification
+## 共享性能剖析环境验证
 
-Use the [Lab Guide](../lab-guide.html#lab-preparation) for the preparation
-and cluster-managed profiling route. Keep the matching CLI/viewer identities
-recorded with each run. Installation does not qualify the driver, either worker,
-the selected native runtime or optional container, or hardware-counter access;
-those claims require the relevant canaries and report inspections. Keep the
-existing AI runtime identities above; changing a profiler does not authorize
-changing those environments or adding collectors and metrics databases.
+请通过[共享实验指南](../lab-guide.html#lab-preparation)完成软件准备并走集群托管的剖析流程，每次运行均需记录配套的命令行与查看器版本标识。软件安装完成本身并不等于验证了 GPU 驱动、两个工作节点、选定的原生运行时或可选容器，亦不等于验证了硬件计数器权限；这些结论必须依靠相应的金丝雀验证（Canary）与报告检查来确立。请保持上述既有 AI 运行时标识不变；更换剖析器并不授权改动深度学习环境，也不授权私自部署额外的采集器或指标数据库。
 
-Prepared H200 runtime and applicable live profiler captures are recorded above. This campaign did not rerun the complete infrastructure installer or qualify the H100 target.
+上方已完整记录预配 H200 运行时与适用的实机剖析抓取结果。本轮验证并未重跑完整基础设施安装程序，也未对 H100 目标环境执行验收。
 
-## Advanced fabric qualification
+## 进阶多卡互联环境验证
 
-The documented base target uses two one-H100 workers; all distributed GPU experiments now belong to the separate two-eight-H100 route. Eight-/sixteen-rank launchers require full devices with MIG disabled, NVLink peer paths and active InfiniBand. Physical topology checks do not replace Fabric Manager health, MPI/NCCL compatibility or GPUDirect registration qualification. No live 16-H100 qualification is claimed by these source changes.
+文档最初的基础目标为两台单卡 H100 工作节点；目前所有分布式 GPU 实验均已归入独立的双节点十六卡 H100 进阶路线。8 Rank / 16 Rank 启动脚本要求完整且禁用 MIG 的 GPU 设备、通畅的 NVLink 点对点链路以及处于活跃状态的 InfiniBand 网络。物理拓扑查询不能替代 Fabric Manager 健康检查、MPI/NCCL 兼容性核验或 GPUDirect 显存注册验收。上述源码变更本身不代表已完成 16 卡 H100 实机验收。
 
-The advanced course owns these fabric experiments and their selected native tool dependencies. Use the Lab Guide for preparation, retain the component build receipts, and qualify the same runtime on both nodes before accepting a comparison.
+进阶课程独立维护这些互联网络实验及其选定的原生工具依赖。请按照共享实验指南执行准备步骤，留存各组件构建凭据，并在采信任何跨节点对比数据前，先在两个节点上验收完全一致的运行时环境。

@@ -2,7 +2,7 @@
   "diagrams": [
     {
       "path": "reference/diagrams/tensor-description.svg",
-      "title": "One tensor, three attributes and an element count",
+      "title": "一个张量、三项属性与元素总数",
       "lessons": [
         1
       ],
@@ -11,7 +11,7 @@
     },
     {
       "path": "reference/diagrams/random-values.svg",
-      "title": "Same shape, different sampling rules",
+      "title": "相同形状，不同的随机采样规则",
       "lessons": [
         1
       ],
@@ -20,7 +20,7 @@
     },
     {
       "path": "reference/diagrams/shape-axes.svg",
-      "title": "Choose a grid, a row and a column",
+      "title": "依次选定网格、行与列",
       "lessons": [
         2
       ],
@@ -29,7 +29,7 @@
     },
     {
       "path": "reference/diagrams/index-versus-slice.svg",
-      "title": "One grid and a group containing one grid",
+      "title": "单个网格与包含单个网格的分组",
       "lessons": [
         2
       ],
@@ -38,7 +38,7 @@
     },
     {
       "path": "reference/diagrams/broadcast.svg",
-      "title": "One bias row serves two input rows",
+      "title": "一行偏置同时作用于两行输入",
       "lessons": [
         3
       ],
@@ -47,7 +47,7 @@
     },
     {
       "path": "reference/diagrams/multiply.svg",
-      "title": "The same inputs can mean different arithmetic",
+      "title": "相同输入在不同运算下的算术差异",
       "lessons": [
         4
       ],
@@ -56,7 +56,7 @@
     },
     {
       "path": "reference/diagrams/reduction.svg",
-      "title": "Keep one mean per row",
+      "title": "按行求均值并保留结果",
       "lessons": [
         5
       ],
@@ -65,7 +65,7 @@
     },
     {
       "path": "reference/diagrams/views-strides.svg",
-      "title": "Two index maps share the same storage",
+      "title": "两种索引映射共享同一块底层存储",
       "lessons": [
         6
       ],
@@ -74,7 +74,7 @@
     },
     {
       "path": "reference/diagrams/dtype-bytes.svg",
-      "title": "Same shape, different byte counts",
+      "title": "相同形状，不同的字节占用",
       "lessons": [
         7
       ],
@@ -83,7 +83,7 @@
     },
     {
       "path": "reference/diagrams/device-execution.svg",
-      "title": "A scalar comes back; the tensor stays on the GPU",
+      "title": "标量传回 CPU，张量仍留在 GPU",
       "lessons": [
         8
       ],
@@ -92,7 +92,7 @@
     },
     {
       "path": "reference/diagrams/linear-matmul.svg",
-      "title": "A linear layer calculates both neuron outputs together",
+      "title": "线性层通过矩阵乘法同步计算全部神经元输出",
       "lessons": [
         9
       ],
@@ -101,7 +101,7 @@
     },
     {
       "path": "reference/diagrams/module-shapes.svg",
-      "title": "One network, two views: neurons and tensor shapes",
+      "title": "同一网络的两种视角：神经元连接与张量形状",
       "lessons": [
         9
       ],
@@ -110,7 +110,7 @@
     },
     {
       "path": "reference/diagrams/autograd.svg",
-      "title": "Forward values lead to gradients and an update",
+      "title": "前向计算引出梯度与参数更新",
       "lessons": [
         10
       ],
@@ -119,7 +119,7 @@
     },
     {
       "path": "reference/diagrams/training-validation.svg",
-      "title": "Train on batches, then validate after each epoch",
+      "title": "按批次训练，每个周期结束后执行验证",
       "lessons": [
         11
       ],
@@ -128,7 +128,7 @@
     },
     {
       "path": "reference/diagrams/inference-controls.svg",
-      "title": "Use the trained model to predict new outputs",
+      "title": "使用训练好的模型预测新输入",
       "lessons": [
         11
       ],
@@ -137,7 +137,7 @@
     },
     {
       "path": "reference/diagrams/input-pipeline.svg",
-      "title": "A batch crosses preparation, copy and compute",
+      "title": "一个批次依次经过准备、拷贝与计算",
       "lessons": [
         12
       ],
@@ -146,7 +146,7 @@
     },
     {
       "path": "reference/diagrams/allocator.svg",
-      "title": "GPU memory moves between live use and cached reuse",
+      "title": "GPU 显存在存活使用与缓存复用之间流转",
       "lessons": [
         13
       ],
@@ -155,7 +155,7 @@
     },
     {
       "path": "reference/diagrams/batching-loop.svg",
-      "title": "Compute each sample, then collect the results",
+      "title": "逐个样本计算，最后汇总结果",
       "lessons": [
         14
       ],
@@ -164,7 +164,7 @@
     },
     {
       "path": "reference/diagrams/batching.svg",
-      "title": "Group the samples, then compute on the batch",
+      "title": "先将样本编组，再对整批执行计算",
       "lessons": [
         14
       ],
@@ -173,7 +173,7 @@
     },
     {
       "path": "reference/diagrams/timing.svg",
-      "title": "CPU submits the work; GPU events mark its timing",
+      "title": "CPU 负责提交任务，GPU 事件标记起止时刻",
       "lessons": [
         15
       ],
@@ -182,7 +182,7 @@
     },
     {
       "path": "reference/diagrams/compilation.svg",
-      "title": "Two separate kernels or one fused kernel",
+      "title": "两个独立核函数与一个融合核函数的对比",
       "lessons": [
         16
       ],

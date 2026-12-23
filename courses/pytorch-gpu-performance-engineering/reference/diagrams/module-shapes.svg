@@ -1,17 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 704" role="img" aria-labelledby="pt-module-shapes-title pt-module-shapes-desc" style="max-width: 520px; margin-inline: auto">
-  <title id="pt-module-shapes-title">One network, two views: neurons and tensor shapes</title>
-  <desc id="pt-module-shapes-desc">Read both views from top to bottom. On the left, four input features connect to two hidden neurons, then one output neuron. Connections represent learned weights; each neuron also has a bias, omitted from the drawing. Hidden circles represent values after ReLU. On the right, the same network processes all six vectors: [2, 3, 4] becomes [2, 3, 2], ReLU keeps that shape, and the output layer produces [2, 3, 1].</desc>
+  <title id="pt-module-shapes-title">同一网络的两种视角：神经元连接与张量形状</title>
+  <desc id="pt-module-shapes-desc">两列视图均自上而下阅读。左侧展示 4 个输入特征连接到 2 个隐藏神经元，再连接到 1 个输出神经元；连线代表可学习权重，图中省略了每个神经元的偏置，隐藏层圆圈代表经 ReLU 激活后的输出值。右侧展示同一网络同时处理全部 6 个向量：[2, 3, 4] 变为 [2, 3, 2]，ReLU 保持该形状，输出层最终产出 [2, 3, 1]。</desc>
   <defs>
     <marker id="pt-module-shapes-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
       <path d="M1 1 L7 4 L1 7" fill="none" stroke="#206757" stroke-width="1.8" />
     </marker>
   </defs>
-  <g font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="20" fill="#24343d" text-anchor="middle">
-    <text x="86" y="28">One vector</text>
-    <text x="274" y="28">Tensor shapes</text>
+  <g font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="19" fill="#24343d" text-anchor="middle">
+    <text x="86" y="28">单个向量视角</text>
+    <text x="274" y="28">张量形状视角</text>
     <line x1="180" y1="44" x2="180" y2="621" stroke="#dce6e2" stroke-width="1.5" />
-    <text x="86" y="76" fill="#245880">Input layer</text>
-    <text x="86" y="106">4 features</text>
+    <text x="86" y="76" fill="#245880">输入层</text>
+    <text x="86" y="106">4 个特征</text>
     <g stroke="#739e94" stroke-width="1.7" fill="none">
       <path d="M26 137 L56 247 M26 137 L116 247" />
       <path d="M66 137 L56 247 M66 137 L116 247" />
@@ -30,24 +30,24 @@
       <circle cx="56" cy="247" r="14" />
       <circle cx="116" cy="247" r="14" />
     </g>
-    <text x="86" y="291" fill="#206757">Hidden layer</text>
-    <text x="86" y="321">2 neurons</text>
-    <text x="86" y="351">after ReLU</text>
+    <text x="86" y="291" fill="#206757">隐藏层</text>
+    <text x="86" y="321">2 个神经元</text>
+    <text x="86" y="351">经 ReLU 后</text>
     <circle cx="86" cy="543" r="16" fill="#fff7e7" stroke="#86500e" stroke-width="2" />
-    <text x="86" y="588" fill="#86500e">Output layer</text>
-    <text x="86" y="618">1 neuron</text>
+    <text x="86" y="588" fill="#86500e">输出层</text>
+    <text x="86" y="618">1 个神经元</text>
 
     <rect x="196" y="58" width="156" height="110" rx="12" fill="#eef5fc" stroke="#245880" stroke-width="2" />
-    <text x="274" y="89" fill="#245880">Input</text>
+    <text x="274" y="89" fill="#245880">输入张量</text>
     <text x="274" y="123" font-family="ui-monospace, monospace">[2, 3, 4]</text>
-    <text x="274" y="153">6 vectors</text>
+    <text x="274" y="153">6 个向量</text>
     <path d="M274 174 V197" fill="none" stroke="#206757" stroke-width="2.5" marker-end="url(#pt-module-shapes-arrow)" />
     <rect x="196" y="206" width="156" height="168" rx="12" fill="#eef8f2" stroke="#206757" stroke-width="2" />
     <text x="274" y="236" font-family="ui-monospace, monospace" font-weight="700">nn.Linear</text>
     <text x="274" y="265" font-family="ui-monospace, monospace">(4, 2)</text>
     <text x="274" y="297" font-family="ui-monospace, monospace">[2, 3, 2]</text>
-    <text x="274" y="329">weights [2,4]</text>
-    <text x="274" y="357">bias [2]</text>
+    <text x="274" y="329" font-size="18">权重 [2, 4]</text>
+    <text x="274" y="357" font-size="18">偏置 [2]</text>
     <path d="M274 380 V403" fill="none" stroke="#206757" stroke-width="2.5" marker-end="url(#pt-module-shapes-arrow)" />
     <rect x="196" y="412" width="156" height="72" rx="12" fill="#eef8f2" stroke="#206757" stroke-width="2" />
     <text x="274" y="441" font-family="ui-monospace, monospace" font-weight="700">nn.ReLU</text>
@@ -58,6 +58,6 @@
     <text x="274" y="579" font-family="ui-monospace, monospace">(2, 1)</text>
     <text x="274" y="609" font-family="ui-monospace, monospace">[2, 3, 1]</text>
     <text x="180" y="662"><tspan font-family="ui-monospace, monospace" font-weight="700">nn.Linear</tspan><tspan font-family="ui-monospace, monospace">(4, 2)</tspan></text>
-    <text x="180" y="692">4 input features → 2 neurons</text>
+    <text x="180" y="692">4 个输入特征 → 2 个神经元</text>
   </g>
 </svg>

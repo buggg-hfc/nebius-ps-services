@@ -1,60 +1,41 @@
-# LLM Training
+# 大语言模型训练
 
-[Read the course](index.html) · Estimated guided time: **52 hours**.
+[阅读课程正文](index.html) · 预计引导学习时长：**52 小时**。
 
-Connect the training objective to correct updates, memory use and GPU
-performance. Take GPU Fundamentals and GPU Performance Optimization first.
-Use [GPU Performance Tools](../gpu-performance-tools/index.html) for profiler
-concepts and [PyTorch for GPU Performance Engineering](../pytorch-gpu-performance-engineering/index.html)
-for a tensor-reading refresher.
+将训练目标与正确的参数更新、显存占用及 GPU 性能系统串联起来。建议先学习《GPU 基础》与《GPU 性能优化》。可使用[GPU 性能分析工具](../gpu-performance-tools/index.html)掌握剖析器概念，使用[面向 GPU 性能工程的 PyTorch](../pytorch-gpu-performance-engineering/index.html)复习张量代码阅读。
 
-## Learning route
+## 学习路线
 
-Begin with learning a weight, tokenization, the decoder and one correct update.
-Then study resume, memory, precision, recomputation and data pipelines before
-distributed training, adaptation and the capstone.
+从学习单个权重、分词、解码器结构与单次正确更新起步，继而深入断点恢复、显存账本、数值精度、激活重计算与数据输入流水线，最后进入分布式训练、参数高效适配与综合实践。
 
-- After Lesson 4, explain the path from labels to parameter updates and check
-  masking and packing boundaries.
-- After Lesson 10, attribute single-GPU time and memory before adding ranks.
-- After Lesson 13, draw state placement and the communication critical path.
-- SFT/LoRA and GRPO practice can run locally; distributed practice has its own
-  qualification in [Advanced Labs](../advanced-gpu-communication/index.html).
+- 完成第 4 课后，能够完整阐述从标签到参数更新的路径，并检验损失掩码与序列打包边界。
+- 完成第 10 课后，能够在扩展多 Rank 之前先对单卡时间与显存进行归因分析。
+- 完成第 13 课后，能够画出状态分布与通信关键路径。
+- SFT/LoRA 与 GRPO 实践可在本地单卡运行；分布式训练实践归属[高级实验](../advanced-gpu-communication/index.html)并遵循其独立验证标准。
 
-## Before the first lab
+## 开始首个实验之前
 
-Follow the [Lab Guide](../lab-guide.html#lab-preparation) and
-[Versions and environment](VERSIONS.md) for the approved runtime. Local GPU
-labs use one full H100; a qualified advanced cluster can supply that allocation.
+请遵循[实验指南](../lab-guide.html#lab-preparation)与[版本与环境说明](VERSIONS.md)准备经批准的运行时环境。本地 GPU 实验使用单张完整 H100；通过验证的高级集群同样可提供单卡分配。
 
-Start Lesson 1 with [Lab 32](reference/labs/32_learning_basics.md), a download-free
-CPU exercise: `"$COURSE_PYTHON" labs/32_learning_basics.py --device cpu` in the
-prepared course environment. After Lessons 1–4, follow
-[Lab 01](reference/labs/01_tiny_transformer_train.md) for the first transformer run:
+第 1 课请从无需下载模型的 CPU 练习 [Lab 32](reference/labs/32_learning_basics.md) 开始：在准备好的课程环境中执行 `"$COURSE_PYTHON" labs/32_learning_basics.py --device cpu`。学完第 1–4 课后，按照 [Lab 01](reference/labs/01_tiny_transformer_train.md) 运行首个 Transformer 训练步：
 
 ```bash
 sbatch slurm/01_tiny_transformer_train.sbatch --workload small
 ```
 
-Lab 22 is an optional FP8 extension. Default preparation includes its isolated
-Transformer Engine runtime. Qualify its matching PyTorch/CUDA environment and
-hardware separately;
-installation alone does not pass that gate.
+Lab 22 是可选的 FP8 扩展实验。默认准备流程已包含其独立的 Transformer Engine 运行时，但仍须单独验证其匹配的 PyTorch/CUDA 环境与硬件路径；仅完成安装并不代表通过该门禁。
 
-## Completion
+## 完成标准
 
-Use Lab 31's trials experiment for at least three independent, unprofiled
-runs. Require finite gradients, valid updates, equivalent work and matching
-hardware/software before writing a causal report. DDP and FSDP2 practice
-continues in Advanced Labs 15–16 on the qualified fabric.
+使用 Lab 31 的 `trials` 试验流程完成至少三次独立且未开启性能剖析的运行。撰写因果优化报告之前，必须满足梯度有限、参数更新有效、工作量等价以及软硬件环境一致等要求。DDP 与 FSDP2 分布式实践请继续在通过验证的高速互联集群上完成高级实验 Lab 15–16。
 
-Use [Where to Go Next](NEXT-STEPS.md) for optional reading after the core route.
+完成核心路线后，可参考[后续学习方向](NEXT-STEPS.md)进行拓展阅读。
 
-## Reference guides
+## 参考指南
 
-- [Versions and environment](VERSIONS.md): runtime identities and qualification limits.
-- [Readiness checks](reference/cluster-smoke-test.md): checks before interpreting results.
-- [Lab mechanisms and evidence](reference/lab-mechanisms.md): worked interpretation and scope.
-- [Benchmark worksheet](reference/benchmark-record.md): compare equivalent work.
-- [Evidence and privacy](reference/evidence-security.md): retain raw results privately and share sanitized summaries.
-- [Glossary](GLOSSARY.md): terms used throughout the course.
+- [版本与环境说明](VERSIONS.md)：运行时版本标识与验证边界。
+- [环境就绪检查](reference/cluster-smoke-test.md)：解读实验结果前必须执行的检查项。
+- [实验机制与证据解读](reference/lab-mechanisms.md)：分步推导解析与结论适用范围。
+- [基准对比工作表](reference/benchmark-record.md)：对比等价工作负载的记录模板。
+- [证据安全与隐私规范](reference/evidence-security.md)：私有留存原始产物，仅共享脱敏汇总。
+- [术语表](GLOSSARY.md)：全课程统一使用的核心术语释义。

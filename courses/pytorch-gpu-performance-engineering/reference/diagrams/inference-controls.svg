@@ -1,24 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 490" role="img" aria-labelledby="pt-inference-controls-title pt-inference-controls-desc" style="max-width: 390px; margin-inline: auto">
-  <title id="pt-inference-controls-title">Use the trained model to predict new outputs</title>
-  <desc id="pt-inference-controls-desc">Select evaluation behavior and inference mode for the trained model. Dropout is inactive and no backward calculation is recorded. New inputs flow through the model to predictions. This example uses no known targets, loss, backward pass or optimizer update.</desc>
+  <title id="pt-inference-controls-title">使用训练好的模型预测新输入</title>
+  <desc id="pt-inference-controls-desc">为训练好的模型开启评估模式与推理模式：关闭 Dropout 且不记录反向传播图。新输入流经模型产出预测结果；本例不需要真实标签、损失计算、反向传播或优化器更新。</desc>
   <defs><marker id="pt-inference-controls-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M1 1 L7 4 L1 7" fill="none" stroke="#206757" stroke-width="1.8" /></marker></defs>
   <g font-family="system-ui, -apple-system, Segoe UI, sans-serif" text-anchor="middle">
     <rect x="16" y="16" width="308" height="134" rx="12" fill="#eef8f2" stroke="#206757" stroke-width="2" />
     <text x="170" y="48" font-size="22" fill="#206757" font-family="ui-monospace, monospace" font-weight="700">model.eval()</text>
     <text x="170" y="79" font-size="20" fill="#206757" font-family="ui-monospace, monospace" font-weight="700">torch.inference_mode()</text>
-    <text x="170" y="110" font-size="20" fill="#24343d">Dropout inactive</text>
-    <text x="170" y="137" font-size="20" fill="#24343d">No backward recording</text>
+    <text x="170" y="110" font-size="19" fill="#24343d">关闭 Dropout</text>
+    <text x="170" y="137" font-size="19" fill="#24343d">不记录反向传播图</text>
     <path d="M170 153 V177" stroke="#206757" stroke-width="2" fill="none" marker-end="url(#pt-inference-controls-arrow)" />
     <rect x="16" y="181" width="308" height="56" rx="12" fill="#eef5fc" stroke="#245880" stroke-width="2" />
-    <text x="170" y="216" font-size="20" fill="#24343d">New inputs</text>
+    <text x="170" y="216" font-size="19" fill="#24343d">新的输入数据</text>
     <path d="M170 239 V263" stroke="#206757" stroke-width="2" fill="none" marker-end="url(#pt-inference-controls-arrow)" />
     <rect x="16" y="267" width="308" height="71" rx="12" fill="#eef5fc" stroke="#245880" stroke-width="2" />
-    <text x="170" y="296" font-size="20" fill="#24343d">Trained model</text>
-    <text x="170" y="324" font-size="20" fill="#24343d">Use learned weights + biases</text>
+    <text x="170" y="296" font-size="19" fill="#24343d">已训练模型</text>
+    <text x="170" y="324" font-size="19" fill="#24343d">使用学到的权重 + 偏置</text>
     <path d="M170 340 V364" stroke="#206757" stroke-width="2" fill="none" marker-end="url(#pt-inference-controls-arrow)" />
     <rect x="16" y="368" width="308" height="56" rx="12" fill="#eef5fc" stroke="#245880" stroke-width="2" />
-    <text x="170" y="403" font-size="20" fill="#24343d">Predictions</text>
-    <text x="170" y="457" font-size="20" fill="#24343d">No targets or loss needed</text>
-    <text x="170" y="482" font-size="20" fill="#24343d">No parameter updates</text>
+    <text x="170" y="403" font-size="19" fill="#24343d">预测输出</text>
+    <text x="170" y="457" font-size="19" fill="#24343d">无需真实标签或损失计算</text>
+    <text x="170" y="482" font-size="19" fill="#24343d">不执行任何参数更新</text>
   </g>
 </svg>

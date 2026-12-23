@@ -1,24 +1,24 @@
 <svg viewBox="0 0 600 390" role="img" aria-labelledby="tools-grafana-panels-title tools-grafana-panels-desc">
-<title id="tools-grafana-panels-title">Benchmark summaries and telemetry answer different questions</title>
-<desc id="tools-grafana-panels-desc">Read the selected benchmark pair on the left and sampled GPU utilization on the right. The synthetic medians are 8 ms and 6 ms, with passing correctness. Dots are telemetry samples, not kernel timestamps; sample spacing is illustrative. The time picker changes only the telemetry interval. A new validated publication replaces the selected pair.</desc>
+<title id="tools-grafana-panels-title">基准测试汇总与设备遥测回答不同问题</title>
+<desc id="tools-grafana-panels-desc">左侧展示选定的基准测试对比组，右侧展示周期性采样的 GPU 利用率。模拟中位耗时分别为 8 ms 与 6 ms，且均通过正确性校验。折线上的圆点是遥测采样点，而非核函数时间戳，点间距仅作示意。顶部时间选择器只改变右侧遥测时间区间；只有显式发布新的已校验对比组时，左侧选定结果才会更新。</desc>
 <rect x="1" y="1" width="598" height="388" rx="16" fill="#ffffff" stroke="#c9d5dc" stroke-width="1.5"/>
 <g font-family="Arial, sans-serif">
 <line x1="24" y1="91" x2="576" y2="91" stroke="#dce5e9" stroke-width="1"/>
-<text x="24" y="40" font-size="32" text-anchor="start" fill="#24343d" font-weight="700">Grafana dashboard</text>
-<text x="24" y="75" font-size="20" text-anchor="start" fill="#52626b" font-weight="400">Synthetic comparison · same workload</text>
-<text x="152" y="118" font-size="22" text-anchor="middle" fill="#24343d" font-weight="700">Selected results</text>
-<text x="449" y="118" font-size="22" text-anchor="middle" fill="#24343d" font-weight="700">Device context</text>
+<text x="24" y="40" font-size="30" text-anchor="start" fill="#24343d" font-weight="700">Grafana 仪表盘</text>
+<text x="24" y="75" font-size="20" text-anchor="start" fill="#52626b" font-weight="400">模拟对比 · 相同工作负载</text>
+<text x="152" y="118" font-size="20" text-anchor="middle" fill="#24343d" font-weight="700">选定对比结果</text>
+<text x="449" y="118" font-size="20" text-anchor="middle" fill="#24343d" font-weight="700">设备运行上下文</text>
 <rect x="20" y="140" width="128" height="143" rx="8" fill="#eef5fc" stroke="#a3bdd4" stroke-width="1.5"/>
 <rect x="160" y="140" width="128" height="143" rx="8" fill="#eef8f2" stroke="#9ac0ad" stroke-width="1.5"/>
-<text x="84" y="175" font-size="18" text-anchor="middle" fill="#245880" font-weight="700">Baseline</text>
-<text x="84" y="225" font-size="44" text-anchor="middle" fill="#245880" font-weight="700">8 ms</text>
-<text x="84" y="261" font-size="18" text-anchor="middle" fill="#24343d" font-weight="400">Pass</text>
-<text x="224" y="175" font-size="18" text-anchor="middle" fill="#206757" font-weight="700">Candidate</text>
-<text x="224" y="225" font-size="44" text-anchor="middle" fill="#206757" font-weight="700">6 ms</text>
-<text x="224" y="261" font-size="18" text-anchor="middle" fill="#24343d" font-weight="400">Pass</text>
-<text x="154" y="318" font-size="22" text-anchor="middle" fill="#24343d" font-weight="700">25% lower duration</text>
+<text x="84" y="175" font-size="16" text-anchor="middle" fill="#245880" font-weight="700">基线 Baseline</text>
+<text x="84" y="225" font-size="42" text-anchor="middle" fill="#245880" font-weight="700">8 ms</text>
+<text x="84" y="261" font-size="18" text-anchor="middle" fill="#24343d" font-weight="400">通过</text>
+<text x="224" y="175" font-size="15" text-anchor="middle" fill="#206757" font-weight="700">候选 Candidate</text>
+<text x="224" y="225" font-size="42" text-anchor="middle" fill="#206757" font-weight="700">6 ms</text>
+<text x="224" y="261" font-size="18" text-anchor="middle" fill="#24343d" font-weight="400">通过</text>
+<text x="154" y="318" font-size="21" text-anchor="middle" fill="#24343d" font-weight="700">耗时降低 25%</text>
 <rect x="308" y="140" width="272" height="195" rx="8" fill="#f6f8fa" stroke="#c9d5dc" stroke-width="1.5"/>
-<text x="326" y="170" font-size="20" text-anchor="start" fill="#24343d" font-weight="700">Utilization (%)</text>
+<text x="326" y="170" font-size="19" text-anchor="start" fill="#24343d" font-weight="700">GPU 利用率 (%)</text>
 <line x1="361" y1="196" x2="361" y2="288" stroke="#52626b" stroke-width="2"/>
 <line x1="361" y1="288" x2="563" y2="288" stroke="#52626b" stroke-width="2"/>
 <text x="351" y="208" font-size="16" text-anchor="end" fill="#52626b" font-weight="400">100</text>
@@ -30,8 +30,8 @@
 <circle cx="482" cy="220" r="4" fill="#206757"/>
 <circle cx="520" cy="269" r="4" fill="#206757"/>
 <circle cx="555" cy="279" r="4" fill="#206757"/>
-<text x="461" y="318" font-size="18" text-anchor="middle" fill="#52626b" font-weight="400">Time →</text>
+<text x="461" y="318" font-size="18" text-anchor="middle" fill="#52626b" font-weight="400">时间 →</text>
 <rect x="20" y="347" width="560" height="30" rx="8" fill="#eef5f7"/>
-<text x="300" y="369" font-size="20" text-anchor="middle" fill="#24343d" font-weight="600">Time picker changes telemetry, not results</text>
+<text x="300" y="368" font-size="18" text-anchor="middle" fill="#24343d" font-weight="600">时间选择器只改变遥测区间，不替换基准结果</text>
 </g>
 </svg>

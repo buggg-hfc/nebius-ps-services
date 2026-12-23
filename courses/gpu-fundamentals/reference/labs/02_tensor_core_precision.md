@@ -1,14 +1,14 @@
-# Lab 02: Compare matrix precision, error, and throughput
+# Lab 02: 对比矩阵乘精度、误差与吞吐量
 
-Reduced precision can unlock faster matrix paths, but a faster multiplication is useful only when its numerical error is acceptable. This lab compares four concrete PyTorch matmul modes on H100.
+降低精度可以解锁更快的矩阵计算路径，但更快的矩阵乘法只有在数值误差处于可接受范围内时才具有实用价值。本实验在 H100 上对比四种具体的 PyTorch 矩阵乘法（matmul）精度模式。
 
 ## Run
 
 ```bash
-# Normal execution
+# 正常运行
 sbatch slurm/02_tensor_core_precision.sbatch --workload small
 
-# Optional profiling
+# 可选性能剖析
 sbatch slurm/02_tensor_core_precision.sbatch --workload small --profiler all
 ```
 
@@ -19,4 +19,4 @@ sacct -j <JOB_ID> --format=JobID,State,ExitCode
 cat results/02_tensor_core_precision/jobs/<JOB_ID>/result.json
 ```
 
-Compare precision throughput and errors against the FP32 highest-policy reference.
+请以 FP32 `highest` 策略结果作为参考基准，综合对比各精度模式的吞吐量与数值误差。

@@ -1,14 +1,14 @@
-# Lab 02: Remove an intermediate with elementwise fusion
+# Lab 02: 通过逐元素算子融合消除中间数组
 
-Two simple kernels can spend more time moving intermediate values than performing arithmetic. This lab compares separate elementwise stages with a fused scale/bias/ReLU calculation using corresponding inputs.
+两个简单的独立核函数，花在搬运中间数据上的时间往往远超实际算术计算。本实验在相同输入下对比拆分的逐元素阶段与融合后的 scale/bias/ReLU 计算路径。
 
 ## Run
 
 ```bash
-# Normal execution
+# 常规执行
 sbatch slurm/02_fused_elementwise.sbatch --workload small
 
-# Optional profiling
+# 可选性能剖析
 sbatch slurm/02_fused_elementwise.sbatch --workload small --profiler all
 ```
 
@@ -19,4 +19,4 @@ sacct -j <JOB_ID> --format=JobID,State,ExitCode
 cat results/02_fused_elementwise/jobs/<JOB_ID>/result.json
 ```
 
-Fusion is valuable when it removes material overhead without violating semantics or resource constraints.
+只有当融合确实消除了可观的开销，且不违反语义契约或资源约束时，融合才具备价值。

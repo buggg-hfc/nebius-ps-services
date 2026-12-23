@@ -1,25 +1,25 @@
 <svg viewBox="0 0 1200 570" role="img" aria-labelledby="detail-inference-memory-by-lifecycle-phase-infer-memory-title detail-inference-memory-by-lifecycle-phase-infer-memory-desc">
-<title id="detail-inference-memory-by-lifecycle-phase-infer-memory-title">Inference memory by lifecycle phase</title>
-<desc id="detail-inference-memory-by-lifecycle-phase-infer-memory-desc">Fixed model weights remain resident. Loading and warm-up use staging or compilation memory, prefill uses large temporary activations, decode retains growing key-value cache blocks, and the serving engine reserves allocator and scheduler capacity.</desc>
-<text x="35" y="45" font-size="20" font-weight="700">Memory entries</text>
+<title id="detail-inference-memory-by-lifecycle-phase-infer-memory-title">按生命周期阶段拆解推理显存占用</title>
+<desc id="detail-inference-memory-by-lifecycle-phase-infer-memory-desc">固定模型权重常驻显存。加载与预热阶段会消耗暂存或编译显存，Prefill 阶段产生较大的临时激活值，Decode 阶段保留持续增长的 KV Cache 块，而推理引擎还需预留分配器内存池与调度元数据空间。</desc>
+<text x="35" y="45" font-size="20" font-weight="700">显存占用组成</text>
 <g text-anchor="middle">
 <rect x="40" y="80" width="210" height="95" rx="10" fill="#e0edfa" stroke="#245880"/>
 <rect x="275" y="80" width="210" height="95" rx="10" fill="#eef5fc" stroke="#245880"/>
 <rect x="510" y="80" width="210" height="95" rx="10" fill="#e0f0e6" stroke="#206757"/>
 <rect x="745" y="80" width="210" height="95" rx="10" fill="#fff7e7" stroke="#86500e"/>
 <rect x="980" y="80" width="180" height="95" rx="10" fill="#eee5f5" stroke="#654886"/>
-<text x="145" y="113" font-weight="700">model weights</text>
-<text x="145" y="141" class="diagram-label">fixed after load</text>
-<text x="380" y="113" font-weight="700">load / warm-up</text>
-<text x="380" y="141" class="diagram-label">staging + compile</text>
-<text x="615" y="113" font-weight="700">prefill temporaries</text>
-<text x="615" y="141" class="diagram-label">prompt-shape dependent</text>
-<text x="850" y="113" font-weight="700">KV-cache blocks</text>
-<text x="850" y="135" class="diagram-label"><tspan x="850">tokens ×</tspan><tspan x="850" dy="21">active sequences</tspan></text>
-<text x="1070" y="113" font-weight="700">engine reserve</text>
-<text x="1070" y="141" class="diagram-label">pool + metadata</text>
+<text x="145" y="113" font-weight="700">模型权重</text>
+<text x="145" y="141" class="diagram-label">加载后常驻固定</text>
+<text x="380" y="113" font-weight="700">加载 / 预热</text>
+<text x="380" y="141" class="diagram-label">暂存与首次编译</text>
+<text x="615" y="113" font-weight="700">Prefill 临时区</text>
+<text x="615" y="141" class="diagram-label">随提示词形状变化</text>
+<text x="850" y="113" font-weight="700">KV Cache 块</text>
+<text x="850" y="135" class="diagram-label"><tspan x="850">Token 数 ×</tspan><tspan x="850" dy="21">活跃序列并发数</tspan></text>
+<text x="1070" y="113" font-weight="700">引擎预留空间</text>
+<text x="1070" y="141" class="diagram-label">内存池与元数据</text>
 </g>
-<text x="35" y="240" font-size="20" font-weight="700">Different phases can set the peak</text>
+<text x="35" y="240" font-size="20" font-weight="700">不同阶段都可能触发显存峰值</text>
 <g>
 <rect x="75" y="280" width="245" height="180" rx="12" fill="#eef5fc" stroke="#245880"/>
 <rect x="345" y="280" width="245" height="180" rx="12" fill="#e0f0e6" stroke="#206757"/>
@@ -27,22 +27,22 @@
 <rect x="885" y="280" width="245" height="180" rx="12" fill="#eee5f5" stroke="#654886"/>
 </g>
 <g text-anchor="middle">
-<text x="197" y="315" font-weight="700">cold load</text>
-<text x="197" y="350" class="diagram-label">CPU/GPU staging</text>
-<text x="197" y="377" class="diagram-label">weight materialization</text>
-<text x="197" y="404" class="diagram-label">temporary copies</text>
-<text x="467" y="315" font-weight="700">long prefill</text>
-<text x="467" y="350" class="diagram-label">prompt activations</text>
-<text x="467" y="377" class="diagram-label">attention workspaces</text>
-<text x="467" y="404" class="diagram-label">new KV writes</text>
-<text x="737" y="315" font-weight="700">steady decode</text>
-<text x="737" y="350" class="diagram-label">weights + growing KV</text>
-<text x="737" y="377" class="diagram-label">small step temporaries</text>
-<text x="737" y="404" class="diagram-label">scheduler state</text>
-<text x="1007" y="315" font-weight="700">high concurrency</text>
-<text x="1007" y="350" class="diagram-label">many active sequences</text>
-<text x="1007" y="377" class="diagram-label">fragmentation / block waste</text>
-<text x="1007" y="404" class="diagram-label">preemption or queueing</text>
+<text x="197" y="315" font-weight="700">冷启动加载</text>
+<text x="197" y="350" class="diagram-label">CPU/GPU 暂存搬运</text>
+<text x="197" y="377" class="diagram-label">权重张量物化</text>
+<text x="197" y="404" class="diagram-label">临时副本开销</text>
+<text x="467" y="315" font-weight="700">长提示词 Prefill</text>
+<text x="467" y="350" class="diagram-label">提示词中间激活值</text>
+<text x="467" y="377" class="diagram-label">注意力算子工作区</text>
+<text x="467" y="404" class="diagram-label">新生成 KV 写入</text>
+<text x="737" y="315" font-weight="700">稳态 Decode</text>
+<text x="737" y="350" class="diagram-label">权重 + 持续增长的 KV</text>
+<text x="737" y="377" class="diagram-label">较小的单步临时区</text>
+<text x="737" y="404" class="diagram-label">调度器运行状态</text>
+<text x="1007" y="315" font-weight="700">高并发服务</text>
+<text x="1007" y="350" class="diagram-label">大量活跃并发序列</text>
+<text x="1007" y="377" class="diagram-label">显存碎片与块尾浪费</text>
+<text x="1007" y="404" class="diagram-label">抢占重算或排队积压</text>
 </g>
-<text x="600" y="525" text-anchor="middle" fill="#52626b">Report allocated, reserved, cache-pool, and model-weight bytes separately at a named phase.</text>
+<text x="600" y="525" text-anchor="middle" fill="#52626b">请在明确命名的阶段分别报告已分配字节、已预留字节、缓存池大小与模型权重占用。</text>
 </svg>

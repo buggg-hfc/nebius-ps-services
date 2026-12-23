@@ -1,6 +1,6 @@
 <svg viewBox="0 0 1120 590" role="img" aria-labelledby="detail-two-node-serving-communication-by-parallelism-type-parallel-detail-title detail-two-node-serving-communication-by-parallelism-type-parallel-detail-desc">
-<title id="detail-two-node-serving-communication-by-parallelism-type-parallel-detail-title">Two-node serving communication by parallelism type</title>
-<desc id="detail-two-node-serving-communication-by-parallelism-type-parallel-detail-desc">Serving data parallel has two full-model replicas handling independent requests and no mandatory edge between ranks. Tensor parallel uses bidirectional collectives inside layers. Pipeline parallel sends activations forward from early to later layers. Expert parallel dispatches tokens to expert owners and combines results through bidirectional all-to-all traffic.</desc>
+<title id="detail-two-node-serving-communication-by-parallelism-type-parallel-detail-title">不同并行策略下的双节点推理通信模式</title>
+<desc id="detail-two-node-serving-communication-by-parallelism-type-parallel-detail-desc">推理数据并行（DP）使用两个完整模型副本处理独立请求，Rank 间无强制通信链路。张量并行（TP）在模型层内频繁执行双向集合通信。流水线并行（PP）将前序层的激活值单向发送给后续层。专家并行（EP）通过双向 All-to-All 通信将 Token 分发给对应专家并归还计算结果。</desc>
 <defs>
 <marker id="detail-two-node-serving-communication-by-parallelism-type-parallel-detail-arr" markerWidth="8" markerHeight="8" refX="7" refY="4" viewBox="0 0 8 8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
 <path d="M0,0 L0,8 L8,4 z" fill="#86500e"/>
@@ -23,33 +23,33 @@
 <rect x="700" y="415" width="300" height="82" rx="9"/>
 </g>
 <g text-anchor="middle">
-<text x="270" y="58">rank 0: full model</text>
-<text x="270" y="84" class="diagram-label">independent requests</text>
-<text x="850" y="58">rank 1: full model</text>
-<text x="850" y="84" class="diagram-label">independent requests</text>
-<text x="270" y="188">rank 0: matrix/head shard</text>
-<text x="270" y="214" class="diagram-label">inside each layer</text>
-<text x="850" y="188">rank 1: matrix/head shard</text>
-<text x="850" y="214" class="diagram-label">inside each layer</text>
-<text x="270" y="318">rank 0: early layers</text>
-<text x="270" y="344" class="diagram-label">pipeline stage 0</text>
-<text x="850" y="318">rank 1: later layers</text>
-<text x="850" y="344" class="diagram-label">pipeline stage 1</text>
-<text x="270" y="448">rank 0: experts 0 … k</text>
-<text x="270" y="474" class="diagram-label">local grouped work</text>
-<text x="850" y="448">rank 1: experts k+1 … n</text>
-<text x="850" y="474" class="diagram-label">local grouped work</text>
+<text x="270" y="58">Rank 0：完整模型</text>
+<text x="270" y="84" class="diagram-label">处理独立请求</text>
+<text x="850" y="58">Rank 1：完整模型</text>
+<text x="850" y="84" class="diagram-label">处理独立请求</text>
+<text x="270" y="188">Rank 0：矩阵/注意力头分片</text>
+<text x="270" y="214" class="diagram-label">位于每个模型层内部</text>
+<text x="850" y="188">Rank 1：矩阵/注意力头分片</text>
+<text x="850" y="214" class="diagram-label">位于每个模型层内部</text>
+<text x="270" y="318">Rank 0：前序网络层</text>
+<text x="270" y="344" class="diagram-label">流水线阶段 0</text>
+<text x="850" y="318">Rank 1：后续网络层</text>
+<text x="850" y="344" class="diagram-label">流水线阶段 1</text>
+<text x="270" y="448">Rank 0：专家 0 … k</text>
+<text x="270" y="474" class="diagram-label">本地分组专家计算</text>
+<text x="850" y="448">Rank 1：专家 k+1 … n</text>
+<text x="850" y="474" class="diagram-label">本地分组专家计算</text>
 </g>
-<text x="560" y="68" text-anchor="middle" class="diagram-label">no mandatory per-request rank edge</text>
+<text x="560" y="68" text-anchor="middle" class="diagram-label">无单请求跨 Rank 强制通信</text>
 <g stroke="#86500e" stroke-width="4" fill="none">
 <path d="M420 196 H700" marker-start="url(#detail-two-node-serving-communication-by-parallelism-type-parallel-detail-arr)" marker-end="url(#detail-two-node-serving-communication-by-parallelism-type-parallel-detail-arr)" stroke-dasharray="14 8"/>
 <path d="M420 326 H700" marker-end="url(#detail-two-node-serving-communication-by-parallelism-type-parallel-detail-arr)"/>
 <path d="M420 450 H700" marker-start="url(#detail-two-node-serving-communication-by-parallelism-type-parallel-detail-arr)" marker-end="url(#detail-two-node-serving-communication-by-parallelism-type-parallel-detail-arr)"/>
 </g>
 <g text-anchor="middle" fill="#86500e" font-weight="700">
-<text x="560" y="185">frequent collectives</text>
-<text x="560" y="315">forward activation send</text>
-<text x="560" y="439">dispatch + combine all-to-all</text>
+<text x="560" y="185">高频层内集合通信</text>
+<text x="560" y="315">前向激活值单向发送</text>
+<text x="560" y="439">分发与汇总 All-to-All</text>
 </g>
-<text x="560" y="555" text-anchor="middle">With one participating GPU rank per node, every drawn cross-rank edge uses the inter-node fabric.</text>
+<text x="560" y="555" text-anchor="middle">当每个节点各有一个参与计算的 GPU Rank 时，图中每一条跨 Rank 连线均跨越节点间互联网络。</text>
 </svg>

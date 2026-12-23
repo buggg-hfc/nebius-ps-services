@@ -1,24 +1,24 @@
 <svg viewBox="0 0 400 600" style="max-width: 460px; margin-inline: auto" role="img" aria-labelledby="h2d-slot-ownership-title h2d-slot-ownership-desc">
-<title id="h2d-slot-ownership-title">Input slots protect copy and compute</title>
-<desc id="h2d-slot-ownership-desc">Follow one paired host/device slot downward. Its previous computation must finish before refill. The host source stays unchanged until the copy completes; computation waits for that completion. Only finished computation permits the next reuse. The return arrow repeats this ownership cycle. Other slots may overlap independent work; heights are not measurements.</desc>
+<title id="h2d-slot-ownership-title">输入槽位如何保护拷贝与计算</title>
+<desc id="h2d-slot-ownership-desc">自上而下追踪一对配对的主机/设备槽位。必须等待该槽位上一次计算完成才能重新填充；拷贝完成前主机源缓冲区不可修改；计算必须等待拷贝结束才能读取；唯有计算完毕才允许下一次复用。右侧回环箭头表示所有权循环；其他槽位可重叠执行独立任务；方框高度不代表实测时长。</desc>
 <defs><marker id="h2d-slot-ownership-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" viewBox="0 0 8 8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#206757"/></marker></defs>
-<g transform="translate(20 0)" font-family="Arial, Helvetica, sans-serif" font-size="21" fill="#24343d">
+<g transform="translate(20 0)" font-family="Arial, Helvetica, sans-serif" font-size="20" fill="#24343d">
 <rect x="14" y="12" width="332" height="103" rx="12" fill="#eef5fc" stroke="#245880" stroke-width="2"/>
-<text x="180" y="56" text-anchor="middle">1. Wait for prior</text>
-<text x="180" y="85" text-anchor="middle">slot computation</text>
+<text x="180" y="56" text-anchor="middle">1. 等待该槽位</text>
+<text x="180" y="85" text-anchor="middle">上一次计算完成</text>
 <path d="M180 116 V148" fill="none" stroke="#206757" stroke-width="2" marker-end="url(#h2d-slot-ownership-arrow)"/>
 <rect x="14" y="151" width="332" height="103" rx="12" fill="#eef5fc" stroke="#245880" stroke-width="2"/>
-<text x="180" y="195" text-anchor="middle">2. Fill pinned host</text>
-<text x="180" y="224" text-anchor="middle">and enqueue H2D</text>
+<text x="180" y="195" text-anchor="middle">2. 填充锁页主机内存</text>
+<text x="180" y="224" text-anchor="middle">并提交 H2D 拷贝</text>
 <path d="M180 255 V287" fill="none" stroke="#206757" stroke-width="2" marker-end="url(#h2d-slot-ownership-arrow)"/>
 <rect x="14" y="290" width="332" height="103" rx="12" fill="#eef5fc" stroke="#245880" stroke-width="2"/>
-<text x="180" y="334" text-anchor="middle">3. Copy completes;</text>
-<text x="180" y="363" text-anchor="middle">compute may read</text>
+<text x="180" y="334" text-anchor="middle">3. 拷贝完成后</text>
+<text x="180" y="363" text-anchor="middle">计算方可读取数据</text>
 <path d="M180 394 V426" fill="none" stroke="#206757" stroke-width="2" marker-end="url(#h2d-slot-ownership-arrow)"/>
 <rect x="14" y="429" width="332" height="103" rx="12" fill="#eef8f2" stroke="#245880" stroke-width="2"/>
-<text x="180" y="473" text-anchor="middle">4. Compute finishes;</text>
-<text x="180" y="502" text-anchor="middle">slot may be reused</text>
+<text x="180" y="473" text-anchor="middle">4. 计算结束后</text>
+<text x="180" y="502" text-anchor="middle">槽位方可回收复用</text>
 </g>
 <path d="M368 480 H382 V64 H368" fill="none" stroke="#206757" stroke-width="2" marker-end="url(#h2d-slot-ownership-arrow)"/>
-<text x="200" y="575" text-anchor="middle" font-size="20">Reuse for the next batch</text>
+<text x="200" y="575" text-anchor="middle" font-size="20">复用于下一批次输入</text>
 </svg>

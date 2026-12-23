@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 188" role="img" aria-labelledby="fig-14-t fig-14-d" font-family="system-ui, sans-serif">
-<title id="fig-14-t">Two different changes to attention</title>
-<desc id="fig-14-d">Tiled computation. Read smaller tiles and combine their results. Sliding window. Limit which earlier positions a layer can see.</desc>
+<title id="fig-14-t">对注意力机制的两种不同改动</title>
+<desc id="fig-14-d">分块计算（FlashAttention）：以小块方式读入高速片上内存并在线合并结果，不改变可见范围。滑动窗口：限制单层注意力可直接看到的较早位置范围。</desc>
 <rect x="4" y="6" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
-<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Tiled computation</text>
-<text x="15" y="52" font-size="17" fill="#24343d">Read smaller tiles and combine</text>
-<text x="15" y="73" font-size="17" fill="#24343d">their results.</text>
+<text x="15" y="30" font-size="17" font-weight="650" fill="#193f45">分块计算（Tiling）</text>
+<text x="15" y="54" font-size="16" fill="#24343d">读取较小分块并在片上</text>
+<text x="15" y="75" font-size="16" fill="#24343d">合并结果，保持全可见性。</text>
 <rect x="4" y="98" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
-<text x="15" y="122" font-size="18" font-weight="650" fill="#193f45">Sliding window</text>
-<text x="15" y="144" font-size="17" fill="#24343d">Limit which earlier positions a</text>
-<text x="15" y="165" font-size="17" fill="#24343d">layer can see.</text>
+<text x="15" y="122" font-size="17" font-weight="650" fill="#193f45">滑动窗口</text>
+<text x="15" y="146" font-size="16" fill="#24343d">限制该层直接访问的</text>
+<text x="15" y="167" font-size="16" fill="#24343d">历史位置跨度。</text>
 </svg>

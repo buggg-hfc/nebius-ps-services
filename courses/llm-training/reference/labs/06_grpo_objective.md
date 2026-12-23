@@ -1,14 +1,14 @@
-# Lab 06: Work through a group-relative policy objective
+# Lab 06: 拆解组相对策略优化目标
 
-GRPO uses rewards from multiple completions of the same prompt to construct a relative training signal. This lab isolates the objective on small GPU tensors without loading a language model.
+GRPO 利用同一提示词下多个补全响应的奖励分数构造相对训练信号。本实验无需加载语言模型，直接在小型 GPU 张量上独立剖析该优化目标的计算过程。
 
 ## Run
 
 ```bash
-# Normal execution
+# 常规执行
 sbatch slurm/06_grpo_objective.sbatch --workload small
 
-# Optional profiling
+# 可选性能剖析
 sbatch slurm/06_grpo_objective.sbatch --workload small --profiler all
 ```
 
@@ -19,4 +19,4 @@ sacct -j <JOB_ID> --format=JobID,State,ExitCode
 cat results/06_grpo_objective/jobs/<JOB_ID>/result.json
 ```
 
-The objective converts relative reward into a constrained update signal.
+该目标函数将组内相对奖励转化为受裁剪约束的策略更新信号。

@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Nebius Platform Services: practical GPU courses and reusable AI/ML deployment building blocks.">
-  <title>Nebius Platform Services</title>
+  <meta name="description" content="Nebius 平台服务中文版：GPU 性能工程实战课程与可复用的 AI/ML 部署组件。">
+  <title>Nebius 平台服务与 GPU 性能工程课程（中文版）</title>
   <link rel="icon" href="data:,">
   <style>
     :root { color-scheme: light; }
@@ -13,7 +13,7 @@
     main { max-width: 960px; margin: auto; padding: clamp(48px, 12vh, 130px) 24px 32px; }
     .brand { font-size: 28px; font-weight: 800; letter-spacing: -.06em; }
     .eyebrow { color: #206757; text-transform: uppercase; letter-spacing: .13em; font-size: 11px; font-weight: 650; margin-top: 56px; }
-    h1 { font-size: clamp(2.4rem, 7vw, 4.5rem); line-height: 1.08; font-weight: 600; letter-spacing: -.05em; margin: 20px 0; }
+    h1 { font-size: clamp(2.4rem, 7vw, 4.2rem); line-height: 1.15; font-weight: 600; letter-spacing: -.03em; margin: 20px 0; }
     .intro { max-width: 650px; color: #52626b; font-size: 20px; }
     .course-entry { display: block; padding: 30px; margin-top: 44px; border: 1px solid #d0e1d8; border-radius: 12px; background: linear-gradient(120deg, #eef8f2, #eef5fc); text-decoration: none; }
     .course-entry h2 { margin: 0 0 10px; font-size: 25px; letter-spacing: -.025em; }
@@ -30,16 +30,21 @@
 <body>
   <main>
     <div class="brand">nebius</div>
-    <p class="eyebrow">Nebius Platform Services</p>
-    <h1>Understand the systems.<br>Build what comes next.</h1>
-    <p class="intro">Practical GPU learning and reusable AI/ML deployment building blocks for Nebius AI Cloud.</p>
+    <p class="eyebrow">Nebius Platform Services · 中文课程版</p>
+    <h1>深入理解系统，<br>构建下一代算力工程。</h1>
+    <p class="intro">面向 Nebius AI Cloud 的 GPU 性能工程实战系列课程与可复用 AI/ML 部署组件（完整中文翻译版）。</p>
     <a class="course-entry" href="courses/">
-      <h2>GPU Performance Engineering</h2>
-      <p>Start with Slurm and Soperator, then explore GPU fundamentals, performance optimization, LLM training, LLM inference, custom CUDA kernels and advanced communication labs for sixteen H100 GPUs.</p>
-      <strong>Explore the courses <span aria-hidden="true">↗</span></strong>
+      <h2>GPU 性能工程系列课程（中文版）</h2>
+      <p>从 Slurm 与 Soperator 起步，依次深入 GPU 基础、性能优化、大模型训练、大模型推理、自定义 CUDA 核函数以及 16 卡 H100 高级多机通信实验。</p>
+      <strong>进入课程总目录 <span aria-hidden="true">↗</span></strong>
     </a>
-    <p class="source"><a href="https://github.com/nebius/nebius-ps-services">Browse the source repository on GitHub <span aria-hidden="true">↗</span></a></p>
-    <footer><small>© 2026 Nebius B.V. Licensed under <a href="LICENSE">Apache License 2.0</a>.<br>Third-party materials retain their respective licenses.</small></footer>
+    <a class="course-entry" href="courses/standalone/llm-training-and-inference-engineering/" style="margin-top: 20px;">
+      <h2>独立教材：大语言模型训练与推理工程（30 课中文版）</h2>
+      <p>面向离线与在线阅读的 30 课体系化教材：涵盖 Transformer 机制、显存预算、混合精度、并行策略、推理引擎与 32 张架构图示。</p>
+      <strong>打开独立教材 <span aria-hidden="true">↗</span></strong>
+    </a>
+    <p class="source"><a href="https://github.com/buggg-hfc/nebius-ps-services/tree/zh-translation">在 GitHub 浏览中文翻译分支（zh-translation） <span aria-hidden="true">↗</span></a> · <a href="https://github.com/nebius/nebius-ps-services">上游原版仓库 <span aria-hidden="true">↗</span></a></p>
+    <footer><small>© 2026 Nebius B.V. 原文基于 <a href="LICENSE">Apache License 2.0</a> 开源，本页面为中文翻译版本。<br>第三方资料保留其原有许可。</small></footer>
   </main>
 </body>
 </html>

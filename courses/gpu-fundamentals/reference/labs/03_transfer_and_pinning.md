@@ -1,14 +1,14 @@
-# Lab 03: Measure pageable and pinned host transfers
+# Lab 03: 测量可分页与页锁定主机内存传输性能
 
-Pinned memory can help the GPU transfer data directly, but allocating pinned buffers and requesting a nonblocking copy do not automatically overlap transfers with computation. This lab measures four host-to-device copy combinations using a CPU timer that includes waiting for each copy to finish.
+页锁定内存（Pinned Memory）有助于 GPU 直接传输数据，但仅仅分配页锁定缓冲区并发起非阻塞拷贝，并不会自动实现传输与计算的重叠。本实验使用包含等待每次拷贝完成的 CPU 计时器，测量四种主机到设备（H2D）拷贝组合的性能表现。
 
 ## Run
 
 ```bash
-# Normal execution
+# 正常运行
 sbatch slurm/03_transfer_and_pinning.sbatch --workload small
 
-# Optional profiling
+# 可选性能剖析
 sbatch slurm/03_transfer_and_pinning.sbatch --workload small --profiler all
 ```
 
@@ -19,4 +19,4 @@ sacct -j <JOB_ID> --format=JobID,State,ExitCode
 cat results/03_transfer_and_pinning/jobs/<JOB_ID>/result.json
 ```
 
-Pinning is an enabling mechanism, not an overlap guarantee.
+页锁定内存只是实现异步与重叠的前提机制，而非重叠执行的保证。

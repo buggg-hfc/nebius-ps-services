@@ -1,14 +1,14 @@
-# Lab 22: Tune microbatching at fixed global batch
+# Lab 22: 在固定全局批大小下调优微批次切分
 
-Data parallelism replicates the model and partitions examples. In this experiment you will measure a baseline, inspect the evidence, and change one control while keeping useful work fixed.
+数据并行在多卡之间复制模型并将训练样本切分处理。在本实验中，你将先测得基线表现、核查实测证据，再在保持全局有效训练工作量固定不变的前提下调整单一微批次（Microbatch）控制变量。
 
 ## Run
 
 ```bash
-# Normal execution
+# 常规执行
 sbatch slurm/22_fabric_training.sbatch --workload small --microbatch 1
 
-# Optional profiling
+# 可选性能剖析
 sbatch slurm/22_fabric_training.sbatch --workload small --microbatch 1 --profiler all
 ```
 
@@ -19,4 +19,4 @@ sacct -j <JOB_ID> --format=JobID,State,ExitCode
 cat results/22_fabric_training/jobs/<JOB_ID>/result.json
 ```
 
-Read step duration and correctness for the selected microbatch; compare only runs with the same useful training work.
+请针对所选微批次大小核查单步耗时与数值正确性，并仅在有效训练总工作量严格等价的运行之间进行对比。

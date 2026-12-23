@@ -1,6 +1,6 @@
 {
   "slug": "custom-cuda-kernels",
-  "title": "Custom CUDA Kernels for GPU Optimization",
+  "title": "面向 GPU 优化的自定义 CUDA 核函数",
   "estimated_guided_hours": 36,
   "labs": [
     {
@@ -112,7 +112,7 @@
     }
   ],
   "extensions": [
-    "CUDA Tile C++ lesson"
+    "CUDA Tile C++ 专题课"
   ],
   "observability": "reference/observability.json",
   "advanced_lessons": [],

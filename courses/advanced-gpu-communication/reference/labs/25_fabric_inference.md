@@ -1,14 +1,14 @@
-# Lab 25: Compare request replicas with tensor-parallel decoding
+# Lab 25: 对比请求副本与张量并行解码
 
-Request replication assigns different requests to independent full-weight replicas. In this experiment you will measure a baseline, inspect the evidence, and change one control while keeping useful work fixed.
+请求副本（Request Replication）将不同推理请求分发给彼此独立的完整权重副本处理。在本实验中，你将先测量副本部署基线、审视实测证据，再在保持总有效计算量不变的前提下切换单一部署切分策略。
 
 ## Run
 
 ```bash
-# Normal execution
+# 常规执行
 sbatch slurm/25_fabric_inference.sbatch --workload small --placement replicated
 
-# Optional profiling
+# 可选性能剖析
 sbatch slurm/25_fabric_inference.sbatch --workload small --placement replicated --profiler all
 ```
 
@@ -19,4 +19,4 @@ sacct -j <JOB_ID> --format=JobID,State,ExitCode
 cat results/25_fabric_inference/jobs/<JOB_ID>/result.json
 ```
 
-Read the selected placement’s latency and correctness; retain the same workload for any replicated-versus-sharded comparison.
+请核查选定部署方案的延迟与正确性；在对比请求副本与张量切分方案时，务必保持推理请求工作负载完全一致。

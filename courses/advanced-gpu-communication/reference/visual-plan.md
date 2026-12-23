@@ -1,3 +1,3 @@
-# Visual plan
+# 图示规划
 
-Each figure belongs inside one lab's Concepts and code path section. The fabric diagram contrasts intra-node and inter-node boundaries; the serving diagram contrasts aggregated replicas with prefill/decode placement. Existing moved diagrams retain their original mathematical detail. Captions explain what arrows establish and what they do not measure. None contains invented performance values.
+每张图示归属于单个实验的对应章节。互联拓扑图对比节点内与跨节点通信边界；推理服务部署图对比聚合式副本与 Prefill/Decode 分离式部署。原有迁移图示完整保留其数学计算细节。图注明确说明箭头确立了哪些结构关系以及并未直接测量哪些数值；所有图示均不包含虚构的性能指标。

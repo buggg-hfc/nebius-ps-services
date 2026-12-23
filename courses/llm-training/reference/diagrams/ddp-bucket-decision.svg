@@ -1,22 +1,22 @@
 <svg viewBox="0 0 360 560" style="max-width: 420px; margin-inline: auto" role="img" aria-labelledby="ddp-bucket-decision-title ddp-bucket-decision-desc">
-<title id="ddp-bucket-decision-title">Observe DDP before choosing a hook</title>
-<desc id="ddp-bucket-decision-desc">Read downward through one assigned bucket. Communication can begin only when all of its gradients are ready, and can overlap independent backward work. The optimizer waits for the reduced gradients it needs. Smaller buckets add calls; lossy hooks also need numerical, collective and task-quality checks. Arrows show dependencies, not measured overlap.</desc>
+<title id="ddp-bucket-decision-title">先观测 DDP 行为再选择通信钩子</title>
+<desc id="ddp-bucket-decision-desc">自上而下追踪单个已分配的梯度桶。仅当桶内全部梯度就绪时通信才可启动，并可与独立的反向传播计算重叠执行。优化器必须等待所需的归约梯度完成。更小的梯度桶会增加调用开销；有损通信钩子还需通过数值、集合通信与任务质量检验。箭头表示依赖关系，而非实测重叠时长。</desc>
 <defs><marker id="ddp-bucket-decision-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" viewBox="0 0 8 8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#206757"/></marker></defs>
 <g font-family="Arial, Helvetica, sans-serif" font-size="21" fill="#24343d">
 <rect x="14" y="12" width="332" height="103" rx="12" fill="#eef5fc" stroke="#245880" stroke-width="2"/>
-<text x="180" y="56" text-anchor="middle">Backward fills an</text>
-<text x="180" y="85" text-anchor="middle">assigned bucket</text>
+<text x="180" y="56" text-anchor="middle">反向传播填充</text>
+<text x="180" y="85" text-anchor="middle">指定梯度桶</text>
 <path d="M180 116 V148" fill="none" stroke="#206757" stroke-width="2" marker-end="url(#ddp-bucket-decision-arrow)"/>
 <rect x="14" y="151" width="332" height="103" rx="12" fill="#eef5fc" stroke="#245880" stroke-width="2"/>
-<text x="180" y="195" text-anchor="middle">All of its gradients</text>
-<text x="180" y="224" text-anchor="middle">are now ready</text>
+<text x="180" y="195" text-anchor="middle">桶内全部梯度</text>
+<text x="180" y="224" text-anchor="middle">现已准备就绪</text>
 <path d="M180 255 V287" fill="none" stroke="#206757" stroke-width="2" marker-end="url(#ddp-bucket-decision-arrow)"/>
 <rect x="14" y="290" width="332" height="103" rx="12" fill="#eef5fc" stroke="#245880" stroke-width="2"/>
-<text x="180" y="334" text-anchor="middle">Communicate while</text>
-<text x="180" y="363" text-anchor="middle">other backward runs</text>
+<text x="180" y="334" text-anchor="middle">在其余反向计算</text>
+<text x="180" y="363" text-anchor="middle">进行时启动通信</text>
 <path d="M180 394 V426" fill="none" stroke="#206757" stroke-width="2" marker-end="url(#ddp-bucket-decision-arrow)"/>
 <rect x="14" y="429" width="332" height="103" rx="12" fill="#eef8f2" stroke="#245880" stroke-width="2"/>
-<text x="180" y="473" text-anchor="middle">Optimizer waits; check</text>
-<text x="180" y="502" text-anchor="middle">reduced update</text>
+<text x="180" y="473" text-anchor="middle">优化器等待；检验</text>
+<text x="180" y="502" text-anchor="middle">归约后的参数更新</text>
 </g>
 </svg>

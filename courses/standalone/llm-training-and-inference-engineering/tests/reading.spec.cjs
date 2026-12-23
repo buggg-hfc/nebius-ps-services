@@ -16,7 +16,7 @@ for (const width of [1440, 390, 320]) {
     await context.setOffline(true);
     await page.setViewportSize({ width, height: 900 });
     await page.goto(documentURL);
-    await expect(page.locator('h1')).toHaveText('LLM Training and Inference Engineering');
+    await expect(page.locator('h1')).toHaveText('大语言模型训练与推理工程');
     await expect(page.locator('.lesson')).toHaveCount(30);
     await expect(page.locator('.how-it-works figure svg')).toHaveCount(32);
     await expect(page.locator('nav a[href^="#lesson-"]')).toHaveCount(30);
@@ -29,7 +29,7 @@ for (const width of [1440, 390, 320]) {
     await page.keyboard.press('Space');
     await expect(page.locator('nav > details')).not.toHaveAttribute('open', '');
     await page.keyboard.press('Enter');
-    await page.getByText('From prompt to generated text', { exact: true }).focus();
+    await page.getByText('从提示词到生成文本', { exact: true }).focus();
     await page.keyboard.press('Enter');
     await page.locator('nav a[href="#lesson-12"]').focus();
     await page.keyboard.press('Enter');

@@ -1,18 +1,18 @@
-# Lab 12: Follow live, cached, and released GPU memory
+# Lab 12: 追踪活跃、缓存与已释放的 GPU 显存
 
-Deleting a tensor does not necessarily return its memory reservation to the driver, and emptying the cache cannot free a live tensor. This lab makes those distinctions observable through a short allocation lifecycle.
+删除一个张量并不意味着其预留显存会立刻归还给驱动程序，而清空缓存也无法释放仍在活跃引用中的张量。本实验通过一段简洁的显存分配生命周期，让这些状态差异变得清晰可观测。
 
 ## Diagram
 
-![CUDA allocator lifetime and fragmentation](../diagrams/cuda-allocator-lifetime-and-fragmentation.svg)
+![CUDA 分配器生命周期与显存碎片化](../diagrams/cuda-allocator-lifetime-and-fragmentation.svg)
 
 ## Run
 
 ```bash
-# Normal execution
+# 常规执行
 sbatch slurm/12_allocator_lifetime.sbatch --workload small
 
-# Optional profiling
+# 可选性能剖析
 sbatch slurm/12_allocator_lifetime.sbatch --workload small --profiler all
 ```
 
@@ -23,4 +23,4 @@ sacct -j <JOB_ID> --format=JobID,State,ExitCode
 cat results/12_allocator_lifetime/jobs/<JOB_ID>/result.json
 ```
 
-Separate ownership from reservation before diagnosing memory problems.
+在诊断显存问题之前，请先厘清张量所有权与分配器显存预留之间的区别。

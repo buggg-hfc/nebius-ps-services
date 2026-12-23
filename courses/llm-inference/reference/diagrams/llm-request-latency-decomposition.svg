@@ -1,31 +1,31 @@
 <svg viewBox="0 0 1200 650" role="img" aria-labelledby="detail-llm-request-latency-decomposition-lat-title detail-llm-request-latency-decomposition-lat-desc">
-<title id="detail-llm-request-latency-decomposition-lat-title">LLM request latency decomposition</title>
-<desc id="detail-llm-request-latency-decomposition-lat-desc">Request start t0, first observed token t1, final content token tN and protocol completion tc are distinct timestamps. TTFT=t1-t0; last-token latency=tN-t0; response completion latency=tc-t0. With N greater than one, TPOT=(tN-t1)/(N-1). Streaming chunks can bundle tokens. AIPerf reports request-average ITL and chunk-gap ICL; the lesson explains its timestamp and token-count conventions.</desc>
+<title id="detail-llm-request-latency-decomposition-lat-title">大语言模型请求延迟分解</title>
+<desc id="detail-llm-request-latency-decomposition-lat-desc">请求发起时刻 t0、首个观测 Token 到达时刻 t1、最后一个内容 Token 到达时刻 tN 以及协议完成时刻 tc 是四个不同的时间戳。TTFT = t1 - t0；末 Token 延迟 = tN - t0；响应完成延迟 = tc - t0。当 N 大于 1 时，平均 TPOT = (tN - t1) / (N - 1)。流式传输数据块可能打包多个 Token。AIPerf 报告单请求平均 ITL 与块间隔 ICL，具体时间戳与 Token 计数约定详见本课正文。</desc>
 <defs><marker id="detail-llm-request-latency-decomposition-lat-title-flow" markerWidth="8" markerHeight="8" refX="7" refY="4" viewBox="0 0 8 8" orient="auto"><path d="M0,0 L0,8 L8,4 z" fill="#245880"/></marker></defs>
 <rect x="70" y="180" width="190" height="90" rx="10" fill="#eef5fc" stroke="#245880"/>
-<text x="165" y="219" text-anchor="middle" font-size="18" font-weight="700">Queue and</text>
-<text x="165" y="243" text-anchor="middle" font-size="16">preprocessing</text>
+<text x="165" y="219" text-anchor="middle" font-size="18" font-weight="700">排队与</text>
+<text x="165" y="243" text-anchor="middle" font-size="16">请求预处理</text>
 <rect x="260" y="180" width="250" height="90" rx="10" fill="#eef5fc" stroke="#245880"/>
-<text x="385" y="219" text-anchor="middle" font-size="18" font-weight="700">Prefill + sampling</text>
-<text x="385" y="243" text-anchor="middle" font-size="16">Then transport</text>
+<text x="385" y="219" text-anchor="middle" font-size="18" font-weight="700">Prefill + 首词采样</text>
+<text x="385" y="243" text-anchor="middle" font-size="16">随后网络传输</text>
 <rect x="510" y="180" width="390" height="90" rx="10" fill="#eef8f2" stroke="#245880"/>
-<text x="705" y="219" text-anchor="middle" font-size="18" font-weight="700">Token arrivals 1 … N</text>
-<text x="705" y="243" text-anchor="middle" font-size="16">Successive token-arrival gaps</text>
+<text x="705" y="219" text-anchor="middle" font-size="18" font-weight="700">Token 陆续到达 1 … N</text>
+<text x="705" y="243" text-anchor="middle" font-size="16">相邻 Token 到达时间间隔</text>
 <rect x="900" y="180" width="220" height="90" rx="10" fill="#eee5f5" stroke="#245880"/>
-<text x="1010" y="219" text-anchor="middle" font-size="18" font-weight="700">Finish metadata</text>
-<text x="1010" y="243" text-anchor="middle" font-size="16">Protocol completion</text>
-<line x1="70" y1="155" x2="70" y2="290" stroke="#52626b" stroke-dasharray="4 4"/><text x="70" y="148" text-anchor="middle" font-size="16" fill="#52626b">t0: request</text>
-<line x1="510" y1="155" x2="510" y2="290" stroke="#52626b" stroke-dasharray="4 4"/><text x="510" y="148" text-anchor="middle" font-size="16" fill="#52626b">t1: first token</text>
-<line x1="900" y1="155" x2="900" y2="290" stroke="#52626b" stroke-dasharray="4 4"/><text x="900" y="148" text-anchor="middle" font-size="16" fill="#52626b">tN: last token</text>
-<line x1="1120" y1="155" x2="1120" y2="290" stroke="#52626b" stroke-dasharray="4 4"/><text x="1120" y="128" text-anchor="middle" font-size="16" fill="#52626b">tc: complete</text>
+<text x="1010" y="219" text-anchor="middle" font-size="18" font-weight="700">结束元数据</text>
+<text x="1010" y="243" text-anchor="middle" font-size="16">协议层最终完成</text>
+<line x1="70" y1="155" x2="70" y2="290" stroke="#52626b" stroke-dasharray="4 4"/><text x="70" y="148" text-anchor="middle" font-size="15" fill="#52626b">t0：发起请求</text>
+<line x1="510" y1="155" x2="510" y2="290" stroke="#52626b" stroke-dasharray="4 4"/><text x="510" y="148" text-anchor="middle" font-size="15" fill="#52626b">t1：首个 Token</text>
+<line x1="900" y1="155" x2="900" y2="290" stroke="#52626b" stroke-dasharray="4 4"/><text x="900" y="148" text-anchor="middle" font-size="15" fill="#52626b">tN：末尾 Token</text>
+<line x1="1120" y1="155" x2="1120" y2="290" stroke="#52626b" stroke-dasharray="4 4"/><text x="1120" y="128" text-anchor="middle" font-size="15" fill="#52626b">tc：响应完成</text>
 <path d="M70 85 H510" fill="none" stroke="#86500e" stroke-width="2.5" marker-end="url(#detail-llm-request-latency-decomposition-lat-title-flow)"/>
 <text x="290" y="63" text-anchor="middle" font-size="16" fill="#52626b">TTFT = t1 − t0</text>
 <path d="M70 330 H900" fill="none" stroke="#245880" stroke-width="2.5" marker-end="url(#detail-llm-request-latency-decomposition-lat-title-flow)"/>
-<text x="485" y="362" text-anchor="middle" font-size="16" fill="#52626b">Last-token latency = tN − t0</text>
+<text x="485" y="362" text-anchor="middle" font-size="16" fill="#52626b">末 Token 延迟 = tN − t0</text>
 <path d="M70 395 H1120" fill="none" stroke="#245880" stroke-width="2.5" marker-end="url(#detail-llm-request-latency-decomposition-lat-title-flow)"/>
-<text x="595" y="428" text-anchor="middle" font-size="16" fill="#52626b">Response-completion latency = tc − t0</text>
-<text x="600" y="487" text-anchor="middle" font-size="16" fill="#52626b">For N &gt; 1: mean TPOT = (tN − t1) / (N − 1); N = 1 has no inter-token interval.</text>
-<text x="600" y="525" text-anchor="middle" font-size="16" fill="#52626b">Do not include finish metadata in this token-gap mean.</text>
-<text x="600" y="569" text-anchor="middle" font-size="16" fill="#52626b">AIPerf reports request-average ITL and chunk-gap ICL; see the accompanying metric definitions.</text>
-<text x="600" y="603" text-anchor="middle" font-size="16" fill="#52626b">Schematic durations, not measured H100 latencies.</text>
+<text x="595" y="428" text-anchor="middle" font-size="16" fill="#52626b">响应完成延迟 = tc − t0</text>
+<text x="600" y="487" text-anchor="middle" font-size="16" fill="#52626b">当 N &gt; 1 时，平均 TPOT = (tN − t1) / (N − 1)；N = 1 时不存在 Token 间间隔。</text>
+<text x="600" y="525" text-anchor="middle" font-size="16" fill="#52626b">切勿将协议结束元数据耗时混入此 Token 间隔均值中。</text>
+<text x="600" y="569" text-anchor="middle" font-size="16" fill="#52626b">AIPerf 报告单请求平均 ITL 与块间隔 ICL；详见配套指标定义说明。</text>
+<text x="600" y="603" text-anchor="middle" font-size="16" fill="#52626b">图示区间仅为概念示意，不代表实测 H100 延迟。</text>
 </svg>

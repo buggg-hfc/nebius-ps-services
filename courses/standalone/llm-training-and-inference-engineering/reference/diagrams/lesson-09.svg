@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 188" role="img" aria-labelledby="fig-9-t fig-9-d" font-family="system-ui, sans-serif">
-<title id="fig-9-t">Two kinds of adaptation data</title>
-<desc id="fig-9-d">Domain text. Continue predicting tokens in reports. Task demonstrations. Learn from examples of the desired reply.</desc>
+<title id="fig-9-t">两类不同的适配数据</title>
+<desc id="fig-9-d">领域文本：在运维报告等文本上继续执行下一 Token 预测。任务示范：从期望回复的成对示例中学习交互行为。</desc>
 <rect x="4" y="6" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
-<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Domain text</text>
-<text x="15" y="52" font-size="17" fill="#24343d">Continue predicting tokens in</text>
-<text x="15" y="73" font-size="17" fill="#24343d">reports.</text>
+<text x="15" y="30" font-size="17" font-weight="650" fill="#193f45">领域文本</text>
+<text x="15" y="54" font-size="16" fill="#24343d">在运维报告等语料上继续</text>
+<text x="15" y="75" font-size="16" fill="#24343d">预测下一个 Token。</text>
 <rect x="4" y="98" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
-<text x="15" y="122" font-size="18" font-weight="650" fill="#193f45">Task demonstrations</text>
-<text x="15" y="144" font-size="17" fill="#24343d">Learn from examples of the</text>
-<text x="15" y="165" font-size="17" fill="#24343d">desired reply.</text>
+<text x="15" y="122" font-size="17" font-weight="650" fill="#193f45">任务示范样本</text>
+<text x="15" y="146" font-size="16" fill="#24343d">从符合期望的回复示例中</text>
+<text x="15" y="167" font-size="16" fill="#24343d">学习任务格式与行为。</text>
 </svg>

@@ -1,18 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 300" role="img" aria-labelledby="fig-4-t fig-4-d" font-family="system-ui, sans-serif">
-<title id="fig-4-t">Preparing a fair test of station notices</title>
-<desc id="fig-4-d">Group related records. Keep editions of one notice together. Set aside evaluation data. Reserve whole groups before training. Make training sequences. Tokenize the remaining documents.</desc>
+<title id="fig-4-t">为车站公告构建公平测试集</title>
+<desc id="fig-4-d">先归拢关联记录：将同一公告的不同修订版放在一起。再留出评估数据：在训练前按整组划分留出集。最后构造训练序列：对剩余文档执行分词。</desc>
 <rect x="4" y="6" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
-<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Group related records</text>
-<text x="15" y="52" font-size="17" fill="#24343d">Keep editions of one notice</text>
-<text x="15" y="73" font-size="17" fill="#24343d">together.</text>
+<text x="15" y="30" font-size="17" font-weight="650" fill="#193f45">归拢关联记录</text>
+<text x="15" y="54" font-size="16" fill="#24343d">将同一公告的副本与修订版</text>
+<text x="15" y="75" font-size="16" fill="#24343d">归入同一分组。</text>
 <path d="M155 92 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
 <rect x="4" y="108" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
-<text x="15" y="132" font-size="18" font-weight="650" fill="#193f45">Set aside evaluation data</text>
-<text x="15" y="154" font-size="17" fill="#24343d">Reserve whole groups before</text>
-<text x="15" y="175" font-size="17" fill="#24343d">training.</text>
+<text x="15" y="132" font-size="17" font-weight="650" fill="#193f45">预先留出评估数据</text>
+<text x="15" y="156" font-size="16" fill="#24343d">训练开始前即按整组</text>
+<text x="15" y="177" font-size="16" fill="#24343d">划出验证集与测试集。</text>
 <path d="M155 194 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
 <rect x="4" y="210" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
-<text x="15" y="234" font-size="18" font-weight="650" fill="#193f45">Make training sequences</text>
-<text x="15" y="256" font-size="17" fill="#24343d">Tokenize the remaining</text>
-<text x="15" y="277" font-size="17" fill="#24343d">documents.</text>
+<text x="15" y="234" font-size="17" font-weight="650" fill="#193f45">构造训练序列</text>
+<text x="15" y="258" font-size="16" fill="#24343d">仅对剩余训练集文档</text>
+<text x="15" y="279" font-size="16" fill="#24343d">执行分词与组装。</text>
 </svg>

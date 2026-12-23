@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 188" role="img" aria-labelledby="fig-6-t fig-6-d" font-family="system-ui, sans-serif">
-<title id="fig-6-t">Two uses of the word checkpoint</title>
-<desc id="fig-6-d">Inside a training step. Keep selected activations and recompute others. Between training steps. Save durable state to resume after interruption.</desc>
+<title id="fig-6-t">“检查点”一词的两种用法</title>
+<desc id="fig-6-d">单个训练步内部：保留选定的中间激活值并按需重算其余值。训练步之间：将完整运行状态持久化落盘以支持中断续训。</desc>
 <rect x="4" y="6" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
-<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Inside a training step</text>
-<text x="15" y="52" font-size="17" fill="#24343d">Keep selected activations and</text>
-<text x="15" y="73" font-size="17" fill="#24343d">recompute others.</text>
+<text x="15" y="30" font-size="17" font-weight="650" fill="#193f45">训练步内部（激活检查点）</text>
+<text x="15" y="54" font-size="16" fill="#24343d">只保留选定中间激活值，</text>
+<text x="15" y="75" font-size="16" fill="#24343d">反向时按需重算其余激活。</text>
 <rect x="4" y="98" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
-<text x="15" y="122" font-size="18" font-weight="650" fill="#193f45">Between training steps</text>
-<text x="15" y="144" font-size="17" fill="#24343d">Save durable state to resume</text>
-<text x="15" y="165" font-size="17" fill="#24343d">after interruption.</text>
+<text x="15" y="122" font-size="17" font-weight="650" fill="#193f45">训练步之间（训练检查点）</text>
+<text x="15" y="146" font-size="16" fill="#24343d">将可持久化的状态落盘，</text>
+<text x="15" y="167" font-size="16" fill="#24343d">以便故障中断后恢复训练。</text>
 </svg>

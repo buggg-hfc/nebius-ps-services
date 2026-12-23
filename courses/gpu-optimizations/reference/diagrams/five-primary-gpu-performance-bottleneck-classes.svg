@@ -1,6 +1,6 @@
 <svg viewBox="0 0 1150 520" role="img" aria-labelledby="detail-five-primary-gpu-performance-bottleneck-classes-limit-title detail-five-primary-gpu-performance-bottleneck-classes-limit-desc">
-<title id="detail-five-primary-gpu-performance-bottleneck-classes-limit-title">Five primary GPU performance bottleneck classes</title>
-<desc id="detail-five-primary-gpu-performance-bottleneck-classes-limit-desc">This course groups possible bottlenecks into five diagnostic categories. The boxes represent compute, memory/data movement, launch or CPU, communication, and input or storage bottlenecks. A lower band lists cross-cutting mechanisms, while memory capacity is separated as a feasibility constraint.</desc>
+<title id="detail-five-primary-gpu-performance-bottleneck-classes-limit-title">五类核心 GPU 性能瓶颈</title>
+<desc id="detail-five-primary-gpu-performance-bottleneck-classes-limit-desc">本课程将潜在性能瓶颈归纳为五类诊断维度：计算、显存与数据搬运、算子启动或 CPU、通信，以及输入或存储。下方横条列出跨类别的底层机理，而显存容量则单独作为可行性约束区分。</desc>
 <g text-anchor="middle">
 <rect x="25" y="70" width="205" height="105" rx="12" fill="#e0f0e6" stroke="#206757"/>
 <rect x="250" y="70" width="205" height="105" rx="12" fill="#e0edfa" stroke="#245880"/>
@@ -8,25 +8,25 @@
 <rect x="700" y="70" width="205" height="105" rx="12" fill="#eee5f5" stroke="#654886"/>
 <rect x="925" y="70" width="200" height="105" rx="12" fill="#f9e8eb" stroke="#923c49"/>
 <g font-weight="700">
-<text x="127" y="112">compute</text>
-<text x="352" y="98"><tspan x="352">memory /</tspan><tspan x="352" dy="20">data movement</tspan></text>
-<text x="577" y="112">launch / CPU</text>
-<text x="802" y="112">communication</text>
-<text x="1025" y="105">input / storage</text>
+<text x="127" y="112">计算受限</text>
+<text x="352" y="98"><tspan x="352">显存 /</tspan><tspan x="352" dy="20">数据搬运</tspan></text>
+<text x="577" y="112">启动 / CPU</text>
+<text x="802" y="112">跨卡通信</text>
+<text x="1025" y="105">输入 / 存储</text>
 </g>
 <g class="diagram-small">
-<text x="127" y="143">math throughput ceiling</text>
-<text x="352" y="142"><tspan x="352">bandwidth · latency</tspan><tspan x="352" dy="19">· useful bytes</tspan></text>
-<text x="577" y="143">submission gaps + sync</text>
-<text x="802" y="143">exposed rank-to-rank work</text>
-<text x="1025" y="137">data, preprocessing,</text>
-<text x="1025" y="157">weights, checkpoints</text>
+<text x="127" y="143">算术吞吐上限</text>
+<text x="352" y="142"><tspan x="352">带宽 · 延迟</tspan><tspan x="352" dy="19">· 有效字节</tspan></text>
+<text x="577" y="143">提交间隙 + 同步</text>
+<text x="802" y="143">暴露的跨 Rank 通信</text>
+<text x="1025" y="137">数据、预处理、</text>
+<text x="1025" y="157">权重与检查点</text>
 </g>
 <rect x="55" y="235" width="1040" height="105" rx="12" fill="#eef5fc" stroke="#52626b"/>
-<text x="575" y="270" font-weight="700">Cross-cutting mechanisms that refine the diagnosis</text>
-<text x="575" y="305" class="diagram-label">transfers · layout and coalescing · insufficient waves · divergence · synchronization · imbalance · throttling</text>
+<text x="575" y="270" font-weight="700">用于进一步细化诊断的跨类别底层机理</text>
+<text x="575" y="305" class="diagram-label">数据传输 · 布局与合并访存 · 波次不足 · 线程分化 · 同步等待 · 负载不均 · 降频限流</text>
 <rect x="250" y="390" width="650" height="80" rx="12" fill="#fff" stroke="#86500e" stroke-width="2"/>
-<text x="575" y="422" font-weight="700">Separate feasibility question: does the workload fit?</text>
-<text x="575" y="451" class="diagram-label">Course categories; use profiler metrics to test each diagnosis.</text>
+<text x="575" y="422" font-weight="700">独立的可行性前提：工作负载能否装入显存？</text>
+<text x="575" y="451" class="diagram-label">课程诊断分类；请结合剖析器实测指标检验每一项判断。</text>
 </g>
 </svg>

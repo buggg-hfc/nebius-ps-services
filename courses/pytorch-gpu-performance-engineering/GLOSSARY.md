@@ -1,131 +1,131 @@
-# Glossary
+# 术语表
 
-- **Activation** — An intermediate value produced during a model forward pass; some activations must be saved for backward.
-- **Allocated memory** — CUDA memory currently occupied by live tensors in the observed process and device.
-- **Allocator** — Supplies memory blocks for tensors; PyTorch's CUDA caching allocator keeps unused blocks for reuse.
-- **Asynchronous execution** — Submission can return to the CPU before the requested device work completes.
-- **Autograd** — Automatic differentiation: recording relevant computation and using it to calculate gradients.
-- **Axis** — One indexed dimension of a tensor. Its axis number, size and application meaning are separate; negative axis numbers count from the end.
-- **Backward pass** — The computation that derives gradients from a loss through the recorded operations.
-- **Batch** — A group of samples processed together.
-- **Batch size** — The number of samples in one batch.
-- **Batching** — Grouping samples so tensor operations can process them together.
-- **BF16** — The 16-bit bfloat16 floating-point format; it has fewer significant bits and a wider exponent range than FP16.
-- **Bias** — An offset added to a value. In a linear layer, it is a learned parameter; examples can also use fixed offsets.
-- **Broadcasting** — Allows compatible tensors with different shapes to participate in element-wise operations without explicitly copying repeated values.
-- **Cached capacity** — Unused allocator-held GPU memory available for suitable future allocations; not cached calculation results.
-- **Caching allocator** — A memory manager that retains unused blocks for reuse by later tensor allocations.
-- **Compiler backend** — The component that generates executable code from tensor operations.
-- **Compute-bound** — Limited mainly by the time needed for arithmetic rather than moving data; depends on the operation, workload and GPU.
-- **Contiguous** — Values follow the tensor's logical order in the selected memory layout; this course uses row-by-row storage.
-- **`contiguous()`** — Returns a tensor in the requested contiguous layout; copies values only when needed.
-- **CPU** — Central processing unit; it runs the Python application and submits accelerator work.
-- **CUDA** — NVIDIA’s platform for GPU computing, including interfaces for device execution, memory and synchronization.
-- **CUDA event** — A marker placed in a CUDA stream with **`record()`**; with timing enabled, two completed events measure a GPU interval.
-- **`DataLoader`** — PyTorch utility that loads dataset samples and can group them into batches using **`batch_size`**.
-- **`detach()`** — Returns a tensor without its autograd connection, sharing the original storage; it does not move or free GPU data.
-- **Device** — The location of a tensor’s values, such as CPU or a particular CUDA GPU.
-- **`dim`** — Specifies which dimension to reduce in a reduction operation.
-- **Dimension** — An axis with a size. The application assigns its meaning, such as time or space; **`shape`** records its size.
-- **Distribution** — A rule describing how likely different sampled values or intervals are.
-- **Dropout** — A training operation that sets randomly selected activations to zero and rescales survivors; **`nn.Dropout`** passes values through during evaluation.
-- **Dtype** — The numeric representation of tensor elements, such as float32, int64 or bool.
-- **Eager execution** — Running PyTorch operations as Python reaches them.
-- **`elapsed_time()`** — Reports milliseconds between two completed CUDA timing events.
-- **Element-wise operation** — A computation applied independently to corresponding tensor entries after broadcasting.
-- **`empty_cache()`** — Returns releasable unused cached CUDA blocks to the system; cannot free live tensors.
-- **Epoch** — One pass through all training batches; validation can follow each epoch.
-- **Evaluation mode** — Layer behavior selected by **`model.eval()`**, such as inactive dropout; used for validation, testing and inference without changing gradient recording.
-- **Exponent bits** — Bits that set a floating-point number's scale and help determine its range; exact limits also depend on encoding rules.
-- **Feature** — One numeric input or representation component; its axis meaning comes from the application.
-- **Floating point** — A number format that stores an approximation of real-number values.
-- **Forward pass** — Model computation that transforms inputs into outputs and, for training, a loss.
-- **FP16** — 16-bit floating point, with a smaller exponent range than BF16.
-- **FP32** — 32-bit floating point; each element occupies four bytes.
-- **FP4 E2M1** — A four-bit floating-point format with one sign, two exponent and one fraction bit; its maximum finite magnitude is 6 before scaling.
-- **FP64** — 64-bit floating point; each value uses eight bytes, with 11 exponent and 52 stored fraction bits.
-- **FP8** — Eight-bit floating point. E4M3FN has four exponent and three fraction bits, with maximum finite magnitude 448; E5M2 has five and two, with maximum 57,344.
-- **Fraction bits** — Stored bits that provide detail within a floating-point number's scale; more bits give finer precision at a similar magnitude.
-- **Fragmentation** — Unused memory split across blocks that may not satisfy a larger single allocation.
-- **Fusion** — Combining operations; GPU kernel fusion performs multiple operations in one kernel and can avoid intermediate tensor reads and writes.
-- **Global memory** — The main GPU memory used for tensor storage, shared across GPU kernels.
-- **GPU** — Graphics processing unit; an accelerator that executes parallel device work.
-- **Gradient** — A derivative describing how a small input or parameter change affects a result such as the loss.
-- **Gradient recording** — Saving relevant operations and values during the forward calculation so backpropagation can later compute gradients.
-- **H2D** — Host-to-device transfer: copying values from CPU memory to GPU memory.
-- **Hidden layer** — A layer that produces intermediate features for later layers; its outputs are internal to the network.
-- **Index** — An integer choosing an entry along an axis, with counting starting at zero. Its plural is indices. In `x[1, 2, 3]`, the three indices choose a grid, a row and a column in the course example.
-- **Inference** — Using a model to produce outputs without updating it through training.
-- **`inference_mode()`** — A PyTorch context that skips backward recording and related tracking; does not select evaluation layer behavior.
-- **Input layer** — The features supplied to a neural network, drawn as input nodes; these nodes do not perform a learned calculation.
-- **Input pipeline** — The stages that load, prepare, batch and deliver data for model computation.
-- **`item()`** — Returns a one-element tensor's value as a Python number. For a CUDA tensor, waits and copies the value to CPU memory; the original tensor stays on the GPU.
-- **`keepdim=True`** — Keeps the reduced dimension with size 1 instead of removing it.
-- **Kernel** — A function executed on the GPU; a framework operation need not map to exactly one kernel.
-- **Latency** — Elapsed time for a defined unit of work, such as one complete request.
-- **Launch overhead** — Time needed to submit and start GPU work; this can dominate small operations.
-- **Learning rate** — The scale used by an optimizer when changing parameters.
-- **Linear layer** — A layer that multiplies input features by learned weights and adds learned biases; PyTorch applies it along the last axis.
-- **Loss** — A scalar measure of prediction error or another training objective.
-- **Matrix** — A tensor with two axes, commonly interpreted as rows and columns.
-- **Matrix multiplication** — Combining rows and columns through sums of products; written as `@` in the examples.
-- **`mean()`** — Calculates averages, reducing multiple values into fewer values.
-- **Memory bandwidth** — The rate at which bytes move to or from memory; distinct from how many bytes fit.
-- **Memory capacity** — The amount of data memory can hold; insufficient capacity can cause an allocation failure.
-- **Memory traffic** — The bytes read and written by a calculation, including intermediate values and copies.
-- **Memory-bound** — Limited mainly by accessing data rather than doing arithmetic; here, usually GPU memory bandwidth. It does not mean out of memory.
-- **Metadata** — Information describing tensor values and their interpretation, including **`shape`**, **`dtype`**, **`device`** and strides.
-- **Module** — A PyTorch **`nn.Module`** that groups computation and model state.
-- **Neuron** — An output unit in a layer. In a linear layer, it computes a weighted sum of all input features plus a bias; an activation such as ReLU can follow.
-- **NN** — Neural network; a model made from layers of learned calculations and activations.
-- **Normal distribution** — A bell-shaped sampling distribution. The standard normal used by **`torch.randn`** has mean zero and standard deviation one; sampled values can be negative or greater than one.
-- **OOM** — Out of memory; a requested allocation could not be satisfied.
-- **Operator** — A framework computation such as addition, mean or matrix multiplication.
-- **Optimizer** — An algorithm that updates parameters using gradients and possibly additional state.
-- **Output layer** — The layer that produces a network's final result; its width determines the number of output features per input vector.
-- **Overfitting** — Fitting training examples too closely to perform well on new examples.
-- **Parameter** — A model tensor that can be learned, such as a weight or bias.
-- **Precision** — How much numerical detail a format can retain.
-- **Profiler** — A tool that records execution activity for diagnosis; recording can change execution cost.
-- **PyTorch** — A library for tensor computation, automatic differentiation and model building on CPUs and accelerators.
-- **Range** — How large or small a nonzero number a format can represent.
-- **`record()`** — Places a CUDA event in a stream without waiting for the GPU to reach it.
-- **Reduction** — Combines multiple values into fewer values. It can involve processing a large amount of GPU data even when the output contains only one value, so it can be expensive.
-- **ReLU** — Rectified linear unit; the element-wise rule `max(0, value)`.
-- **`requires_grad`** — A tensor flag that requests gradient tracking in ordinary grad mode. Model parameters normally have it enabled; inputs need it only when their gradients are required.
-- **Reserved memory** — Memory managed by the CUDA allocator, including live tensor allocations and reusable cached blocks.
-- **`reshape()`** — Gives values a new shape in their current reading order; shares storage when possible and copies otherwise.
-- **Sample** — One input example; in lesson 14 each sample has two features.
-- **Scalar** — A zero-dimensional tensor or single numeric value; a scalar tensor still has a **`dtype`** and **`device`**.
-- **Scaling** — Representing a working value as a stored value multiplied by a scale; scale data add storage and do not add fraction bits.
-- **SGD** — Stochastic gradient descent; an optimizer that updates parameters in the direction opposite the gradient.
-- **Shape** — The ordered sizes of a tensor’s dimensions.
-- **Sign bit** — The bit selecting the positive or negative sign of a stored number.
-- **Slice** — A selection of a range along an axis that keeps that axis. `0:1` selects the first entry; `:` selects every entry.
-- **Standard deviation** — A measure of spread around a distribution’s mean; the standard normal distribution has standard deviation one.
-- **Storage** — The underlying memory containing values; several views can share it.
-- **Stream** — An ordered queue of device operations; separate streams need appropriate dependencies.
-- **Stride** — The step in stored elements, not bytes, associated with increasing an index by one on an axis; **`stride()`** reports these steps without copying values.
-- **Synchronization** — Waiting or establishing dependencies so required work completes before its result is used.
-- **Target** — The known answer paired with an input; used to calculate prediction error during supervised training, validation and testing.
-- **Tensor** — Values arranged along zero or more dimensions, together with metadata that describes their interpretation.
-- **Tensor lifetime** — How long tensor storage remains needed by references, views, autograd or ongoing operations.
-- **Testing** — Measuring the chosen model on held-out examples kept out of training and model selection.
-- **Throughput** — Useful work completed per unit time within a stated measurement boundary.
-- **Token** — A unit of text, such as a word or word piece. A language model can score possible next tokens before one is selected.
-- **Tolerance** — An allowed numerical difference when comparing results.
-- **`torch.allclose()`** — Checks whether corresponding tensor values agree within numerical tolerances.
-- **`torch.compile()`** — Creates an optimized version of a function or model; supported operations can be compiled and fused for repeated execution.
-- **`torch.cuda.synchronize()`** — Blocks the calling CPU thread until previously submitted work in all streams on the current or specified CUDA device completes; does not copy tensor values.
-- **`torch.no_grad()`** — A context manager that disables gradient recording for its calculations. It does not change layer behavior or call **`model.eval()`**.
-- **`torch.stack()`** — Copies equally shaped tensors into one tensor with a new axis; can group sample tensors into a batch.
-- **Training** — Updating model parameters to improve a defined objective.
-- **`transpose()`** — Swaps two axes; in the course examples, the result shares storage with swapped shape and strides.
-- **Uniform distribution** — A sampling rule assigning equal probability to equal-width intervals in its range. **`torch.rand`** uses zero inclusive to one exclusive.
-- **Validation** — Checking performance on separate examples during model development, without optimizer updates.
-- **Vector** — A tensor with one axis, such as a four-element tensor with **`shape`** `[4]`.
-- **Vectorization** — Expressing repeated work through operations on whole tensors instead of a Python loop over individual entries or rows.
-- **View** — A tensor that interprets existing shared storage without copying its values.
-- **`view()`** — Gives a tensor a new shape without copying; raises an error if the requested shape is incompatible with its strides.
-- **`wait_stream()`** — Makes future work in one stream wait for work already submitted to another at the time of the call; returns without making the calling CPU thread wait for that work.
-- **Warm-up** — Running representative work before measurement to reduce first-run setup effects; a fixed run count does not guarantee stable clocks or timings.
+- **Activation（激活值）** — 模型前向传播过程中产生的中间数值；其中部分激活值必须保存下来供反向传播求导使用。
+- **Allocated memory（已分配显存）** — 当前进程在指定设备上由存活张量实际占用的 CUDA 显存。
+- **Allocator（分配器）** — 为张量提供存储块的内存管理组件；PyTorch 的 CUDA 缓存分配器会保留空闲块以供复用。
+- **Asynchronous execution（异步执行）** — CPU 提交 GPU 任务后即可提前返回继续运行，无需等设备端任务执行完毕。
+- **Autograd（自动微分）** — 记录相关张量运算并据此自动计算梯度的机制。
+- **Axis（轴）** — 张量的一个带索引维度。轴编号、轴大小以及业务含义彼此独立；负轴编号从末尾倒数。
+- **Backward pass（反向传播）** — 沿着前向记录的计算图，从损失出发逐层反推参数梯度的过程。
+- **Batch（批次）** — 打包在一起共同处理的一组样本。
+- **Batch size（批次大小）** — 单个批次中包含的样本数量。
+- **Batching（批处理）** — 将多个样本编组成批，使张量运算能够一次性整体处理。
+- **BF16** — 16 位 bfloat16 浮点格式；相比 FP16 尾数位更少，但指数动态范围宽得多。
+- **Bias（偏置）** — 加到数值上的偏移量。在线性层中它是可学习参数，示例中也可使用固定偏移量。
+- **Broadcasting（广播）** — 允许形状不同但维度兼容的张量直接参与逐元素运算，无需显式拷贝重复数值。
+- **Cached capacity（缓存容量）** — 分配器持有的空闲 GPU 显存块，可供后续合适大小的张量分配复用；它并非缓存的计算结果。
+- **Caching allocator（缓存分配器）** — 保留已释放的空闲内存块、供后续张量分配直接复用的内存管理器。
+- **Compiler backend（编译器后端）** — 将张量运算图编译生成底层可执行代码的组件。
+- **Compute-bound（计算受限）** — 执行速度主要受算术计算耗时而非数据搬运耗时制约的状态，取决于具体算子、负载规模与 GPU 型号。
+- **Contiguous（连续）** — 元素在所选内存布局中的存放顺序与张量逻辑顺序一致；本课程默认采用按行连续存储。
+- **`contiguous()`** — 返回符合所请求连续布局的张量，仅在原张量不连续时才触发拷贝。
+- **CPU** — 中央处理器，负责运行 Python 应用逻辑并向加速器提交任务。
+- **CUDA** — NVIDIA 的 GPU 计算平台，包含设备执行、显存管理与同步等相关接口。
+- **CUDA event（CUDA 事件）** — 通过 **`record()`** 插入 CUDA 流中的标记点；开启计时后，一对已完成事件可测量 GPU 执行区间耗时。
+- **`DataLoader`** — PyTorch 提供的数据加载工具，可读取数据集样本并按 **`batch_size`** 自动编组成批。
+- **`detach()`** — 返回一个脱离 Autograd 计算图连接的新张量，仍与原张量共享存储，既不搬运也不释放 GPU 数据。
+- **Device（设备）** — 张量数值实际存放的位置，例如 CPU 或某张指定的 CUDA GPU。
+- **`dim`** — 在归约操作中指定沿哪一个维度执行归约的参数。
+- **Dimension（维度）** — 带有大小的坐标轴；其业务含义（如时间或空间）由应用赋予，大小记录在 **`shape`** 中。
+- **Distribution（分布）** — 描述不同采样值或区间出现概率大小的统计规则。
+- **Dropout** — 训练期间随机将部分激活值置零并对剩余值进行缩放的正则化操作；**`nn.Dropout`** 在评估模式下原样透传数值。
+- **Dtype（数据类型）** — 张量元素的数值存储格式，例如 float32、int64 或 bool。
+- **Eager execution（即时执行）** — Python 代码执行到哪个 PyTorch 操作就立即运行该操作的默认执行模式。
+- **`elapsed_time()`** — 返回两个已完成 CUDA 计时事件之间经过的毫秒数。
+- **Element-wise operation（逐元素运算）** — 在完成广播对齐后，独立作用于各对应位置元素的运算。
+- **`empty_cache()`** — 将分配器中可释放的空闲 CUDA 缓存块归还给系统，无法释放任何存活张量。
+- **Epoch（训练周期）** — 完整遍历一遍全部训练批次的过程；通常可在每个周期结束后执行验证。
+- **Evaluation mode（评估模式）** — 通过 **`model.eval()`** 选定的网络层行为（例如关闭 Dropout），用于验证、测试和推理，不会改变梯度记录开关。
+- **Exponent bits（指数位）** — 决定浮点数数量级并主导动态范围的比特位；确切上限同时取决于格式编码规则。
+- **Feature（特征）** — 输入或中间表示中的一个数值分量，其所在轴的业务含义由应用定义。
+- **Floating point（浮点数）** — 用于近似表示实数的数值编码格式。
+- **Forward pass（前向传播）** — 模型将输入变换为输出（以及在训练时进一步计算损失）的计算过程。
+- **FP16** — 16 位半精度浮点数，指数动态范围小于 BF16。
+- **FP32** — 32 位单精度浮点数，每个元素占 4 字节。
+- **FP4 E2M1** — 4 位浮点格式，含 1 位符号、2 位指数与 1 位尾数，缩放前最大有限幅度为 6。
+- **FP64** — 64 位双精度浮点数，每个值占 8 字节，含 11 位指数与 52 位存储尾数。
+- **FP8** — 8 位浮点格式。E4M3FN 含 4 位指数与 3 位尾数，最大有限幅度为 448；E5M2 含 5 位指数与 2 位尾数，最大值为 57,344。
+- **Fraction bits（尾数位）** — 在浮点数量级内记录数值细节的存储比特位；尾数位越多，相近量级下的精度越细腻。
+- **Fragmentation（碎片化）** — 空闲内存分散在多个不相邻的小块中，导致无法满足单次较大连续分配请求的现象。
+- **Fusion（算子/核函数融合）** — 将多个操作合并执行的技术；GPU 核函数融合在单个核函数内完成多步运算，可避免中间张量的全局显存读写。
+- **Global memory（全局显存）** — GPU 上用于存放张量并可供所有 GPU 核函数访问的主显存。
+- **GPU** — 图形处理器，擅长大规模并行计算的硬件加速器。
+- **Gradient（梯度）** — 刻画输入或参数的微小变化对损失等输出产生何种影响的导数。
+- **Gradient recording（梯度记录）** — 在前向计算期间保存相关运算与中间值，以供后续反向传播求导的机制。
+- **H2D** — Host-to-device（主机到设备）传输，指将数据从 CPU 内存拷贝到 GPU 显存。
+- **Hidden layer（隐藏层）** — 位于输入层与输出层之间、负责产出供后续层使用的中间表示特征的网络层。
+- **Index（索引）** — 沿某个轴选择条目的整数，从 0 开始计数（复数 indices）。在本课程示例的 `x[1, 2, 3]` 中，三个索引依次选择网格、行与列。
+- **Inference（推理）** — 使用模型为输入生成预测输出、而不通过训练更新参数的过程。
+- **`inference_mode()`** — PyTorch 上下文管理器，用于跳过反向传播记录及相关追踪；不会切换层的评估行为。
+- **Input layer（输入层）** — 送入神经网络的原始特征集合，通常绘制为输入节点，本身不执行可学习计算。
+- **Input pipeline（输入流水线）** — 负责加载、预处理、组批并将数据送入模型计算的各个阶段。
+- **`item()`** — 将单元素张量的值提取为 Python 标量数值。对 CUDA 张量会触发同步等待并将该值拷回 CPU，原张量仍留在 GPU。
+- **`keepdim=True`** — 在归约操作中保留被归约的轴并将其大小置为 1，而不是移除该轴。
+- **Kernel（核函数）** — 在 GPU 上执行的函数；单个框架算子不一定恰好对应单个核函数。
+- **Latency（延迟）** — 完成指定单位工作（例如一条完整请求）所花费的端到端时间。
+- **Launch overhead（启动开销）** — 提交并启动 GPU 核函数所需的固定开销，往往主导极小规模运算的耗时。
+- **Learning rate（学习率）** — 优化器沿梯度方向更新参数时所使用的缩放步幅。
+- **Linear layer（线性层）** — 将输入特征与可学习权重相乘并加上可学习偏置的网络层；PyTorch 默认沿最后一个轴应用该层。
+- **Loss（损失）** — 衡量预测误差或其他训练目标的标量数值。
+- **Matrix（矩阵）** — 拥有两个轴的张量，通常按行与列来理解。
+- **Matrix multiplication（矩阵乘法）** — 将左矩阵的行与右矩阵的列做乘积求和的运算，在示例中写作 `@`。
+- **`mean()`** — 计算算术平均值、将多个数值归约为更少数值的方法。
+- **Memory bandwidth（显存带宽）** — 单位时间内可向显存写入或从显存读取的字节速率，与显存能装下多少字节不是同一概念。
+- **Memory capacity（显存容量）** — 显存最多可容纳的数据总量；容量不足会导致分配失败。
+- **Memory traffic（显存流量）** — 计算过程中实际读取与写入的总字节数，包括中间结果与数据拷贝。
+- **Memory-bound（访存受限）** — 速度主要受数据访存速率（此处通常指 GPU 显存带宽）而非算术计算制约的状态，不等于显存耗尽（OOM）。
+- **Metadata（元数据）** — 描述张量数值及其解释方式的信息，包括 **`shape`**、**`dtype`**、**`device`** 与步长。
+- **Module（模块）** — 用于封装计算逻辑与模型状态的 PyTorch **`nn.Module`** 对象。
+- **Neuron（神经元）** — 网络层中的一个输出单元。在线性层中，它计算所有输入特征的加权和并加上偏置，之后可接 ReLU 等激活函数。
+- **NN** — Neural network（神经网络），由多层可学习计算与激活函数组成的模型。
+- **Normal distribution（正态分布）** — 钟形概率分布。**`torch.randn`** 使用均值为 0、标准差为 1 的标准正态分布，采样值可为负也可大于 1。
+- **OOM** — Out of memory（内存/显存不足），指系统无法满足某次内存分配请求。
+- **Operator（算子）** — 框架层提供的计算操作，例如加法、求均值或矩阵乘法。
+- **Optimizer（优化器）** — 利用梯度及可能存在的内部状态来更新模型参数的算法。
+- **Output layer（输出层）** — 产出网络最终结果的网络层，其宽度决定每个输入向量对应的输出特征数。
+- **Overfitting（过拟合）** — 模型过度贴合训练样本细节，导致在新样本上泛化能力下降的现象。
+- **Parameter（参数）** — 模型中可通过训练学习的张量，如权重或偏置。
+- **Precision（精度）** — 一种数值格式所能保留的有效数值细节程度。
+- **Profiler（性能剖析器）** — 记录程序执行活动以便诊断瓶颈的工具；剖析过程本身可能改变运行耗时。
+- **PyTorch** — 支持 CPU 与加速器的张量计算、自动微分与深度学习模型构建框架。
+- **Range（动态范围）** — 一种数值格式所能表示的非零数值大小跨度。
+- **`record()`** — 将 CUDA 事件放入当前流中，但不会让 CPU 等待 GPU 执行到该事件。
+- **Reduction（归约）** — 将多个数值聚合为更少数值的操作。即使输出只有一个标量，也可能需要扫描大量 GPU 数据，因此仍可能代价不菲。
+- **ReLU** — Rectified linear unit（修正线性单元），逐元素应用规则 `max(0, value)`。
+- **`requires_grad`** — 在常规梯度模式下请求追踪梯度的张量标志。模型参数默认开启，输入张量仅在需要对其求导时开启。
+- **Reserved memory（已预留显存）** — 由 CUDA 分配器当前托管的全部 GPU 显存，同时包含存活张量与可复用的空闲缓存块。
+- **`reshape()`** — 按当前阅读顺序为数值赋予新形状；条件允许时共享存储，否则触发拷贝。
+- **Sample（样本）** — 单条输入实例；在第 14 课示例中每条样本包含 2 个特征。
+- **Scalar（标量）** — 零维张量或单个数值；标量张量同样拥有 **`dtype`** 与 **`device`** 属性。
+- **Scaling（缩放）** — 用“存储值 × 缩放因子”表示工作数值的技术；缩放因子需额外存储，且不增加尾数位精度。
+- **SGD** — Stochastic gradient descent（随机梯度下降），沿梯度反方向更新参数的优化器。
+- **Shape（形状）** — 按顺序排列的张量各维度大小列表。
+- **Sign bit（符号位）** — 决定存储数值为正或为负的比特位。
+- **Slice（切片）** — 沿某个轴选取一段范围并保留该轴的操作。`0:1` 选第 1 个条目，`:` 选全部条目。
+- **Standard deviation（标准差）** — 衡量分布围绕均值离散程度的指标；标准正态分布的标准差为 1。
+- **Storage（底层存储）** — 存放张量数值的实际内存区域，可由多个视图共同共享。
+- **Stream（流）** — 按顺序执行设备操作的队列；不同流之间的依赖需要显式建立。
+- **Stride（步长）** — 沿某个轴将索引加 1 时在底层存储中跨越的元素个数（非字节数）；**`stride()`** 可在不拷贝的情况下查询这些步长。
+- **Synchronization（同步）** — 通过等待或建立依赖关系，确保前置必需工作在结果被使用前完成。
+- **Target（目标值/标签）** — 监督训练、验证与测试中与输入配对的已知标准答案，用于计算预测误差。
+- **Tensor（张量）** — 沿零个或多个维度排列的数值集合，以及描述如何解释这些数值的元数据。
+- **Tensor lifetime（张量生命周期）** — 张量底层存储因变量引用、视图、Autograd 或未完成操作而被持续保活的时间跨度。
+- **Testing（测试）** — 在从未参与训练与模型选型的留出样本集上最终评估选定模型的表现。
+- **Throughput（吞吐量）** — 在给定测量边界内单位时间完成的有效工作量。
+- **Token** — 文本处理的基本单位，如词语或子词片段；语言模型会为候选的下一个 token 打分后再行选择。
+- **Tolerance（数值容差）** — 比较浮点计算结果时允许存在的微小误差范围。
+- **`torch.allclose()`** — 检查两个张量对应位置的元素是否在给定数值容差内一致。
+- **`torch.compile()`** — 为函数或模型创建编译优化版本，可将受支持的操作编译并融合以加速重复执行。
+- **`torch.cuda.synchronize()`** — 阻塞调用它的 CPU 线程，直至当前或指定 CUDA 设备所有流中此前提交的工作全部完成；不拷贝张量数据。
+- **`torch.no_grad()`** — 禁用代码块内梯度记录的上下文管理器；不会改变层行为，也不等价于调用 **`model.eval()`**。
+- **`torch.stack()`** — 将若干等形状张量拷贝合并为一个带新增维度的张量，常用于把多个样本编组成批次。
+- **Training（训练）** — 围绕既定目标函数迭代更新模型参数的过程。
+- **`transpose()`** — 交换张量的两个维度轴；在本课程示例中，结果共享原存储但互换了形状与步长。
+- **Uniform distribution（均匀分布）** — 在值域内为等宽区间赋予相等概率的采样规则；**`torch.rand`** 在左闭右开区间 `[0, 1)` 上均匀采样。
+- **Validation（验证）** — 模型开发期间在独立样本集上检查表现的过程，不执行优化器参数更新。
+- **Vector（向量）** — 拥有单个轴的张量，例如形状为 `[4]` 的四元素张量。
+- **Vectorization（向量化）** — 用施加在整个张量上的批量运算替代针对单个元素或单行的 Python 循环。
+- **View（视图）** — 不拷贝数值、直接以新解释方式共享现有存储的张量。
+- **`view()`** — 在不拷贝的前提下改变张量形状；若目标形状与当前步长不兼容则报错。
+- **`wait_stream()`** — 让一个流中后续提交的 GPU 任务等待调用时刻另一流中已提交的任务完成；调用后 CPU 线程立即返回而不阻塞等待。
+- **Warm-up（预热）** — 在正式测量前先运行若干次代表性计算以削弱首次启动效应的做法；固定预热次数并不保证频率或耗时绝对稳定。

@@ -1,6 +1,6 @@
 {
   "slug": "llm-inference",
-  "title": "LLM Inference",
+  "title": "大语言模型推理",
   "estimated_guided_hours": 52,
   "labs": [
     {
@@ -187,7 +187,7 @@
     }
   ],
   "extensions": [
-    "Dynamo disaggregated serving and KV-aware routing"
+    "Dynamo 分离式推理服务与 KV 感知路由"
   ],
   "observability": "reference/observability.json",
   "advanced_lessons": [],
@@ -198,7 +198,7 @@
       "lessons": [
         14
       ],
-      "title": "Lab 04: Verify the two-node inference mechanics platform"
+      "title": "Lab 04: 验证双节点推理机制实验平台"
     },
     {
       "course": "advanced-gpu-communication",
@@ -206,7 +206,7 @@
       "lessons": [
         14
       ],
-      "title": "Lab 23: Route inference tokens to expert owners"
+      "title": "Lab 23: 将推理 Token 路由至对应专家所在节点"
     },
     {
       "course": "advanced-gpu-communication",
@@ -214,7 +214,7 @@
       "lessons": [
         14
       ],
-      "title": "Lab 24: Compare inference tensor-partition communication patterns"
+      "title": "Lab 24: 对比推理阶段的张量切分通信模式"
     },
     {
       "course": "advanced-gpu-communication",
@@ -222,7 +222,7 @@
       "lessons": [
         17
       ],
-      "title": "Lab 25: Compare request replicas with tensor-parallel decoding"
+      "title": "Lab 25: 对比请求副本与张量并行解码"
     },
     {
       "course": "advanced-gpu-communication",
@@ -230,7 +230,7 @@
       "lessons": [
         15
       ],
-      "title": "Lab 32: Compare aggregated and disaggregated Dynamo serving"
+      "title": "Lab 32: 对比聚合式与分离式 Dynamo 推理服务"
     },
     {
       "course": "advanced-gpu-communication",
@@ -238,7 +238,7 @@
       "lessons": [
         15
       ],
-      "title": "Lab 33: Test KV-cache-aware request routing"
+      "title": "Lab 33: 测试感知 KV Cache 的推理请求路由"
     },
     {
       "course": "advanced-gpu-communication",
@@ -246,7 +246,7 @@
       "lessons": [
         15
       ],
-      "title": "Lab 34: Tune serving goodput under latency objectives"
+      "title": "Lab 34: 在延迟目标约束下调优服务有效吞吐"
     }
   ]
 }

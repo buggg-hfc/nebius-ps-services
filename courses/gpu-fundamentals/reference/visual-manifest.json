@@ -2,7 +2,7 @@
   "diagrams": [
     {
       "path": "reference/diagrams/h100-whole-gpu.svg",
-      "title": "H100 SXM 80 GB: SMs, L2 cache and HBM",
+      "title": "H100 SXM 80 GB：SM、L2 缓存与 HBM",
       "lessons": [
         1
       ],
@@ -11,7 +11,7 @@
     },
     {
       "path": "reference/diagrams/h100-beginner-overview.svg",
-      "title": "H100 overview: physical resources and logical work",
+      "title": "H100 总览：物理资源与逻辑工作",
       "lessons": [
         1
       ],
@@ -20,7 +20,7 @@
     },
     {
       "path": "reference/diagrams/matrix-multiplication-thread-mapping.svg",
-      "title": "Matrix multiplication: from four outputs to one scheduled warp",
+      "title": "矩阵乘法：从四个输出元素到一个被调度的 Warp",
       "lessons": [
         1
       ],
@@ -29,7 +29,7 @@
     },
     {
       "path": "reference/diagrams/logical-h100-device-hierarchy.svg",
-      "title": "Logical H100 device hierarchy",
+      "title": "H100 逻辑设备层次结构",
       "lessons": [
         3
       ],
@@ -38,7 +38,7 @@
     },
     {
       "path": "reference/diagrams/simplified-hopper-sm-resource-model.svg",
-      "title": "Simplified Hopper SM resource model",
+      "title": "简化 Hopper SM 资源模型",
       "lessons": [
         3,
         6
@@ -48,7 +48,7 @@
     },
     {
       "path": "reference/diagrams/cuda-grid-blocks-sm-assignment-and-warps.svg",
-      "title": "CUDA grid, blocks, SM assignment, and warps",
+      "title": "CUDA 网格、线程块、SM 分配与 Warp",
       "lessons": [
         3
       ],
@@ -57,7 +57,7 @@
     },
     {
       "path": "reference/diagrams/host-enqueue-and-device-execution-timeline.svg",
-      "title": "Host enqueue and device execution timeline",
+      "title": "主机入队与设备执行时间线",
       "lessons": [
         1,
         8
@@ -67,7 +67,7 @@
     },
     {
       "path": "reference/diagrams/gpu-performance-bottleneck-map.svg",
-      "title": "GPU performance bottleneck map",
+      "title": "GPU 性能瓶颈排查图谱",
       "lessons": [
         10
       ],
@@ -76,7 +76,7 @@
     },
     {
       "path": "reference/diagrams/warp-scheduling-hides-latency.svg",
-      "title": "Warp scheduling hides latency",
+      "title": "Warp 调度隐藏延迟",
       "lessons": [
         6
       ],
@@ -85,7 +85,7 @@
     },
     {
       "path": "reference/diagrams/copy-path-and-kernel-memory-demand-path.svg",
-      "title": "Copy path and kernel memory-demand path",
+      "title": "数据拷贝路径与内核访存需求路径",
       "lessons": [
         4
       ],
@@ -94,7 +94,7 @@
     },
     {
       "path": "reference/diagrams/adjacent-and-strided-warp-memory-access.svg",
-      "title": "Adjacent and strided warp memory access",
+      "title": "相邻与跨步 Warp 访存模式",
       "lessons": [
         7
       ],
@@ -103,7 +103,7 @@
     },
     {
       "path": "reference/diagrams/double-buffered-copy-and-compute-timeline.svg",
-      "title": "Double-buffered copy and compute timeline",
+      "title": "双缓冲拷贝与计算重叠时间线",
       "lessons": [
         8
       ],
@@ -112,7 +112,7 @@
     },
     {
       "path": "reference/diagrams/conditions-for-a-tensor-core-execution-path.svg",
-      "title": "Conditions for a Tensor Core execution path",
+      "title": "触发 Tensor Core 执行路径的条件",
       "lessons": [
         9
       ],
@@ -121,7 +121,7 @@
     },
     {
       "path": "reference/diagrams/roofline-reasoning-for-two-workloads.svg",
-      "title": "Roofline reasoning for two workloads",
+      "title": "两类工作负载的 Roofline 推理",
       "lessons": [
         10
       ],
@@ -130,7 +130,7 @@
     },
     {
       "path": "reference/diagrams/discovered-two-node-communication-path.svg",
-      "title": "Discovered two-node communication path",
+      "title": "实测发现的双节点通信路径",
       "lessons": [
         12
       ],
@@ -139,7 +139,7 @@
     },
     {
       "path": "reference/diagrams/gpu-networking-layers.svg",
-      "title": "GPU networking layers and their roles",
+      "title": "GPU 网络层级及其职责",
       "lessons": [
         12
       ],
@@ -148,7 +148,7 @@
     },
     {
       "path": "reference/diagrams/scale-up-and-scale-out.svg",
-      "title": "Supported scale-up and the course scale-out target",
+      "title": "支持的纵向扩展（Scale-Up）与本课程横向扩展（Scale-Out）目标",
       "lessons": [
         12
       ],
@@ -157,7 +157,7 @@
     },
     {
       "path": "reference/diagrams/host-staging-versus-gpudirect-rdma.svg",
-      "title": "Host staging versus qualified GPUDirect RDMA",
+      "title": "主机中转拷贝与经验证的 GPUDirect RDMA 对比",
       "lessons": [
         12
       ],

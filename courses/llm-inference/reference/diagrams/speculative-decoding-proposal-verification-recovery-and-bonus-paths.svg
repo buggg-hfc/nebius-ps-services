@@ -1,6 +1,6 @@
 <svg viewBox="0 0 1160 500" role="img" aria-labelledby="detail-speculative-decoding-proposal-verification-recovery-and-bonus-paths-spec-title detail-speculative-decoding-proposal-verification-recovery-and-bonus-paths-spec-desc">
-<title id="detail-speculative-decoding-proposal-verification-recovery-and-bonus-paths-spec-title">Speculative decoding proposal, verification, recovery, and bonus paths</title>
-<desc id="detail-speculative-decoding-proposal-verification-recovery-and-bonus-paths-spec-desc">A cheaper proposer drafts several tokens. The target evaluates proposed positions under the selected acceptance rule. Commit the accepted prefix; recover at the first rejection or, if the algorithm allows, sample a bonus after full acceptance. Stochastic acceptance is not simple token equality; stop rules also apply.</desc>
+<title id="detail-speculative-decoding-proposal-verification-recovery-and-bonus-paths-spec-title">投机解码的候选提出、校验、恢复与奖励 Token 路径</title>
+<desc id="detail-speculative-decoding-proposal-verification-recovery-and-bonus-paths-spec-desc">开销更低的提议器一次起草多个候选 Token，目标模型按选定接受规则并行评估这些候选位置。算法提交连续通过校验的有效前缀；在首次拒绝处执行规则一致的恢复，或在全部候选通过且算法支持时采样一个奖励 Token。随机采样下的接受判定并非简单的 Token 相等比较，同时仍须严格遵守终止规则。</desc>
 <defs>
 <marker id="detail-speculative-decoding-proposal-verification-recovery-and-bonus-paths-spec-arr" markerWidth="8" markerHeight="8" refX="7" refY="4" viewBox="0 0 8 8" markerUnits="userSpaceOnUse" orient="auto">
 <path d="M0,0 L0,8 L8,4 z" fill="#245880"/>
@@ -11,14 +11,14 @@
 <rect x="300" y="55" width="220" height="125" rx="10" fill="#e0f0e6" stroke="#206757"/>
 <rect x="580" y="55" width="220" height="125" rx="10" fill="#fff7e7" stroke="#86500e"/>
 <rect x="860" y="55" width="260" height="125" rx="10" fill="#eee5f5" stroke="#654886"/>
-<text x="137" y="86" font-weight="700"><tspan x="137">current target</tspan><tspan x="137" dy="24">state</tspan></text>
-<text x="137" y="135" class="diagram-label">accepted sequence + KV</text>
-<text x="410" y="104" font-weight="700">propose k tokens</text>
-<text x="410" y="135" class="diagram-label">draft / ngram / MTP</text>
-<text x="690" y="84" font-weight="700"><tspan x="690">evaluate k</tspan><tspan x="690" dy="24">proposals</tspan></text>
-<text x="690" y="130" class="diagram-small"><tspan x="690">possible next-position</tspan><tspan x="690" dy="18">distribution for an</tspan><tspan x="690" dy="18">algorithm-specific bonus</tspan></text>
-<text x="990" y="86" font-weight="700"><tspan x="990">accept longest</tspan><tspan x="990" dy="24">valid prefix</tspan></text>
-<text x="990" y="135" class="diagram-label">preserve target semantics</text>
+<text x="137" y="86" font-weight="700"><tspan x="137">当前目标</tspan><tspan x="137" dy="24">模型状态</tspan></text>
+<text x="137" y="140" class="diagram-label">已接受序列 + KV</text>
+<text x="410" y="104" font-weight="700">提出 k 个候选 Token</text>
+<text x="410" y="138" class="diagram-label">草稿 / n-gram / MTP</text>
+<text x="690" y="86" font-weight="700"><tspan x="690">并行评估 k 个</tspan><tspan x="690" dy="24">候选位置</tspan></text>
+<text x="690" y="136" class="diagram-small"><tspan x="690">同时产出下一位置分布</tspan><tspan x="690" dy="19">用于算法允许的奖励词</tspan></text>
+<text x="990" y="86" font-weight="700"><tspan x="990">接受最长</tspan><tspan x="990" dy="24">有效连续前缀</tspan></text>
+<text x="990" y="140" class="diagram-label">严格保持目标模型语义</text>
 </g>
 <g stroke="#245880" stroke-width="3" fill="none" marker-end="url(#detail-speculative-decoding-proposal-verification-recovery-and-bonus-paths-spec-arr)">
 <line x1="240" y1="117" x2="300" y2="117"/>
@@ -28,12 +28,12 @@
 <rect x="250" y="255" width="280" height="105" rx="10" fill="#f9e8eb" stroke="#923c49"/>
 <rect x="630" y="255" width="280" height="105" rx="10" fill="#e0f0e6" stroke="#206757"/>
 <g text-anchor="middle">
-<text x="390" y="291" font-weight="700">first rejection</text>
-<text x="390" y="320" class="diagram-label">prefix + rule-consistent recovery</text>
-<text x="390" y="343" class="diagram-label">restart from recovered state</text>
-<text x="770" y="291" font-weight="700">all k drafts accepted</text>
-<text x="770" y="320" class="diagram-label">prefix + bonus if supported</text>
-<text x="770" y="343" class="diagram-label">respect algorithm and stop rules</text>
+<text x="390" y="291" font-weight="700">首次出现拒绝</text>
+<text x="390" y="320" class="diagram-label">有效前缀 + 规则一致恢复词</text>
+<text x="390" y="343" class="diagram-label">从恢复后状态重启起草</text>
+<text x="770" y="291" font-weight="700">全部 k 个候选均被接受</text>
+<text x="770" y="320" class="diagram-label">前缀 + 奖励 Token（若支持）</text>
+<text x="770" y="343" class="diagram-label">遵循算法约定与终止规则</text>
 </g>
 <g stroke="#245880" stroke-width="3" fill="none" marker-end="url(#detail-speculative-decoding-proposal-verification-recovery-and-bonus-paths-spec-arr)">
 <path d="M990 180 V215 H390 V255"/>
@@ -41,5 +41,5 @@
 <path d="M390 360 V420 H137 V180"/>
 <path d="M770 360 V420 H137 V180"/>
 </g>
-<text x="600" y="465" text-anchor="middle" fill="#52626b">Report proposal cost, accepted prefix, recovery/bonus tokens, target calls, latency, memory, and quality.</text>
+<text x="600" y="465" text-anchor="middle" fill="#52626b">评估时需同时报告提议开销、接受前缀长度、恢复/奖励 Token 数、目标调用次数、延迟、显存与质量。</text>
 </svg>

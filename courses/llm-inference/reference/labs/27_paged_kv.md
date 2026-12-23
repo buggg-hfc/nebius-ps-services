@@ -1,18 +1,18 @@
-# Lab 27: Follow paged-cache allocation, growth, and recycling
+# Lab 27: 追踪分页缓存的分配、增长与回收生命周期
 
-Paged KV storage gives each request a logical block table that points to physical cache pages. This lab implements that ownership lifecycle in a deterministic Python model, including failed growth and page reuse.
+分页 KV 存储为每个请求维护一张逻辑块表，将逻辑位置映射至物理缓存页。本实验通过确定性 Python 模型完整实现该所有权生命周期，涵盖增长失败回滚与物理页回收复用。
 
 ## Diagram
 
-![Paged KV blocks before release and after reuse](../diagrams/paged-kv-blocks-before-release-and-after-reuse.svg)
+![分页 KV 块在释放前与复用后的映射变化](../diagrams/paged-kv-blocks-before-release-and-after-reuse.svg)
 
 ## Run
 
 ```bash
-# Normal execution
+# 常规执行
 sbatch slurm/27_paged_kv.sbatch --workload small --block-tokens 16 --total-blocks 4
 
-# Optional profiling
+# 可选性能剖析
 sbatch slurm/27_paged_kv.sbatch --workload small --block-tokens 16 --total-blocks 4 --profiler all
 ```
 
@@ -23,4 +23,4 @@ sacct -j <JOB_ID> --format=JobID,State,ExitCode
 cat results/27_paged_kv/jobs/<JOB_ID>/result.json
 ```
 
-Correct paging requires lifecycle invariants as well as capacity math.
+正确的分页管理既需要精准的容量计算，也必须严格满足所有权生命周期不变量。

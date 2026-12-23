@@ -1,72 +1,40 @@
-# Diagnostic tooling reference
+# 诊断工具参考指南
 
-The [Lab Guide](../../lab-guide.html#lab-preparation) owns software preparation and the private Grafana handoff. Its separate “Browsing Grafana and Nsight Profilers” section explains how to qualify Systems and Compute captures on allocated GPUs. Use the same qualified versions throughout the courses. Soperator supplies the existing DCGM collectors, VMAgent, and local VictoriaMetrics database; do not deploy another collector or database for these exercises.
+[共享实验指南](../../lab-guide.html#lab-preparation)统一负责软件环境准备与私有 Grafana 接入交接；其独立的“浏览 Grafana 与 Nsight 性能剖析器”章节详细说明了如何在已分配 GPU 上验收 Nsight Systems 与 Nsight Compute 的采集能力。整个学习过程请坚持使用同一套经验证的工具版本。Soperator 已内置现成的 DCGM 采集器、VMAgent 与本地 VictoriaMetrics 数据库，切勿为完成本课程练习重复部署新的采集器或时序数据库。
 
-PyTorch Profiler remains useful for operator dispatch in the advanced labs. Use the explicit external-only branch when collecting a separate Nsight trace, so two CUDA profilers do not compete for the same process. Profiling, sanitizers, and telemetry answer different questions; confirm an optimization with repeated unprofiled runs and the lab's correctness contract.
+在进阶实验中，PyTorch Profiler 依然非常适合做框架算子分发归因；但在单独收集 Nsight 时间线时，务必走显式的纯外部剖析（external-only）分支，防止两个 CUDA 剖析器在同一进程内互相争抢接口。性能剖析、内存/竞态检查器（Sanitizer）与持续遥测分别回答不同维度的工程问题；任何优化收益最终都必须依靠多次独立的未剖析运行以及对应实验的正确性契约加以确认。
 
-## What each tool can prove
+## 各工具能证明什么与不能单独证明什么
 
-| Tool | Appropriate evidence | What it cannot prove alone |
+| 诊断工具 | 适用证据范围 | 无法单独证明的结论 |
 | --- | --- | --- |
-| `nvidia-smi` | Device visibility, allocation, memory use, clocks, power, temperature, coarse activity | Kernel efficiency or a source-level bottleneck |
-| DCGM | Health and interval activity across GPUs, nodes, ranks, and time | Which operator, kernel, or instruction caused the interval |
-| DCGM Exporter | A protected, time-series view of selected DCGM fields for dashboards and alerts | A kernel root cause, even when an interval correlates with a slowdown |
-| PyTorch Profiler | Operator CPU/CUDA time, call count, shapes, copies, allocations, and framework-to-kernel mapping | Whole-system scheduling outside its collection scope |
-| NVTX | Semantic phase labels such as `forward`, `backward`, `prefill`, or `profile_region` | Any performance metric by itself |
-| Nsight Systems | CPU gaps, CUDA APIs, kernels, copies, synchronization, NCCL, rank imbalance, and overlap | Arithmetic intensity or detailed kernel pipeline limits |
-| Nsight Compute | One selected kernel's roofline position, throughput, memory traffic, scheduler, stalls, and occupancy | End-to-end latency or throughput by itself |
-| `nvbandwidth` | Bandwidth or latency for a declared host/device or device/device copy path, size, direction, and concurrency | NCCL collective performance or application throughput |
-| NCCL Tests | Correctness and algorithm/bus-bandwidth curves for a named collective and message-size sweep | Framework scheduling, overlap, useful model progress, or an application speedup |
-| vLLM Bench | Startup, latency, throughput, or online-serving behavior for one versioned vLLM engine workload | A cross-engine standard or a kernel-level explanation |
-| AIPerf | Request distribution, TTFT, ITL, end-to-end latency, request rate, and token throughput | Kernel root cause without server and profiler evidence |
-| MLPerf | A comparable full-system result only when the official rules, scenario, dataset, quality target, audit, and checker are followed | That an informal course experiment is an MLPerf result |
+| `nvidia-smi` | 设备可见性、分配归属、显存占用、时钟频率、功耗、温度与粗粒度活跃度 | 底层算子计算效率或源码级性能瓶颈 |
+| DCGM | 跨 GPU、节点、Rank 与时间窗口的设备健康度与区间活动指标 | 造成某段区间变慢的具体框架算子、Kernel 或指令 |
+| DCGM Exporter | 面向监控大盘与告警的受保护 DCGM 字段时序视图 | 算子级根因（即便某项区间指标与变慢时段高度相关） |
+| PyTorch Profiler | 框架算子的 CPU/CUDA 耗时、调用次数、张量形状、数据拷贝、显存分配与框架到算子的映射关系 | 超出其采集作用域之外的全系统调度行为 |
+| NVTX | 诸如 `forward`、`backward`、`prefill` 或 `profile_region` 等语义阶段标签 | 任何独立的性能度量指标 |
+| Nsight Systems | CPU 空白间隙、CUDA API、Kernel、内存拷贝、同步等待、NCCL 通信、Rank 偏斜与执行重叠 | 单个算子的算术强度或精细硬件流水线瓶颈 |
+| Nsight Compute | 单个选定算子的 Roofline 坐标、实测吞吐、访存流量、调度器、停顿原因与占用率 | 端到端应用延迟或整体系统吞吐 |
+| `nvbandwidth` | 指定主机/设备或设备/设备拷贝路径、数据量、传输方向与并发模式下的带宽或延迟 | NCCL 集合通信性能或真实应用吞吐 |
+| NCCL Tests | 指定集合原语及消息尺寸扫描曲线下的结果正确性、算法带宽与总线带宽 | 框架调度逻辑、计算通信重叠、有效模型训练进度或应用端到端提速 |
+| vLLM Bench | 特定版本 vLLM 推理引擎工作负载的启动、延迟、吞吐或在线服务表现 | 跨推理引擎的通用标准或底层算子级归因 |
+| AIPerf | 服务请求延迟分布、TTFT、ITL、端到端延迟、请求速率与 Token 吞吐 | 脱离服务端与剖析器证据的算子级根因 |
+| MLPerf | 仅当严格遵循官方规则、场景、数据集、质量达标线、审计与校验程序时，方可构成可横向对标的全系统成绩 | 任何非正式课程实验等同于 MLPerf 官方成绩 |
 
-For NCCL Tests, select the operation from the training or serving design rather
-than running only all-reduce by habit. DDP commonly motivates an all-reduce;
-FSDP-style sharding uses all-gather and reduce-scatter; tensor-parallel layouts
-may use all-reduce, all-gather, or reduce-scatter; expert routing motivates
-all-to-all. Sweep realistic message sizes and report both algorithm bandwidth
-and bus bandwidth with the exact operation, rank count, topology, and build.
-Then profile the real PyTorch workload, because a good synthetic curve does not
-prove that the framework overlaps the same collective with useful compute.
+运行 NCCL Tests 时，请依据实际训练或推理并行架构选择集合原语，而不要习惯性地只跑 All-Reduce：DDP 对应 All-Reduce；FSDP 类分片策略主要依赖 All-Gather 与 Reduce-Scatter；张量并行（Tensor Parallel）可能涉及 All-Reduce、All-Gather 或 Reduce-Scatter；专家路由（MoE）则重点考察 All-to-All。扫描贴近真实业务的代表性消息尺寸，并在报告中同时列出算法带宽与总线带宽，附带精确的集合类型、Rank 数、网络拓扑与二进制构建标识。随后仍须剖析真实 PyTorch 工作负载——漂亮的合成通信曲线并不能证明框架能够将该集合通信与有效计算顺利重叠。
 
-Use `nvbandwidth` before NCCL Tests when the question is the underlying copy
-path itself. Use NCCL Tests when the question is a collective. Use the PyTorch
-or serving workload when the question is application behavior. Use an
-engine-native client such as `vllm bench` for a focused vLLM study, an endpoint
-load client for service-level latency and throughput, and MLPerf only when the
-formal benchmark contract is actually being reproduced.
+遵循逐层聚焦的工具选用顺序：当疑问直指底层拷贝路径本身时，先用 `nvbandwidth`；当疑问在于集合通信原语时，改用 NCCL Tests；当疑问关乎真实端到端行为时，直接测量 PyTorch 或推理服务工作负载；开展聚焦 vLLM 引擎的专项研究时选用 `vllm bench` 等引擎原生客户端，观测服务级请求分布选用端点压测客户端，而仅当确实严格复现正式基准契约时才引用 MLPerf。
 
-## Permissions and profiler coordination
+## 权限核查与剖析器协同
 
-Inside an allocated worker, `nsys status -e` reports capture prerequisites and
-`ncu --list-sets` lists the installed collection sets. These are diagnostic
-checks. Software preparation does not run captures; execute the Lab Guide's
-profiling canaries and inspect their reports to establish capture readiness for
-the selected runtime.
+在已分配的计算节点上，`nsys status -e` 可报告 Nsight Systems 采集前置条件，`ncu --list-sets` 可列出已安装的 Nsight Compute 指标集合。它们都属于诊断性自检。软件准备脚本本身不会实际跑剖析抓包；请运行《共享实验指南》中的剖析金丝雀验证并检查生成报告，以正式确立所选运行时的采集就绪状态。
 
-An `ERR_NVGPUCTRPERM`-style error is a recorded permission blocker. Escalate it
-to the cluster owner; do not weaken host security. DCGM profiling fields and
-developer profilers can compete for the same counters. DCGM pause and resume
-are host-engine-wide operations, so only the site owner should coordinate them.
-Profile one short, representative workload and preserve an unprofiled timing
-run because profiling overhead invalidates acceptance timing.
+遇到 `ERR_NVGPUCTRPERM` 类型的报错属于明确的权限阻塞，请如实记录并反馈集群管理员，切勿试图降低主机安全配置。需要注意，DCGM 的 Profiling 字段与开发者性能剖析器可能会竞争同一套底层硬件计数器；而 DCGM 的暂停与恢复操作作用于整台主机引擎，因此只能由集群站点管理员统筹协调。采集剖析数据时，务必选择一段精简且具代表性的短窗口，并始终额外保留一份未剖析的纯净计时结果，因为剖析插桩开销会使验收计时失真。
 
-## Evidence privacy
+## 证据隐私保护
 
-Profiler reports, exporter series, benchmark reports, and telemetry can contain host paths, command lines, device
-identifiers, model metadata, or request content. Treat every raw artifact as
-private even when the lab uses synthetic data. Follow
-[evidence-security.md](evidence-security.md) before sharing any result.
+性能剖析报告、Exporter 时序指标、基准测试报表与遥测记录中均可能包含主机路径、命令行参数、设备标识符、模型元数据或请求内容。即使实验使用的是合成数据，也应将全部原始产物视为私有敏感文件；在对外分享任何结果之前，请严格遵循[证据安全与脱敏分享](evidence-security.md)。
 
-## Apply the networking tools in lesson order
+## 按课程顺序运用网络诊断工具
 
-The advanced communication course owns the bounded networking experiments:
-Lab 01 checks topology, Lab 09 measures the NCCL message-size curve and Lab 10
-runs NCCL Tests. First map topology and selected transport, then read the message-size
-curve, then change one job-local setting in a new process. Advanced Labs 12 and 13 own the
-follow-up application scaling and overlap checks. NCCL Tests uses its own
-MPI-enabled binary and launcher; the PyTorch labs use torchrun. The two runtimes
-must record their loaded NCCL versions independently. Optional upstream tuning
-reports and per-iteration columns are diagnostic extensions, not the standard
-table accepted by the course parser.
+受控的多卡网络实验统一归属于[《高级通信实验》](../../advanced-gpu-communication/index.html)：Lab 01 核验互联拓扑，Lab 09 测绘双节点 NCCL 消息尺寸曲线，Lab 10 运行并解读 NCCL Tests。请严格遵循“先摸清拓扑与实际选中传输层 → 再通读完整消息尺寸曲线 → 最后在全新进程中调整单一作业级参数”的顺序推进；随后的应用级扩展与重叠验证则由进阶实验 Lab 12 与 Lab 13 承担。请注意，NCCL Tests 使用独立的 MPI 可执行文件与启动器，而 PyTorch 实验使用 `torchrun`，两套运行时必须分别独立记录各自加载的 NCCL 版本号。上游工具可选的调优报告与逐迭代输出列仅作拓展诊断参考，不属于课程稳定解析器接受的标准表格格式。

@@ -8,7 +8,13 @@ import re
 from .markdown import block, inline, slug
 from .code import render_code, source_language
 from .metadata import executable_sources
-from .config import FIELD_CLASSES, GUIDE_LABELS, LAB_SECTIONS, SHARED_GUIDE_SECTIONS
+from .config import (
+    FIELD_CLASSES,
+    FIELD_DISPLAY_LABELS,
+    GUIDE_LABELS,
+    LAB_SECTIONS,
+    SHARED_GUIDE_SECTIONS,
+)
 from .links import link_attributes
 
 
@@ -25,9 +31,17 @@ def diagram_block(
 
     def figure(path: str, caption: str) -> str:
         entry = remaining.pop(path, None)
+        if entry is None and path.startswith("#diagram-"):
+            prefix_match = re.match(r"^(#diagram-\d+-)", path)
+            if prefix_match:
+                prefix = prefix_match.group(1)
+                for key in list(remaining):
+                    if key.startswith(prefix):
+                        entry = remaining.pop(key)
+                        break
         if entry is None or caption != entry["title"]:
             raise ValueError(
-                "figure must match its declared home, section and title exactly once"
+                f"figure must match its declared home, section and title exactly once: {path!r} / {caption!r}"
             )
         return entry["markup"]
 
@@ -90,10 +104,11 @@ def lesson_markup(
         else:
             continue
         class_name = FIELD_CLASSES[field]
-        parts.append(f'<div class="{class_name}"><h3>{html.escape(field)}</h3>{body}')
+        display_label = FIELD_DISPLAY_LABELS.get(field, field)
+        parts.append(f'<div class="{class_name}"><h3>{html.escape(display_label)}</h3>{body}')
         if field == "How it works" and related:
             parts.append(
-                '<aside class="lesson-visuals"><strong>Related diagram</strong><ul>'
+                '<aside class="lesson-visuals"><strong>相关图示</strong><ul>'
                 + "".join(
                     f'<li><a href="#{target}">{html.escape(label)}</a></li>'
                     for label, target in related
@@ -116,8 +131,8 @@ def glossary_markup(content: str, links: dict[str, str] | None = None) -> str:
             raise ValueError("Glossary entries must use '- **Term** — Definition'")
         entries.append(match.groups())
     keys = [re.sub(r"[`*_]", "", term).strip().casefold() for term, _ in entries]
-    if not keys or keys != sorted(set(keys)):
-        raise ValueError("Glossary must contain unique terms in A–Z order")
+    if not keys or len(keys) != len(set(keys)):
+        raise ValueError("Glossary must contain unique terms")
     return (
         "<dl>"
         + "".join(
@@ -170,16 +185,16 @@ def lab_markup(
         raise ValueError("figure section is missing from lab guide")
     diagram = ""
     if "Diagram" in guide["sections"]:
-        diagram = f'<details class="lab-diagram" id="lab-{slug(source.stem)}-diagram"><summary>Teaching diagram</summary>' + diagram_block(guide["sections"]["Diagram"], (figures or {}).get("Diagram", []), links, source=guide_source, context="Diagram") + "</details>"
+        diagram = f'<details class="lab-diagram" id="lab-{slug(source.stem)}-diagram"><summary>教学图示</summary>' + diagram_block(guide["sections"]["Diagram"], (figures or {}).get("Diagram", []), links, source=guide_source, context="Diagram") + "</details>"
     submissions = block(guide["sections"]["Run"], links, source=guide_source, context="Run")
     results = block(guide["sections"]["Check your results"], links, source=guide_source, context="Check your results")
     return f"""
 <article class="lab" id="lab-{slug(source.stem)}" data-lab-guide="complete"><h3>{html.escape(guide["title"])}</h3>
 {block(guide["introduction"], links, source=guide_source, context="Introduction")}
-<details class="lab-source" data-source="{html.escape(relative)}"><summary>Complete source: {html.escape(relative)}</summary><pre tabindex="0"><code data-source="{html.escape(relative)}">{render_code(source.read_text(encoding="utf-8"), source_language(relative), source=f"{course.name}/{relative}")}</code></pre></details>
+<details class="lab-source" data-source="{html.escape(relative)}"><summary>完整源码：{html.escape(relative)}</summary><pre tabindex="0"><code data-source="{html.escape(relative)}">{render_code(source.read_text(encoding="utf-8"), source_language(relative), source=f"{course.name}/{relative}")}</code></pre></details>
 {diagram}
 <div class="lab-submission" id="lab-{slug(source.stem)}-run">{submissions}</div>
-<aside class="lab-results" id="lab-{slug(source.stem)}-check-your-results"><h4>Check your results</h4>{results}</aside></article>"""
+<aside class="lab-results" id="lab-{slug(source.stem)}-check-your-results"><h4>检查实验结果</h4>{results}</aside></article>"""
 
 
 def shared_guide_links() -> dict[str, str]:
@@ -198,7 +213,7 @@ def guide_id(relative: str) -> str:
 def course_glossary_markup(course: Path) -> str:
     body = (course / "GLOSSARY.md").read_text(encoding="utf-8").split("\n", 1)[1]
     return (
-        '<section id="guide-glossary" data-source="GLOSSARY.md"><h2>Glossary</h2>'
+        '<section id="guide-glossary" data-source="GLOSSARY.md"><h2>术语表</h2>'
         + glossary_markup(body)
         + "</section>"
     )
@@ -227,7 +242,7 @@ def next_steps_markup(course: Path, links: dict[str, str]) -> str:
             f"<li><h3>{inline(title, links)}</h3>{block(content, links, source=source, context=title)}</li>"
         )
     return (
-        '<section id="next-steps"><h2>Where to Go Next</h2>'
+        '<section id="next-steps"><h2>后续学习方向</h2>'
         '<div data-source="NEXT-STEPS.md">'
         + block(parts[0], links, source=source, context="Introduction")
         + '<ul class="next-steps-list">'

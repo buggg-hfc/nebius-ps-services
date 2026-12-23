@@ -1,44 +1,35 @@
-# Training benchmark record
+# 训练基准对比记录
 
-Record stage, model/revision, tokenizer, dataset or synthetic-data contract,
-global tokens/update, microbatch and accumulation, shapes, dtypes, precision
-recipe, parallel placement, checkpoint boundary, software/H100 environment,
-loss/gradient/update checks, step-time samples, tokens/s, phase memory,
-communication, MFU formula, profiler evidence, and keep/reject decision.
+完整记录训练阶段、模型及锁定版本、分词器、数据集或合成数据契约、每次更新的全局有效 Token 数、微批次与梯度累积步数、张量形状、数据类型、混合精度配方、并行放置布局、检查点边界、软件与 H100 环境、损失/梯度/更新检验结果、单步耗时样本、tokens/s、分阶段显存峰值、通信证据、MFU 计算公式、性能剖析证据以及保留/拒绝决策。
 
-Raw data, checkpoints, logs, prompts, and scheduler details remain private.
+原始数据、检查点、日志、提示词及调度器细节须严格私有留存。
 
-## Comparison worksheet
+## 对比工作表
 
-Copy this worksheet into the private experiment record before changing one
-factor. Fill both columns for equivalent work; mark unavailable evidence
-explicitly. Retain raw artifacts privately and publish only separately reviewed
-aggregates following [evidence-security.md](evidence-security.md).
+在变更单一因果因子之前，先将下表复制到你的私有实验记录中。在严格保持工作量等价的前提下填写两列；任何暂不可用的证据都须显式标注。原始产物须保留在私有存储内，仅可按照[证据安全规范](evidence-security.md)发布经过独立审核的脱敏汇总。
 
-| Field | Baseline | Candidate / observation |
+| 记录字段 | 基线（Baseline） | 候选方案 / 实测观察 |
 | --- | --- | --- |
-| Date and random course run ID (keep artifact location private) | To record | To record |
-| Lab, source/commit identity, exact arguments, single change | To record | To record |
-| H100 SKU, node/rank count, MIG state, topology class (no asset IDs) | To record | To record |
-| Approved environment lock or immutable image; driver/CUDA/framework/NCCL/Slurm versions | To record | To record |
-| Input shapes, layouts, dtype, seeds, batch/workload semantics | To record | To record |
-| Primary metric, timer, included operations, completion condition, correctness/quality tolerances | To record | To record |
-| Warm-up, measured iterations, three independent trial IDs and order | To record | To record |
-| Correctness result and maximum error; missing/non-finite data | To record | To record |
-| Raw timing distribution, minimum, median, p90/p95 and dispersion | To record | To record |
-| Baseline allocated memory, peak allocated/reserved memory, incremental peak | To record | To record |
-| Sanitized profiler observation, selected range/kernel, tool version | To record | To record |
-| Supporting observation and disconfirming control | To record | To record |
-| Decision: keep, reject, or investigate; limitation and next experiment | To record | To record |
-| Training stage, model/tokenizer immutable revisions, dataset/license or synthetic contract | To record | To record |
-| Global valid tokens/update, microbatch, accumulation, sequence distribution | To record | To record |
-| Loss, every parameter gradient and full update checks; checkpoint/resume boundary | To record | To record |
-| Weights, gradients, optimizer, activations, communication and phase-specific peaks | To record | To record |
-| Step time, valid tokens/s, MFU formula/peak denominator and HFU distinction | To record | To record |
-| Lab 31 input requires-grad, two-GEMM 4TH² numerator, excluded elementwise work, dense BF16 peak source, matmul-only utilization (not full-model MFU) | To record | To record |
-| Precision/FP8 recipe, parallel placement, slowest-rank and communication evidence | To record | To record |
-| Lab 33 cap/hook, actual startup/measured buckets, slowest-rank step samples, reference/trajectory errors and pending convergence gate | To record | To record |
+| 日期与随机课程运行 ID（产物路径保持私有） | 待记录 | 待记录 |
+| 实验编号、源码/提交标识、完整参数与单一改动说明 | 待记录 | 待记录 |
+| H100 规格型号、节点/Rank 数量、MIG 状态、拓扑类别（不含资产 ID） | 待记录 | 待记录 |
+| 经批准的环境锁文件或不可变镜像；驱动/CUDA/框架/NCCL/Slurm 版本 | 待记录 | 待记录 |
+| 输入形状、内存布局、数据类型、随机种子、批次与工作负载语义 | 待记录 | 待记录 |
+| 主指标、计时器、覆盖操作、完成判定条件、正确性/质量容忍度 | 待记录 | 待记录 |
+| 预热次数、测量迭代次数、三次独立试验 ID 与交替顺序 | 待记录 | 待记录 |
+| 正确性检验结果与最大误差；缺失或非有限数据检查 | 待记录 | 待记录 |
+| 原始耗时分布、最小值、中位数、P90/P95 及离散程度 | 待记录 | 待记录 |
+| 基线已分配显存、峰值已分配/已预留显存、增量峰值显存 | 待记录 | 待记录 |
+| 脱敏剖析观察摘要、选定区间/核函数名称、剖析工具版本 | 待记录 | 待记录 |
+| 佐证观察项与证伪对照组结果 | 待记录 | 待记录 |
+| 决策结论：保留、拒绝或继续排查；局限性与下一步实验 | 待记录 | 待记录 |
+| 训练阶段、模型/分词器不可变版本、数据集许可或合成数据契约 | 待记录 | 待记录 |
+| 每次更新的全局有效 Token 数、微批次大小、累积步数与序列长度分布 | 待记录 | 待记录 |
+| 损失、全部参数梯度与完整参数更新检验；检查点/恢复边界 | 待记录 | 待记录 |
+| 权重、梯度、优化器状态、激活值、通信缓冲区及分阶段显存峰值 | 待记录 | 待记录 |
+| 单步耗时、有效 tokens/s、MFU 公式/峰值算力分母及与 HFU 的区分 | 待记录 | 待记录 |
+| Lab 31 输入梯度需求标志、双 GEMM `4TH²` 分子、排除的逐元素计算、稠密 BF16 峰值来源、仅矩阵乘利用率（非完整大模型 MFU） | 待记录 | 待记录 |
+| 精度/FP8 配方、并行放置布局、最慢 Rank 耗时与通信证据 | 待记录 | 待记录 |
+| Lab 33 桶容量上限/通信钩子、实际启动/实测梯度桶分布、最慢 Rank 耗时样本、参考/轨迹误差与待验证收敛门禁 | 待记录 | 待记录 |
 
-A faster result is accepted only when its declared correctness, workload,
-timed operations, and environment constraints all hold. Record rejected
-hypotheses and slower candidates; they are useful evidence for the next choice.
+只有当声明的正确性、工作负载、计时操作范围与环境约束全部成立时，更快的结果才可被采纳。请如实记录被证伪的假设与变慢的候选方案，它们同样是下一次决策的宝贵证据。

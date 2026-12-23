@@ -22,32 +22,32 @@ COURSES = (
 # Reading resources include the shared guide, which is not a course package.
 CATALOG_GROUPS = (
     (
-        "Getting started",
-        "Learn the cluster, then prepare for practice",
+        "入门起步",
+        "先认识集群与调度，再完成实验环境准备",
         "foundations",
         ("soperator", "lab-guide"),
     ),
     (
-        "GPU foundations",
-        "Take these in order",
+        "GPU 基础进阶",
+        "建议按顺序依次学习",
         "foundations",
         ("gpu-performance-tools", "pytorch-gpu-performance-engineering", "gpu-fundamentals", "gpu-optimizations"),
     ),
     (
-        "Specializations",
-        "Choose your direction",
+        "专题方向",
+        "按你的目标方向自由选择",
         "specializations",
         ("llm-training", "llm-inference", "custom-cuda-kernels"),
     ),
     (
-        "Advanced communication labs",
-        "Two eight-H100 workers with InfiniBand",
+        "高级通信实验",
+        "双节点 × 八卡 H100 + InfiniBand 互联",
         "",
         ("advanced-gpu-communication",),
     ),
 )
 CATALOG_ENTRIES = tuple(name for _, _, _, names in CATALOG_GROUPS for name in names)
-GUIDE_TITLE = "Lab Guide"
+GUIDE_TITLE = "实验指南（Lab Guide）"
 
 
 def catalog_destination(name: str) -> str:
@@ -56,7 +56,7 @@ def catalog_destination(name: str) -> str:
     return "lab-guide.html" if name == "lab-guide" else f"{name}/index.html"
 
 
-TEXT_TITLE = "Soperator: A Nebius Slurm cluster running on Kubernetes"
+TEXT_TITLE = "Soperator：运行在 Kubernetes 上的 Nebius Slurm 集群"
 
 
 TEXT_FIELDS = (
@@ -72,96 +72,96 @@ LICENSE_PATH = ROOT.parent / "LICENSE"
 
 CATALOG_COPY = {
     "pytorch-gpu-performance-engineering": (
-        "Read the tensor work",
-        "A visual PyTorch foundation with small commented examples: shapes, operations, memory and GPU execution before the practical courses.",
-        ("Follow shapes, dtypes and devices", "Distinguish views, copies and reductions", "Recognize transfers and completion boundaries"),
-        ("PyTorch", "Visual examples", "Lessons only · No labs"),
+        "读懂张量计算背后的执行过程",
+        "一门配合图示与精简注释示例的 PyTorch 基础阅读课：在进入实操课程前，系统建立形状、算子、显存与 GPU 执行的心智模型。",
+        ("追踪张量形状、数据类型与所在设备", "区分零拷贝视图、显存拷贝与归约操作", "识别主机-设备传输与异步完成边界"),
+        ("PyTorch", "图示示例", "纯阅读课 · 无需实验集群"),
     ),
     "gpu-performance-tools": (
-        "Understand the evidence",
-        "A concise reference for native Slurm jobs, NVIDIA Nsight, PyTorch profiler and Grafana metrics.",
-        ("Read profiler commands and flags", "Distinguish timelines, counters and operator summaries", "Follow metrics from collection to dashboard queries"),
-        ("Nsight", "PyTorch", "Reference · No labs"),
+        "读懂性能剖析证据",
+        "面向原生 Slurm 作业、NVIDIA Nsight、PyTorch Profiler 与 Grafana 指标监控的精炼工具参考手册。",
+        ("读懂 Profiler 命令与关键参数标志", "区分时间线、硬件计数器与算子汇总视图", "追踪指标从采集到 Grafana 查询的完整链路"),
+        ("Nsight", "PyTorch", "工具参考 · 无实验"),
     ),
     "lab-guide": (
-        "Prepare once, then run the labs",
-        "Set up the shared lab environment, run course experiments, and inspect measurements and profiles in Grafana and NVIDIA Nsight.",
+        "一次准备，运行全套实验",
+        "搭建共享实验环境、提交并运行各门课程的实操实验，并在 Grafana 与 NVIDIA Nsight 中检视测量结果与剖析报告。",
         (
-            "Prepare the cluster and course runtimes",
-            "Submit labs and find their results",
-            "Browse dashboards and profiler reports",
+            "准备集群环境与各课程运行时依赖",
+            "提交实验作业并精准定位输出产物",
+            "浏览 Grafana 仪表盘与 Nsight 报告",
         ),
-        ("Shared setup", "Lab execution", "Results"),
+        ("共享准备", "实验运行", "结果分析"),
     ),
     "advanced-gpu-communication": (
-        "Follow the bytes between GPUs",
-        "A laboratory course for sixteen H100 GPUs. Diagnose communication, tune training throughput and investigate distributed serving latency.",
+        "追踪多卡与跨机之间的每一个字节",
+        "面向 16 张 H100 GPU 的高阶实操实验集：诊断互联通信、调优分布式训练吞吐，并剖析分布式推理服务延迟。",
         (
-            "Measure NVLink and InfiniBand paths",
-            "Overlap training communication",
-            "Tune Dynamo routing and KV transfers",
+            "实测 NVLink 与 InfiniBand 通信路径",
+            "实现分布式训练的计算与通信重叠",
+            "调优 Dynamo 路由策略与 KV Cache 传输",
         ),
-        ("16 H100 GPUs", "InfiniBand", "Labs only"),
+        ("16 张 H100", "InfiniBand", "纯实验集"),
     ),
     "soperator": (
-        "Understand the cluster behind your jobs",
-        "A concise text-only introduction to Slurm and Soperator. Follow resource requests through scheduling, execution and job investigation.",
+        "理解驱动作业运行的集群架构",
+        "精炼的 Slurm 与 Soperator 纯文字入门课：从提交资源申请出发，贯通调度机制、作业执行与日志排障全流程。",
         (
-            "Explain Slurm and Kubernetes responsibilities",
-            "Read batch and interactive job commands",
-            "Interpret resource requests, status and logs",
+            "厘清 Slurm 与 Kubernetes 各自的职责边界",
+            "掌握批处理与交互式作业提交命令",
+            "准确解读资源申请、队列状态与日志输出",
         ),
-        ("Slurm", "Kubernetes", "Text only · No labs"),
+        ("Slurm", "Kubernetes", "纯阅读课 · 无实验"),
     ),
     "gpu-fundamentals": (
-        "Understand the machine",
-        "Build a working mental model of GPU execution before you begin optimizing. Connect what your code does to the hardware that runs it.",
+        "深入理解 GPU 硬件机器模型",
+        "在动手优化之前先建立扎实的 GPU 执行心智模型，将上层代码行为与底层硬件微架构精准对应起来。",
         (
-            "Explain threads, warps and scheduling",
-            "Reason about memory and precision",
-            "Read topology and health evidence",
+            "阐明线程、线程束（Warp）与硬件调度机制",
+            "系统推理显存层级、合并访存与数值精度",
+            "解读多卡拓扑结构与硬件健康度遥测证据",
         ),
-        ("Execution", "Memory", "Precision"),
+        ("执行模型", "显存层级", "数值精度"),
     ),
     "gpu-optimizations": (
-        "Turn measurements into decisions",
-        "Learn a repeatable approach to improving PyTorch workloads: establish a baseline, find the limiter, make one change and measure again.",
+        "将性能测量转化为精准优化决策",
+        "掌握可复现的 PyTorch 性能调优方法论：建立基线、定位真瓶颈、每次只做单一改动并再次实测验证。",
         (
-            "Asynchronous performance measurement",
-            "Use profiler evidence to find bottlenecks",
-            "Evaluate changes with equivalent work",
+            "掌握 GPU 异步执行的正确计时方法",
+            "依据 Profiler 证据精准定位核心瓶颈",
+            "在等价计算量下客观评估每次优化的收益",
         ),
-        ("PyTorch", "Profiling", "Data movement"),
+        ("PyTorch", "性能剖析", "数据搬运"),
     ),
     "llm-training": (
-        "Understand how models learn",
-        "Connect the learning objective to the systems that make training possible. Explore correctness, memory, precision and distributed execution.",
+        "理解大语言模型的训练系统全景",
+        "将模型的学习目标与支撑大规模训练的底层系统紧密相连，深入探索数值正确性、显存管理、低精度与分布式并行执行。",
         (
-            "Preserve the intended learning objective",
-            "Manage training memory and precision",
-            "Investigate communication and recovery",
+            "在工程优化中严格保持目标学习语义等价",
+            "系统管理训练显存开销与低精度数值稳定性",
+            "剖析分布式通信瓶颈与故障检查点恢复",
         ),
-        ("Gradients", "Distributed training", "Recovery"),
+        ("梯度计算", "分布式训练", "容错恢复"),
     ),
     "llm-inference": (
-        "Follow a request from prompt to tokens",
-        "Understand how language models generate responses, then explore the trade-offs between serving capacity, latency, throughput and quality.",
+        "追踪一条请求从提示词到生成 Token 的全过程",
+        "深入理解大语言模型的自回归生成机制，系统权衡服务容量、首字/字间延迟、吞吐量与输出质量。",
         (
-            "Explain prefill, decode and KV caches",
-            "Measure latency and throughput",
-            "Evaluate batching and serving behavior",
+            "讲透 Prefill、Decode 与 KV Cache 的核心机制",
+            "准确测量推理延迟（TTFT/TPOT）与吞吐指标",
+            "评估动态批处理与在线推理服务调度行为",
         ),
-        ("Serving", "KV cache", "Latency"),
+        ("推理服务", "KV Cache", "延迟与吞吐"),
     ),
     "custom-cuda-kernels": (
-        "Make the hardware your programming model",
-        "Learn when a custom kernel is warranted, then build, validate and profile CUDA C++ kernels against a clear correctness and performance baseline.",
+        "以硬件为编程模型手写 CUDA 算子",
+        "学会判断何时值得编写自定义算子，并围绕清晰的正确性与性能基线完成 CUDA C++ 核函数的构建、验证与剖析。",
         (
-            "Map computations to GPU execution",
-            "Build and validate CUDA kernels",
-            "Compare custom code with library baselines",
+            "将数学计算精准映射到 GPU 线程与片上存储",
+            "从零构建并严格校验 CUDA C++ 自定义核函数",
+            "与成熟算子库基线进行客观的性能对比",
         ),
-        ("CUDA C++", "Kernel design", "Validation"),
+        ("CUDA C++", "核函数设计", "正确性校验"),
     ),
 }
 
@@ -181,13 +181,13 @@ SUPPORTING_GUIDES = {"gpu-optimizations": ("reference/tooling-setup.md",)}
 
 
 GUIDE_LABELS = {
-    "README.md": "Getting started",
-    "VERSIONS.md": "Versions and environment",
-    "reference/cluster-smoke-test.md": "Readiness checks",
-    "reference/lab-mechanisms.md": "Lab mechanisms and evidence",
-    "reference/benchmark-record.md": "Benchmark worksheet",
-    "reference/evidence-security.md": "Evidence and privacy",
-    "reference/tooling-setup.md": "Diagnostic tooling reference",
+    "README.md": "快速开始",
+    "VERSIONS.md": "版本与运行环境",
+    "reference/cluster-smoke-test.md": "集群就绪检查",
+    "reference/lab-mechanisms.md": "实验机制与结果证据",
+    "reference/benchmark-record.md": "基准测试记录表",
+    "reference/evidence-security.md": "实验证据与隐私安全",
+    "reference/tooling-setup.md": "诊断工具参考",
 }
 
 
@@ -197,6 +197,15 @@ FIELD_CLASSES = {
     "Practice": "practice-links",
     "Mental model": "mental-model",
     "References": "lesson-references",
+}
+
+
+FIELD_DISPLAY_LABELS = {
+    "Objective": "学习目标",
+    "How it works": "工作原理",
+    "Practice": "动手实践",
+    "Mental model": "心智模型",
+    "References": "参考资料",
 }
 
 
@@ -216,3 +225,11 @@ SHARED_GUIDE_SECTIONS = (
     "How to run the labs",
     "Browsing Grafana and Nsight Profilers",
 )
+
+
+SHARED_GUIDE_DISPLAY_LABELS = {
+    "How to set up the lab": "如何搭建实验环境",
+    "Lab Preparation": "实验准备（Lab Preparation）",
+    "How to run the labs": "如何运行实验",
+    "Browsing Grafana and Nsight Profilers": "使用 Grafana 与 Nsight Profiler 查看结果",
+}

@@ -2,7 +2,7 @@
   "diagrams": [
     {
       "path": "reference/diagrams/end-to-end-gpu-performance-system.svg",
-      "title": "End-to-end GPU performance system",
+      "title": "端到端 GPU 性能系统",
       "lessons": [
         1
       ],
@@ -11,7 +11,7 @@
     },
     {
       "path": "reference/diagrams/five-primary-gpu-performance-bottleneck-classes.svg",
-      "title": "Five primary GPU performance bottleneck classes",
+      "title": "五类核心 GPU 性能瓶颈",
       "lessons": [
         1
       ],
@@ -20,7 +20,7 @@
     },
     {
       "path": "reference/diagrams/tool-scope-from-service-objective-to-selected-kernel.svg",
-      "title": "Tool scope from service objective to selected kernel",
+      "title": "从服务目标到目标算子的工具作用范围",
       "lessons": [
         3
       ],
@@ -29,7 +29,7 @@
     },
     {
       "path": "reference/diagrams/framework-to-kernel-attribution-with-nvtx.svg",
-      "title": "Framework-to-kernel attribution with NVTX",
+      "title": "借助 NVTX 实现从框架到算子的归因",
       "lessons": [
         3
       ],
@@ -38,7 +38,7 @@
     },
     {
       "path": "reference/diagrams/nsight-systems-evidence-for-synchronization-and-launch-fixes.svg",
-      "title": "Nsight Systems evidence for synchronization and launch fixes",
+      "title": "用于定位同步与启动优化的 Nsight Systems 证据",
       "lessons": [
         3,
         2
@@ -48,7 +48,7 @@
     },
     {
       "path": "reference/diagrams/reading-arithmetic-intensity-and-achieved-tflop-per-second-on-a-roofline.svg",
-      "title": "Reading arithmetic intensity and achieved TFLOP per second on a roofline",
+      "title": "在 Roofline 模型上解读算术强度与实测 TFLOP/s",
       "lessons": [
         3
       ],
@@ -57,7 +57,7 @@
     },
     {
       "path": "reference/diagrams/evidence-driven-optimization-loop.svg",
-      "title": "Evidence-driven optimization loop",
+      "title": "证据驱动的优化闭环",
       "lessons": [
         1,
         13
@@ -67,7 +67,7 @@
     },
     {
       "path": "reference/diagrams/kernel-geometry-residency-and-wave-tails.svg",
-      "title": "Kernel geometry, residency, and wave tails",
+      "title": "算子网格几何、驻留度与波次尾部效应",
       "lessons": [
         10
       ],
@@ -76,7 +76,7 @@
     },
     {
       "path": "reference/diagrams/cuda-allocator-lifetime-and-fragmentation.svg",
-      "title": "CUDA allocator lifetime and fragmentation",
+      "title": "CUDA 分配器生命周期与显存碎片化",
       "lessons": [
         8
       ],
@@ -85,7 +85,7 @@
     },
     {
       "path": "reference/diagrams/fixed-work-one-rank-and-two-rank-critical-paths.svg",
-      "title": "Fixed-work one-rank and two-rank critical paths",
+      "title": "固定工作量下单 Rank 与双 Rank 的关键路径对比",
       "lessons": [
         12
       ],
@@ -94,7 +94,7 @@
     },
     {
       "path": "reference/diagrams/optimization-keep-or-reject-decision.svg",
-      "title": "Optimization keep or reject decision",
+      "title": "优化方案的保留与回退决策",
       "lessons": [
         13
       ],
@@ -103,7 +103,7 @@
     },
     {
       "path": "reference/diagrams/network-evidence-sequence.svg",
-      "title": "Network evidence before application tuning",
+      "title": "应用调优前的网络基准证据顺序",
       "lessons": [
         11
       ],
@@ -112,7 +112,7 @@
     },
     {
       "path": "reference/diagrams/h2d-slot-ownership.svg",
-      "title": "Input slots protect copy and compute",
+      "title": "输入槽位如何保护拷贝与计算",
       "lessons": [
         6
       ],
@@ -121,7 +121,7 @@
     },
     {
       "path": "reference/diagrams/d2h-output-ownership.svg",
-      "title": "Output ownership lasts through consumption",
+      "title": "输出所有权须延续至消费完成",
       "lessons": [
         8
       ],

@@ -1,666 +1,654 @@
-# GPU Performance Optimization
+# GPU 性能优化
 
-GPU Performance Optimization teaches a repeatable way to improve a workload:
-establish equivalent work, measure a trustworthy baseline, identify the limiting
-resource, change one factor and measure again. Learn to connect PyTorch execution,
-GPU timelines and kernel evidence to an end-to-end optimization decision.
+《GPU 性能优化》教授一套可复现的工作负载优化方法：先确立等价工作量，再测量可信基线，识别真正的受限资源，每次仅改变单一因素并重新测量。通过本课程，你将学会把 PyTorch 执行行为、GPU 时间线与算子级硬件证据串联起来，最终做出严谨的端到端优化决策。
 
-Read [GPU Performance Tools](../gpu-performance-tools/index.html) before practical work.
-Complete GPU Fundamentals first, or be ready to explain GPU execution, memory
-and timing. This course owns general PyTorch performance; training checkpointing,
-inference attention and CUDA C++ implementation are developed in their
-specialized courses.
+在开展实操实验前，请先阅读[《GPU 性能工具参考》](../gpu-performance-tools/index.html)。请先完成《GPU 基础》，或确保你已能清晰阐释 GPU 执行机制、显存体系与计时原理。本课程聚焦通用 PyTorch 性能优化；训练激活重计算（Checkpointing）、推理注意力机制以及 CUDA C++ 底层实现将在各自对应的专题课程中展开。
 
-Local experiments use one full H100. Distributed concepts connect to the
-separately qualified fabric experiments in
-[Advanced Labs](../advanced-gpu-communication/index.html).
-Follow [Lab Preparation](../lab-guide.html#lab-preparation) in the shared Lab Guide.
-Its single command prepares the available lab software; check the completion
-summary before practice, then qualify the runtime on the allocated hardware.
+本地实操实验均运行在单张完整 H100 上。分布式概念衔接至[《高级通信实验》](../advanced-gpu-communication/index.html)中单独验收的互联网络实验。请按照共享实验指南中的[实验准备](../lab-guide.html#lab-preparation)完成部署：其单条命令即可准备可用的实验软件；动手练习前请核对完成摘要，随后在已分配硬件上验证运行时环境。
 
-For a tensor-reading refresher, use [PyTorch for GPU Performance Engineering](../pytorch-gpu-performance-engineering/index.html), a concise visual course with commented examples and no labs.
+如需复习张量操作阅读直觉，可查阅[《PyTorch GPU 性能工程基础》](../pytorch-gpu-performance-engineering/index.html)——这是一门简明扼要、配有图示与注释代码且无需实操实验的阅读课程。
 
-## 1. Controlled GPU optimization
+## 1. 受控的 GPU 性能优化
 
 **Objective**
 
-Define equivalent work, accepted outputs, and benchmark identity before tuning.
+在着手调优之前，先明确定义等价工作量、可接受的输出范围以及基准测试标识。
 
 **How it works**
 
-### What GPU optimization means
+### GPU 优化的真正含义
 
-GPU optimization means making an application use less time, memory or energy for a specified amount of correct work. It does not mean making a utilization gauge as high as possible. This course teaches a repeatable way to investigate a slow workload, identify the stage that limits its result, and select a change that addresses that stage. GPU Fundamentals provides the prerequisite definitions of GPUs, tensors, kernels and streams.
+GPU 优化意味着在完成指定规模且结果正确的工作量前提下，让应用程序消耗更少的时间、显存或能耗，而不是一味把某个利用率仪表盘推得越高越好。本课程传授一套可复现的工程排查流程：系统调查运行缓慢的工作负载，识别真正制约最终结果的阶段，并选择直击该阶段的改动。《GPU 基础》已为 GPU、张量（Tensor）、算子（Kernel）与流（Stream）提供了前置定义。
 
-A kernel is a unit of device code launched across GPU threads. A Python operation may invoke one kernel, several kernels, a library routine or compiled generated code. Optimizing that operation could mean executing fewer instructions, reusing data, reducing intermediate allocations, exposing more independent work, or removing unnecessary launches. It can also mean changing the surrounding CPU work so the kernel receives inputs on time.
+Kernel 是在 GPU 线程阵列上启动执行的设备代码单元。一条 Python 操作可能会触发单个 Kernel、多个 Kernel、数值库例程或由编译器生成的机器码。优化该操作既可能意味着减少执行指令数、提高数据复用、削减中间显存分配、暴露更多独立并行度或消除不必要的启动开销，也可能意味着改造周边 CPU 逻辑，让 Kernel 能够按时拿到所需输入数据。
 
-### Why a powerful GPU can still be slow
+### 为何算力强大的 GPU 依然会变慢
 
-A baseline is the reference implementation or run; a candidate contains the change being tested. A control is a comparison designed to isolate a suspected cause. Correctness tolerance is the allowed numerical difference from the reference. The critical path is the chain of dependencies that determines when the result is ready: exposed time still delays completion, whereas overlapped work progresses alongside other work. Amdahl's law bounds the overall benefit by the part of the program left unchanged. A shape lists tensor dimensions, a dtype specifies value representation, and a seed initializes reproducible pseudorandom choices. A text token is a unit produced by a tokenizer, often a word part or punctuation mark; token counts describe equivalent work only when the tokenizer and input are fixed. These are the basic terms used to define an optimization experiment.
+基线（Baseline）指作为对照参考的原始实现或运行记录；候选方案（Candidate）包含正在检验的改动；对照实验（Control）则旨在隔离并验证某一疑似成因。正确性容差（Correctness Tolerance）规定了候选输出相对于参考结果允许存在的数值差异。关键路径（Critical Path）是决定最终结果何时就绪的依赖链：暴露耗时（Exposed Time）会直接推迟完成时刻，而重叠工作（Overlapped Work）则与其他任务并行推进。阿姆达尔定律（Amdahl's Law）以程序中未被改动的比例为上限，界定了整体性能收益的理论天花板。形状（Shape）列出张量各维度大小，数据类型（dtype）指明数值表示格式，随机种子（Seed）用于初始化可复现的伪随机选择。文本 Token 是分词器切分出的基本单元（常见为词干、子词或标点符号）；只有在分词器与输入内容保持固定时，Token 数量才能代表等价工作量。以上便是定义一项优化实验所需的基础术语。
 
-An expensive GPU is useful only while advancing the application's required work. It may be waiting for data, starved by CPU submission, repeating avoidable memory reads, processing inefficient shapes, or waiting for another device. A fast kernel can be followed by a long CPU pause. Conversely, a continuously busy GPU can be doing avoidable work. Optimization is needed when measured latency, throughput or memory use fails the application's target, not simply because a newer technique exists.
+昂贵的 GPU 只有在推进应用程序必需的工作时才真正创造价值。它可能正空等数据送达，被 CPU 提交速度拖垮，反复进行本可避免的显存读写，处理低效的张量形状，或者苦等另一台设备的数据。一个执行飞快的 Kernel 后面完全可能紧跟着漫长的 CPU 停顿；反之，一颗持续满载的 GPU 也可能在大量执行本可省去的冗余工作。启动优化的正当理由，是实测延迟、吞吐或显存占用未达应用目标，而绝不是因为出现了一项更新潮的技术。
 
-CPU operations still matter. Loading files, decompressing records, tokenizing text, creating batches, dispatching operations and processing outputs commonly run on the host. Moving every one of them to the GPU is not the goal. Accelerate, batch or overlap the stage that actually delays completion. First confirm correctness and resource availability; an exhausted input queue and an incorrect output are different problems.
+CPU 侧操作同样举足轻重。文件加载、记录解压、文本分词、批次组装、算子分发以及输出后处理通常都在主机端运行。目标并非把每一项都强行搬到 GPU，而是针对真正拖慢端到端完成时刻的阶段进行加速、批处理或重叠。动手前应先确认结果正确性与资源可用性：输入队列枯竭与输出结果错误属于两类截然不同的问题。
 
-### How an application reaches the GPU
+### 应用程序如何抵达 GPU
 
-Follow one batch through storage or an input source, CPU preparation in host RAM, transfer to device memory, framework dispatch, queued kernel execution, and output consumption. The CPU sends launch commands through the CUDA software stack, while transfer operations move data. A launch does not automatically resend every tensor; already-resident data can be used by successive kernels. The CPU may continue submitting work before the GPU finishes, so a timestamp around a Python call is not necessarily the time to obtain a usable result.
+循着单个批次的完整旅程观察：数据从存储介质或输入源出发，在主机 RAM 中经由 CPU 预处理，拷贝至设备显存，再经框架分发、排队启动 Kernel 执行，直至最终输出被消费。CPU 通过 CUDA 软件栈下发启动命令，传输引擎则负责搬移数据。发起一次算子启动并不会自动重新搬运所有张量；已经驻留在显存中的数据可供后续连续多个 Kernel 直接复用。CPU 往往在 GPU 尚未执行完毕时便继续向下提交任务，因此仅围绕一条 Python 调用打下的时间戳，未必代表获得可用结果所需的真实耗时。
 
-![End-to-end GPU performance system](reference/diagrams/end-to-end-gpu-performance-system.svg)
+![端到端 GPU 性能系统](reference/diagrams/end-to-end-gpu-performance-system.svg)
 
-Investigate in this order: define the desired outcome and correctness limits; reproduce a representative baseline; separate CPU, transfer, device, input and communication time; choose one plausible limiting stage; change one factor; repeat the same work; accept only if the complete result improves within the limits. A timeline is often more useful initially than a detailed kernel counter because it shows which stages are actually exposed on the path to completion.
+请按以下顺序推进排查：首先明确期望达成的性能目标与正确性边界；复现具有代表性的基线；拆分 CPU、传输、设备计算、数据输入与跨卡通信耗时；锁定一个合乎逻辑的受限阶段；每次只改变单一因素；重复执行完全等价的工作量；仅当完整端到端结果在容差范围内确实改善时才接受改动。排查初期，系统时间线通常比细粒度的算子硬件计数器更有价值，因为它能直接呈现哪些阶段真正暴露在通往结果完成的路径上。
 
-![Causal optimization loop](#diagram-1-causal-optimization-loop)
+![因果优化闭环](#diagram-1-causal-optimization-loop)
 
-### How techniques and tools fit the investigation
+### 优化技术与工具如何融入排查流程
 
-Compare the real input pipeline with synthetic host inputs and with inputs already resident on the GPU to investigate input starvation. Compilation translates a program region into an executable implementation; fusion combines operations into fewer kernels; a CUDA Graph is a reusable plan of device operations and their dependencies. These techniques respectively change implementation, remove intermediate work, or reduce repeated submission overhead. Layout describes how tensor indices map to storage; numerical precision describes how finely values are represented. They are introduced here as a map, then defined and practiced in their own lessons. These are hypotheses to test, not switches to enable together. Distributed overlap belongs later, after the local path is understood.
+要排查是否存在输入饥饿（Input Starvation），可将真实输入流水线分别与主机合成输入、以及已常驻 GPU 显存的输入进行对照。编译（Compilation）将一段程序区域翻译为高效可执行实现；融合（Fusion）把多个操作合并为更少的 Kernel；CUDA Graph 则是一份可复用的设备操作与依赖关系执行计划。这三项技术分别用于改变底层实现、消除中间冗余工作、以及压低重复提交开销。布局（Layout）决定张量逻辑索引如何映射到底层存储，数值精度（Numerical Precision）决定数值表达的精细程度。此处先将其作为全局路线图引入，后续将在各自对应课程中深入定义与演练。它们都是有待检验的假设，而不是一股脑全打开的开关。分布式通信重叠则应安排在彻底理清本地执行路径之后再行展开。
 
-Read-only nvidia-smi and NVIDIA Data Center GPU Manager (DCGM) observations describe device state and trends. A profiler records execution activity: PyTorch Profiler associates framework operations with that activity, Nsight Systems explains the CPU/transfer/kernel timeline, and Nsight Compute examines selected kernel resource and memory behavior. NVIDIA Tools Extension (NVTX) supplies human-readable ranges in a trace. Profilers add overhead, so collect diagnostic traces separately from final unprofiled timing. Lesson 3 and the Diagnostic tooling reference guide explain selection and safe use.
+只读的 `nvidia-smi` 与 NVIDIA 数据中心 GPU 管理器（DCGM）观测数据用于反映设备状态与宏观趋势。性能剖析器（Profiler）则记录详细执行活动：PyTorch Profiler 将框架算子与底层活动关联，Nsight Systems 呈现 CPU/数据传输/Kernel 协同时间线，Nsight Compute 深入剖析选定算子的硬件资源与访存行为。NVIDIA Tools Extension（NVTX）负责在跟踪记录中嵌入人类可读的阶段标注区间。由于剖析工具会引入额外观测开销，诊断抓取必须与最终的未剖析计时测试分开执行。第 3 课与诊断工具参考指南将详细说明工具选型与安全用法。
 
-### Execution and dependencies
+### 执行模型与依赖关系
 
-GPU Fundamentals supplied execution, memory, timing, and roofline models. Optimization begins by turning those models into a controlled experiment whose inputs, outputs and timed operations remain fixed.
+《GPU 基础》已建立了执行模型、显存层次、计时机制与 Roofline 模型。性能优化的起点，是将这些模型落地为一项输入、输出与计时边界全部锁定的受控实验。
 
-An optimization changes one part of the path from an input to a usable result. That path can include host preparation, data transfer, launches, GPU kernels, communication and output handling. A stage delays the result when later required work must wait for it. A stage that overlaps independent work may consume resources without adding its full duration to completion time.
+任何优化归根结底都是在改造从输入到可用结果路径上的某个环节。这条路径可能包含主机预处理、数据搬运、算子启动、GPU Kernel 执行、跨卡通信与输出处理。只有当后续必需工作必须等待某一阶段完成时，该阶段才会拉长总耗时；若某一阶段能够与独立工作重叠推进，即便消耗了硬件资源，也不会把全部自身时长都叠加到最终完成时间上。
 
-The comparison becomes meaningful only when the baseline and candidate perform equivalent work. Shapes, dtypes, seeds, sequence lengths, batch semantics and output tolerances define that work. Warm-up, compilation state, repetitions and environment define the conditions under which it runs. Repeated samples show normal variation; the best sample alone can hide it.
+只有当基线与候选方案执行完全等价的工作量时，性能对比才具备意义。张量形状、dtype、随机种子、序列长度、批次语义与输出容差共同定义了等价工作量；预热策略、编译状态、重复次数与软硬件环境则定义了运行条件。多次重复采样能够暴露正常波动，而只看最快的一次采样往往会掩盖波动真相。
 
-The first explanation to test should connect a resource to an observed delay. Arithmetic demand can limit compute; repeated transfers can limit data movement; slow submission can leave the device waiting; communication or input preparation can delay dependent work. For diagnosis, this course groups these delays into compute, memory/data movement, host/launch, communication, or input/storage limits. This is a teaching organization, not a set of NVIDIA profiler metric names. Memory capacity answers whether the workload fits at all. Divergence, layout, fragmentation and imbalance describe mechanisms that can produce these constraints, rather than interchangeable names for a bottleneck.
+优先检验的第一个解释应当把特定硬件资源与观测到的延迟对应起来：高算术需求可能触及计算上限，反复数据搬运可能受限于访存带宽，过慢的主机提交会让设备空转等待，而通信或输入预处理则可能卡住后续依赖任务。为便于教学与诊断，本课程将这些延迟归纳为五类瓶颈：计算受限、显存/数据搬运受限、主机/启动受限、通信受限与输入/存储受限。这是一种教学层面的结构化归类，并非直接照搬 NVIDIA 剖析器内部的指标名称。显存容量回答的是工作负载能否装得下；而线程分化、内存布局、显存碎片化与负载不均描述的是诱发上述受限状态的具体机理，不能与瓶颈类别混为一谈。
 
-![Five primary GPU performance bottleneck classes](reference/diagrams/five-primary-gpu-performance-bottleneck-classes.svg)
+![五类核心 GPU 性能瓶颈](reference/diagrams/five-primary-gpu-performance-bottleneck-classes.svg)
 
-A disconfirming control is a comparison designed to show that an explanation could be wrong. If input preparation appears to starve the GPU, repeat equivalent device work with inputs already resident on it. If the idle gaps remain, input preparation alone does not explain them. The control narrows the cause; it does not replace the full application measurement.
+证伪对照（Disconfirming Control）是一种专门用来检验当前猜想是否错误的对比实验。假设现象看似是输入流水线让 GPU 陷入饥饿，那么可将同等规模的输入提前驻留在 GPU 显存中，重复完全一致的设备计算：如果空闲间隙依然存在，就说明仅靠输入准备不足以解释该停顿。证伪对照能迅速收敛根因，但它不能替代完整端到端应用的实测评估。
 
-A useful hypothesis predicts both supporting evidence and a control that could disprove it. For example, if input preparation is the cause, starting with resident inputs should remove the associated wait. A high utilization reading or a long kernel by itself cannot make that causal connection.
+一个有价值的工程假设应当同时预言支持性证据与能够推翻它的证伪对照。例如，如果根因确在输入准备，切换到常驻显存输入就应消除对应的等待间隙。单凭偏高的利用率读数或某个耗时较长的 Kernel，本身无法建立这样的因果链条。
 
-Amdahl's law limits the possible overall benefit. If a stage occupies 10 percent of serial latency, eliminating it leaves the other 90 percent. Total latency falls by at most 10 percent, giving a maximum speedup of about 1.11×. Improving a small stage cannot remove time spent elsewhere.
+阿姆达尔定律决定了整体加速的理论上限。若某一阶段占串行总延迟的 10%，即便将其耗时彻底归零，剩余 90% 的耗时依然存在，总延迟最多下降 10%，对应理论最大加速比约为 1.11×。针对占比微小的局部做极致优化，无法削减耗在其他环节的时间。
 
-Most false speedups come from changing the workload, omitting required synchronization, warming only one candidate, or accepting a numerically different result. A useful result must also matter on the end-to-end critical path.
+绝大多数“虚假加速”都源于偷偷改变了工作量、遗漏了必需同步、只对候选方案做了预热，或是接受了数值上已经偏离的结果。真正有价值的优化必须在端到端关键路径上产生实质贡献。
 
-![Evidence-driven optimization loop](reference/diagrams/evidence-driven-optimization-loop.svg)
+![证据驱动的优化闭环](reference/diagrams/evidence-driven-optimization-loop.svg)
 
-### Try a small example
+### 动手算一个小例子
 
-Assume a request spends 6 milliseconds preparing data on the CPU and 4 milliseconds executing GPU work, with no overlap. Halving the GPU work yields 8 milliseconds overall, not 5. If preparation of the next batch can safely overlap the current batch's device work, steady-state throughput may instead be limited by the slower stage; first-request latency and buffer ownership still need separate checks. Draw both timelines before choosing a technique.
+假设一次请求在 CPU 数据准备上耗时 6 毫秒，在 GPU 计算上耗时 4 毫秒，且两者毫无重叠。此时把 GPU 计算耗时减半，端到端总耗时只会降到 8 毫秒，而不是 5 毫秒。如果下一批次的 CPU 准备能够安全地与当前批次的 GPU 计算重叠执行，那么稳态吞吐可能会转为受限于较慢的那个阶段；不过首请求延迟与缓冲区所有权安全仍需单独核验。在选定优化技术之前，请务必先把串行与重叠两条时间线画清楚。
 
 **Practice**
 
-Use the Lab 01 guide as a baseline worksheet: name the workload, correctness check and timed boundary before running it in Lesson 2. Distributed preflight comes later in Lesson 11.
+请先将 Lab 01 指南当作基线实验记录表使用：在第 2 课正式运行前，先明确写出其工作负载、正确性校验方式与计时边界。分布式预检则安排在后续第 11 课。
 
-- [Lab 01: Compare CPU timers and CUDA events](reference/labs/01_timing_basics.md)
+- [Lab 01: 对比 CPU 计时器与 CUDA Event](reference/labs/01_timing_basics.md)
 
 **Mental model**
 
-A benchmark is a controlled experiment. Input shapes, dtypes, seeds, compilation state, hardware allocation, and correctness criteria are controlled variables; the selected optimization is the independent variable.
+基准测试本质上就是一场受控科学实验。输入形状、dtype、随机种子、编译状态、硬件分配与正确性准则都是必须锁定的受控变量；你选中的那一项优化改动，才是唯一允许变化的自变量。
 
-## 2. Asynchronous performance measurement
+## 2. 异步性能测量
 
 **Objective**
 
-Choose CUDA events, synchronized wall time, or profiler timelines for the question being asked.
+针对当前要回答的具体性能问题，准确选用 CUDA Event、同步挂钟时间（Synchronized Wall Time）或性能剖析器时间线。
 
 **How it works**
 
-GPU submission is asynchronous: a CPU call can finish after requesting work but before the GPU completes it. Wall-clock timing measures elapsed real time between host timestamps. CUDA-event timing measures the interval between markers reached on the device, which can include dependencies, idle gaps and other effects inside that interval; it is not simply a sum of active kernel durations. Synchronization lets the caller wait for the required GPU work before reading its result or stopping a CPU timer.
+GPU 任务提交天然是异步的：CPU 发起调用后，只要把任务推入队列就可以立刻返回，而此时 GPU 可能才刚刚开始或尚未执行该任务。挂钟计时（Wall-Clock Timing）测量两次主机时间戳之间流逝的真实物理时间；CUDA Event 计时则测量设备端流执行到两个事件标记之间的时间跨度——这段区间可能包含依赖等待、空闲间隙以及其他流内效应，并不单纯等同于活跃 Kernel 执行时长的简单加总。同步（Synchronization）让调用方明确等待必需的 GPU 任务全部结束，之后再读取结果或停止 CPU 计时器。
 
-Warm-up runs prepare caches, compilation and library choices before steady-state measurement. Lazy initialization defers setup until first use; autotuning tries candidate implementations to choose one. Repeated samples expose variation: the median is the middle ordered value, or the average of the two middle values for an even sample count. A percentile such as p95 marks a value at or below which approximately 95 percent of observations fall. A short isolated kernel and a complete application include different operations in their measurements, even when both report milliseconds.
+预热运行（Warm-up）用于在进入稳态测量前完成缓存预加载、编译以及数值库内核挑选。懒初始化（Lazy Initialization）会把某些设置推迟到首次调用时才触发；自动调优（Autotuning）则会在首次遇到新配置时试跑多个候选实现以择优。多次重复采样能够暴露耗时分布的波动：中位数（Median）是排序后居中的观测值（样本数为偶数时取中间两个值的均值）；像 p95 这样的分位数标志着约 95% 的观测值处于该值及以下。孤立的短 Kernel 与完整的应用程序即便都以毫秒汇报耗时，其测量边界所涵盖的操作也截然不同。
 
-First identify the operations to measure and where their result is needed. Then choose a timer and synchronization that include completion of those operations.
+动手测量前，第一步是明确界定需要纳入统计的操作范围，以及应用程序在何处真正需要用到其结果；第二步才是挑选能够覆盖这些操作完成时刻的计时器与同步点。
 
-A GPU operation has two relevant moments: the CPU submits it, and the device finishes the required work. A host timer stopped at the first moment measures submission. To measure a usable result, the stopping point must include the second moment and any other dependencies in the request.
+一次 GPU 操作存在两个截然不同的关键时刻：CPU 提交任务的时刻，以及设备完成必需工作的时刻。若在第一个时刻就停止主机计时器，测到的仅仅是任务入队提交开销；要测得获得可用结果所需的真实时长，停止点必须涵盖第二个时刻以及该请求链路上的全部其他依赖。
 
-![Asynchronous timing](#diagram-3-asynchronous-timing)
+![异步计时机制](#diagram-3-asynchronous-timing)
 
-CUDA events mark progress on the device. Place a timing-enabled start event before the operation and an end event after it in the same dependency chain. Once the end event completes, their elapsed time describes that device interval. The interval can include waits or idle gaps between the markers; it is not necessarily the sum of active kernel durations. With several streams, dependencies must join all work included in the measurement. An end event in one stream does not automatically cover unrelated work in another.
+CUDA Event 用于在设备侧标记执行进度。在待测操作前记录启用了计时功能的起始 Event，在同一依赖链之后记录结束 Event；待结束 Event 完成时，两者间的时间差即反映该设备区间的耗时。需注意，该时间差中可能夹杂等待或空闲间隙，并不必然等于区间内活跃 Kernel 耗时的总和。当涉及多条 CUDA Stream 时，必须通过显式依赖把所有纳入测量的工作汇合起来；单条 Stream 上的结束 Event 不会自动覆盖另一条无依赖 Stream 上的并发任务。
 
-For an end-to-end iteration, a CPU clock surrounds the full request and stops after its declared completion. This includes required host work and transfers as well as device work. Warm-up precedes steady-state measurement because first use can trigger module loading, allocator growth, compilation and autotuning. If startup is the question, those costs instead belong inside the measurement. Retaining individual samples makes medians and slow tails visible.
+测量端到端迭代耗时时，应使用 CPU 时钟完整包住整个请求，并一直等到所声明的完成条件达成后才停表。这样就能把必需的主机处理、数据拷贝与设备计算一并囊括其中。稳态测量前之所以必须预热，是因为首次执行往往会触发模块加载、显存分配器扩容、JIT 编译与自动调优；反过来，如果你的研究问题本身就是冷启动开销，这些代价则恰恰应当被留在计时边界内部。保留每次独立采样值，才能清晰看到中位数以及慢尾分布。
 
-Reading a CUDA scalar with `.item()` is a small operation with a significant ordering effect: its value must reach the CPU before the call can return. A reduction such as `square().mean()` first computes the scalar on the device; reading it then adds a host wait. Frequent logging can therefore serialize a loop. Where the application permits it, detached device scalars can be retained and reported together later. Detaching removes an autograd connection; it neither moves data to the CPU nor waits for completion. The final read still belongs in timing when the application requires it.
+用 `.item()` 读取一个 CUDA 标量看似微不足道，却具有极强的执行定序效应：必须等待该数值真实传回 CPU 后调用才能返回。像 `square().mean()` 这样的归约操作先在设备端算出标量，随后读取它就会强行插入一次主机等待。因此，在高频训练或推理循环中频繁打印标量日志会把异步执行流水线彻底串行化。在业务允许的前提下，可以先在设备端保留已分离（Detached）的标量张量，再按批次延后汇总读取。调用 `detach()` 仅切断自动求导（Autograd）计算图关联，既不会把数据拷回 CPU，也不会阻塞等待设备完成；当然，只要应用契约要求最终必须读出结果，最后那次读取耗时仍应计入端到端计时。
 
-CUDA submission is asynchronous. A CPU timer stopped after submission reports enqueue cost. Two timing-enabled CUDA events measure an elapsed stream interval. A CPU timer stopped after required synchronization includes the host-observed wait for completion. These are different metrics, not contradictory answers.
+CUDA 任务提交是异步的：提交完毕立即停表的 CPU 计时器测到的是入队开销；成对的 CUDA Event 测到的是设备流上的时间跨度；在必需同步之后停表的 CPU 计时器测到的则是主机视角观测到的完整等待时长。它们分别回答不同问题，彼此之间并非矛盾。
 
 **Practice**
 
-Run Labs 01 and 02 to distinguish timer boundaries from synchronization overhead while preserving the same useful work.
+运行 Lab 01 与 Lab 02，在保持完全相同有效计算量的前提下，清晰区分计时边界误区与不必要的主机同步开销。
 
-- [Lab 01: Compare CPU timers and CUDA events](reference/labs/01_timing_basics.md)
-- [Lab 02: Remove unnecessary per-step host synchronization](reference/labs/02_sync_trap.md)
+- [Lab 01: 对比 CPU 计时器与 CUDA Event](reference/labs/01_timing_basics.md)
+- [Lab 02: 消除不必要的每步主机同步](reference/labs/02_sync_trap.md)
 
 **Mental model**
 
-GPU work is queued asynchronously. CUDA events measure an elapsed stream interval, which can include waits and idle gaps. A CPU timer stopped after the required synchronization measures the host-observed duration of the selected operations, including host work and transfers when they occur between its timestamps.
+GPU 任务是异步入队执行的。CUDA Event 测量的是流内两个标记之间的时间跨度（可能包含等待与空闲间隙）；而在完成必需同步后停止的 CPU 计时器，测量的则是主机视角下整组选定操作的持续时间——若其间发生主机计算与数据拷贝，也会一并计入。
 
-## 3. Performance evidence and profiling
+## 3. 性能证据与性能剖析
 
 **Objective**
 
-Escalate from application symptoms to the narrowest tool that answers the next question.
+学会从应用层症状出发，逐层收敛到能够回答下一个核心问题的最窄、最轻量级观测工具。
 
 **How it works**
 
-A benchmark measures how long work takes or how much work completes; a profiler records where execution spends time; monitoring samples system state. A trace records events, often displayed as a timeline. A hardware counter measures activity such as bytes moved or instructions executed. NVIDIA Nsight Systems follows the application timeline across CPU work, GPU launches and communication. Nsight Compute examines a selected kernel's hardware behavior. PyTorch Profiler relates framework operations to CPU and device activity.
+基准测试（Benchmark）回答某项工作耗时多久或吞吐多高；性能剖析器（Profiler）记录执行时间究竟花在了哪里；系统监控（Monitoring）则持续采样宏观设备状态。跟踪文件（Trace）按时间顺序记录事件，常以时间线形式呈现；硬件计数器（Hardware Counter）则度量搬移字节数或执行指令数等底层硬件活动。NVIDIA Nsight Systems 沿着统一时间线追踪 CPU 逻辑、GPU 算子启动与跨卡通信；Nsight Compute 聚焦剖析单个选定算子的底层硬件行为；PyTorch Profiler 则将框架层算子与 CPU/设备活动建立映射。
 
-Instrumentation adds observation work to the program. NVIDIA Tools Extension (NVTX) ranges are named annotations that help identify a chosen phase in a trace. Self time excludes an event's recorded children; inclusive time includes them, so summing overlapping rows can double-count work. Collecting many counters may require replay—rerunning the measured work—which is why a profile explains performance but is not automatically an unbiased benchmark.
+插桩（Instrumentation）会向程序注入额外的观测工作。NVIDIA Tools Extension（NVTX）区间是用户命名的语义标注，帮助你在庞杂的时间线中迅速识别特定阶段。自身时间（Self Time）剔除了被记录子事件的耗时，而包含时间（Inclusive Time）则涵盖子事件；若直接对存在嵌套或重叠的行求和，就会重复统计耗时。采集大量硬件计数器时，工具往往需要重放（Replay）——即多次重跑被测算子以分批收集计数器。正因如此，性能剖析报告适合用来解释性能成因，却绝不能直接充当无偏基准计时结果。
 
-Trustworthy timing proves that a slowdown exists but rarely explains it. Tool selection should follow a hypothesis and move from broad semantic context toward a single kernel only when the evidence requires it.
+严谨的计时能证明“确实变慢了”，却很少能直接告诉你“为什么慢”。工具选型应当紧扣假设驱动原则：先从宽泛的语义视角起步，仅当现有证据留下未解疑问时，才逐步下钻至单个算子内部。
 
-![Profiler evidence funnel](#diagram-2-profiler-evidence-funnel)
+![Profiler 证据漏斗](#diagram-2-profiler-evidence-funnel)
 
-A useful profile connects the code that requested work to the activity that completed it. Begin with that relationship, then ask for more detail only where the trace leaves an unanswered question.
+一份真正有用的剖析报告，会把发起请求的上层代码与实际完成计算的底层设备活动牢牢钉在一起。始终先建立这层关联，再针对时间线仍无法解答的具体细节收集更深层的数据。
 
-### Choose the view that answers the question
+### 选择恰好能回答问题的观测视角
 
-PyTorch Profiler connects Python operators, shapes, allocations, and scheduled training steps; short active windows and semantic NVTX ranges keep traces interpretable. Nsight Systems shows CPU threads, CUDA application programming interface (API) calls, kernels, copies, collectives, and gaps on a common timeline; inspect the timeline before aggregate tables. Nsight Compute replays selected kernels to collect instruction, memory, scheduler, and roofline metrics; replay overhead means its run is not acceptance timing. `nvidia-smi` and DCGM provide device state, NVIDIA Collective Communications Library (NCCL) Tests isolate collectives, `nvbandwidth` isolates supported transfer paths, and serving load tools own request-level distributions. Tool availability and counter permission belong to the cluster owner; the learner verifies them inside an allocation and fails clearly if a required scope is unavailable.
+PyTorch Profiler 能够串联 Python 算子、张量形状、显存分配与按调度抓取的训练步；将激活窗口控制得足够短，并配合语义清晰的 NVTX 区间，可以让报告始终保持易读。Nsight Systems 在同一条全局时间线上展示 CPU 线程、CUDA API 调用、Kernel、拷贝、集合通信与空闲间隙——查看时务必先看时间线，再看聚合汇总表。Nsight Compute 通过重放选定 Kernel 来采集指令、访存、调度器与 Roofline 指标；由于重放会引入显著开销，其耗时绝不可作为验收计时。此外，`nvidia-smi` 与 DCGM 反映设备运行状态，NCCL Tests 专门隔离集合通信性能，`nvbandwidth` 隔离受支持的底层拷贝路径，而推理压测工具负责观测请求级延迟分布。工具可用性与硬件计数器权限归集群管理员管辖；学习者应在已分配节点内先做预检，若所需采集能力不可用则应明确报错停止，而非凭空猜测。
 
-![Tool scope from service objective to selected kernel](reference/diagrams/tool-scope-from-service-objective-to-selected-kernel.svg)
+![从服务目标到目标算子的工具作用范围](reference/diagrams/tool-scope-from-service-objective-to-selected-kernel.svg)
 
-For an initial tool map, use the [GPU Performance Tools](../gpu-performance-tools/index.html) guide: it separates device health, continuous telemetry, framework attribution, system timelines, kernel counters and load generation. It also explains protected DCGM Exporter/Prometheus collection, counter contention, NCCL Tests versus nvbandwidth and standardized benchmark context. Reading these interfaces is not permission to reconfigure cluster monitoring or networking. Use the cheapest observation that can distinguish your current hypothesis, then narrow the scope before collecting expensive kernel details.
+如需一张清晰的工具全局地图，请查阅[《GPU 性能工具参考》](../gpu-performance-tools/index.html)：该指南严格区分了设备健康检查、持续遥测、框架归因、系统时间线、算子硬件计数器与负载生成，并阐释了受保护的 DCGM Exporter/Prometheus 采集机制、计数器争用、NCCL Tests 与 `nvbandwidth` 的定位差异以及标准化基准上下文。阅读这些接口说明并不等于拥有重新配置集群监控或网络的权限。务必优先选用成本最低且足以区分当前假设的观测手段，待范围收敛后再采集代价高昂的算子级细节。
 
-### Follow a submitted operation onto the device
+### 顺着提交链路追踪到设备执行
 
-Read an NVTX range first as a host annotation: it names the code that submitted work, not necessarily the interval during which the GPU executed that work. Follow CUDA API correlation to the corresponding copy or kernel on its stream, then inspect the dependency that delays the next operation. A blank region on one selected stream is only an absence of captured activity there. Other streams, processes, copy engines or uncaptured work may still be active. Likewise, a continuous kernel bar does not establish that all streaming multiprocessors are busy or that any compute pipeline reaches peak throughput. Use qualified hardware metrics when that is the question.
+阅读 NVTX 区间时，首要原则是将其视为“主机侧标注”：它标出的是提交任务的那段代码区间，而未必是 GPU 真正执行该任务的时间段。顺着 CUDA API 相关性追踪到对应 Stream 上的拷贝或 Kernel，再找出拖延下一个操作的真正前置依赖。单条选定 Stream 上的一段空白，仅代表该 Stream 在被捕获域内没有记录到活动；与此同时，其他 Stream、其他进程、拷贝引擎或未被捕获的工作可能依然处于繁忙状态。同理，时间线上看似连续不断的一排 Kernel 条块，也绝不证明所有流式多处理器（SM）都已满载，更不证明计算流水线触及了硬件峰值吞吐——要回答这类问题，必须采集经核验的硬件计数器指标。
 
-### Account for what the capture includes and changes
+### 厘清抓取范围及其对执行环境的影响
 
-Nsight Systems can retain PyTorch context through explicit NVTX and supported PyTorch annotation options. Its visibility depends on the selected trace domains, processes and permissions; it is not an unlimited view of the machine. A nearby memory-unmapping call is a hypothesis for a host delay, not causal proof. Match the blocked API, allocation lifetime and downstream wait, make one controlled change, then repeat the trace. Keep acceptance timing in a separate unprofiled run. Nsight Compute replay, cache control and clock control can change a kernel's conditions; do not compare its duration directly with application timing without accounting for those settings.
+借助显式 NVTX 标记及受支持的 PyTorch 标注选项，Nsight Systems 能够保留完整的 PyTorch 上下文。但它的可见性完全取决于所勾选的跟踪域、目标进程与系统权限，绝非对整台机器的全知视角。例如，时间线上紧挨着卡顿出现的一次内存解除映射（Unmap）调用，只是解释主机延迟的一条线索假设，而非因果铁证；你仍需将受阻的 API、分配器生命周期与下游等待严密对齐，实施单一受控改动后再重新抓包验证。最终验收计时必须放在独立的未剖析运行中完成。由于 Nsight Compute 的重放机制、缓存控制与锁频策略都会改变 Kernel 的运行条件，切勿在未交代这些配置前提下将其测得的算子时长直接与端到端应用计时作对比。
 
-Capturing every counter creates huge, perturbing traces without answering the question. Engineers also confuse monitoring, profiling, and benchmarking, or treat unavailable privileged counters as a reason to guess.
+试图一次性抓取所有计数器，只会制造出体积庞大且严重扭曲程序行为的 Trace，却依然回答不了核心问题。工程实践中的另一类常见误区，是把监控、剖析与基准测试混为一谈，或者在缺乏特权硬件计数器访问权限时开始盲目臆测。
 
 **Practice**
 
-Run Lab 07, then investigate the synchronization case in Lab 14. Read its launch, memory and compute cases as previews for the later mechanisms.
+先运行 Lab 07 建立可读的剖析映射，随后在 Lab 14 中深入排查同步（sync）案例，并顺带预习其中的启动、显存与计算案例，为后续章节的机理分析做好铺垫。
 
-- [Lab 07: Build a readable profiler map of a workload](reference/labs/07_profile_workload.md)
-- [Lab 14: Diagnose synchronization, launch, memory, and compute limits](reference/labs/14_profiler_bottlenecks.md)
+- [Lab 07: 为工作负载构建清晰可读的 Profiler 映射](reference/labs/07_profile_workload.md)
+- [Lab 14: 诊断同步、启动、显存与计算四类瓶颈](reference/labs/14_profiler_bottlenecks.md)
 
 **Mental model**
 
-PyTorch Profiler connects framework operators to device work; Nsight Systems exposes CPU, runtime, kernels, communication, and gaps; Nsight Compute diagnoses a selected kernel.
+PyTorch Profiler 负责把框架算子与设备活动关联起来；Nsight Systems 揭示 CPU、运行时、Kernel、通信与空闲间隙之间的时序关系；Nsight Compute 则对单个选定 Kernel 展开底层硬件诊断。
 
-## 4. Submission overhead and kernel fusion
+## 4. 任务提交开销与算子融合
 
 **Objective**
 
-Recognize launch-bound workloads and reduce unnecessary dispatch.
+准确识别受限于算子启动开销（Launch-Bound）的工作负载，并削减不必要的任务分发。
 
 **How it works**
 
-Eager execution asks the framework to perform operations as the program reaches them. Dispatch is the process of selecting and submitting an implementation; dispatch overhead is the CPU work surrounding the useful device computation. Compilation analyzes a program region and generates an executable implementation. Fusion combines several operations into fewer kernels, allowing some intermediate values to remain in registers instead of being written to separate tensors. Vectorization or batching expresses work on many values together rather than issuing a separate operation for each value.
+即时执行（Eager Execution）模式下，程序运行到哪一条框架操作就立即提交哪一条。分发（Dispatch）指框架挑选具体实现并将其提交到执行队列的过程，而分发开销（Dispatch Overhead）就是包裹在有效设备计算之外的那部分 CPU 工作。编译（Compilation）会整体分析一段程序区域并生成优化后的可执行代码。融合（Fusion）把多个操作合并进更少的 Kernel 中，使部分中间数值能够直接留在寄存器里流转，而无需落盘写入独立的中间张量。向量化（Vectorization）或批处理（Batching）则将针对单个元素的循环操作合并为面向大批数据的单次提交。
 
-For example, multiplying, adding and activating an array can launch three kernels in eager execution but may become one fused kernel. A compiler guard checks an assumption such as shape or dtype; a graph break ends a captured compiler region when code cannot be represented there. Aliasing means tensors share storage, and mutation changes existing values. Compilation and fusion are distinct from CUDA Graph replay, introduced next.
+举例而言，对一个数组连续执行乘法、加法与激活函数，在即时执行模式下可能会启动三个独立 Kernel，经过融合后则可能合为单个 Kernel。编译器守卫（Compiler Guard）用于在运行时检验编译所依赖的前提（如张量形状或 dtype）；当某段代码无法被纳入编译图表示时，就会触发图中断（Graph Break），将捕获区域切开。别名（Aliasing）指多个张量共享同一块底层存储，原地修改（Mutation）则会改写已有数据。编译与算子融合均不同于下一课将要介绍的 CUDA Graph 重放机制。
 
-A Systems timeline exposes gaps and many short kernels. This lesson chooses semantics-preserving ways to submit fewer, larger pieces of work.
+当 Nsight Systems 时间线呈现出大量短小 Kernel 以及其间散布的明显空白间隙时，本课的思路就是采用保持语义不变的方法，提交次数更少、单次粒度更大的计算任务。
 
-In eager execution, the CPU repeatedly selects and submits implementations as it reaches tensor operations. If each GPU kernel is very short, the device may finish one before the CPU submits the next. Much of the elapsed time can then come from dispatch and launch rather than arithmetic.
+在即时执行下，CPU 每遇到一条张量操作都要重新做一次实现挑选与任务下发。如果每个 GPU Kernel 都很短，设备往往在 CPU 还没来得及提交下一个任务时就已执行完毕。此时，大量端到端流逝时间消耗在了分发与启动开销上，而非真正的算术计算。
 
-Several changes address different parts of this delay. Batching independent items or vectorizing a Python loop expresses more work per call. Existing fused operators combine calculations that would otherwise require several kernels. Fusion can keep intermediate values inside a kernel, removing both launches and the writes and rereads of temporary tensors. Removing an unnecessary `.item()` avoids a different cost: waiting for a device value on the host.
+不同改动针对的是延迟链条上的不同环节：将独立样本合并批处理，或者把 Python 循环向量化，能够提升每次调用的有效工作量；直接选用框架内置的融合算子，可以把原本需要多次启动的计算合并执行。融合不仅削减了启动次数，更把中间临时张量的写出与重读一并省去。而消除多余的 `.item()` 解决的则是另一类代价：消除主机为等待设备标量传回而陷入的阻塞。
 
-![Launch and fusion](#diagram-4-launch-and-fusion)
+![算子启动与融合](#diagram-4-launch-and-fusion)
 
-An activation illustrates work that can sometimes be fused with nearby arithmetic. SiLU, the sigmoid linear unit, computes `x/(1+exp(-x))`; tanh maps real values smoothly between -1 and 1. Both return zero for an input of zero. A multiply, add and activation may become one generated kernel if the compiler can preserve the required values and operation semantics.
+激活函数非常适合展示如何与相邻算术运算融合。SiLU（Sigmoid Linear Unit）计算 `x/(1+exp(-x))`，`tanh` 将实数平滑映射到 -1 与 1 之间，两者在输入为 0 时输出均为 0。只要编译器能够保证所需数值与操作语义完全等价，连续的乘法、加法与激活完全可以合并生成单个 Kernel。
 
-`torch.compile` analyzes an operation region and may generate fused work or reduce Python overhead. Shape guards check assumptions used by that implementation. Unsupported operations can create graph breaks; changing shapes or assumptions can require other compiled variants or fallbacks. Aliasing, mutation, numerical order and reuse can also prevent a proposed fusion. Cold compilation and cache behavior are separate costs from steady execution.
+`torch.compile` 会分析选定的操作区域，借此生成融合 Kernel 或降低 Python 调度开销。形状守卫（Shape Guard）负责校验编译产物所依赖的形状与类型假设；遇到不受支持的操作会产生图中断，而输入形状或假设条件变化则可能触发新的编译变体或回退路径。别名共享、原地修改、数值运算顺序以及中间结果被后续复用等因素，同样可能阻止预期中的融合。此外，冷编译耗时与编译缓存行为属于与稳态执行截然不同的成本项，须分开度量。
 
-`fullgraph=True` requires one compiler graph for the selected function and raises an error for an unsupported graph break. That graph represents operations and dependencies; it may still generate several CUDA kernels. Only the emitted work shows whether the intended launches and intermediate traffic were actually removed.
+指定 `fullgraph=True` 会要求将整个目标函数捕获为单一编译图，一旦遇到不支持的图中断便立即抛出错误。但需注意，单一编译图只代表操作与依赖的逻辑表达，后端仍可能为它生成多个 CUDA Kernel。唯有检查实际发射执行的 Kernel 序列与中间访存，才能确认预期的启动次数与内存流量是否真正得以削减。
 
-H100 can finish small elementwise kernels faster than Python and the runtime can dispatch them. The symptom is a launch-dense timeline with low work per launch, not merely low average utilization.
+在 H100 上，小型逐元素（Elementwise）Kernel 的执行速度常常快于 Python 与运行时的分发速度。这类瓶颈的典型症状是时间线上高密度排列着海量短小启动且单次启动计算量极低，而绝不仅仅表现为平均利用率偏低。
 
 **Practice**
 
-Use Lab 03 to compare eager and compiled execution; connect launch counts and intermediate traffic to the complete operation time.
+通过 Lab 03 对比即时执行与编译执行，并将算子启动次数、中间访存流量与完整操作耗时关联分析。
 
-- [Lab 03: Compare eager and compiled pointwise execution](reference/labs/03_compile_fusion.md)
+- [Lab 03: 对比即时执行与编译后的逐点算子融合](reference/labs/03_compile_fusion.md)
 
 **Mental model**
 
-Many tiny eager operations repeatedly cross Python, dispatcher, and CUDA-launch boundaries. Fusion, compilation, batching, or graphs can amortize those costs.
+大量零碎的即时执行操作会反复穿越 Python 解释器、框架分发器与 CUDA 启动边界。通过算子融合、编译、批处理或执行图复用，可以将这些固定开销有效摊薄。
 
-## 5. Reusable GPU execution plans
+## 5. 可复用的 GPU 执行计划
 
 **Objective**
 
-Identify graph-safe regions and measure replay benefits and constraints.
+识别适合捕获为执行图的区域，并量化评估 CUDA Graph 重放带来的收益与约束边界。
 
 **How it works**
 
-A CUDA Graph is a reusable execution plan for GPU operations and the dependencies between them. Operations, such as kernels or memory copies, are nodes; dependency edges specify which work must finish before other work can start. The ordinary plan is a directed acyclic graph: its dependency arrows do not form a cycle. Instead of rebuilding and submitting each operation individually on every iteration, the application prepares a graph and launches the prepared plan again. Capture records compatible submitted work into a graph; replay executes that recorded plan, not a saved set of numerical answers.
+CUDA Graph 是一份可复用的 GPU 操作及其依赖关系执行计划。其中的 Kernel 或内存拷贝等操作作为节点（Node），依赖边（Dependency Edge）则指明哪些工作必须完成后其他工作才能启动。常规执行图是一张有向无环图（DAG）：依赖箭头绝不会绕回自身形成环路。应用不必在每次迭代都重新构建并逐个提交每条操作，而是预先准备好执行图，随后直接重放这份已就绪的计划。捕获（Capture）把兼容的提交序列录制成图；重放（Replay）则是真正重新执行这份记录下来的计划，而绝非把上次缓存的数值结果直接原样返回。
 
-For example, a multiply → add → activation sequence can be replayed through one graph launch while still containing three kernels. Graph replay reduces repeated submission and setup work; kernel fusion combines operations within a kernel, while compilation translates a program representation into executable work. These are separate transformations.
+例如，连续的乘法 → 加法 → 激活序列即便内部仍包含三个独立 Kernel，也可经由单次 Graph 启动完成整段重放。Graph 重放削减的是重复提交与主机调度开销；算子融合则是把多项计算合并到同一个 Kernel 内部；编译则负责把程序中间表示翻译为高效设备代码。三者属于彼此正交的优化变换。
 
-Instantiation prepares a graph as an executable plan. A graph-private memory pool retains storage used by captured work. A shape bucket groups inputs handled by one supported capture; a fallback executes inputs outside that capture's contract through another supported path. Buckets and fallback routing are extensions to this lesson's fixed-shape baseline, not requirements of every CUDA Graph application.
+实例化（Instantiation）把录制好的逻辑图转化为可直接下发的可执行计划。图私有内存池（Graph-Private Memory Pool）会长期保留被捕获任务所使用的显存地址。形状分桶（Shape Bucket）将可由同一合法捕获处理的输入尺寸归为一组，而回退路径（Fallback）则将超出捕获契约范围的输入导流至其他受支持执行路径。形状分桶与回退路由属于本课固定形状基线之外的进阶扩展，并非所有 CUDA Graph 应用的强制前提。
 
-Compilation can change and fuse a graph of operations. CUDA Graphs solve a different problem: they record an already chosen stable sequence of CUDA work and replay its submission cheaply.
+编译可以改写并融合操作图；CUDA Graph 解决的则是另一个问题：把一段已经确定且结构稳定的 CUDA 任务序列固化下来，以极低主机开销反复重放其提交过程。
 
-A graph replay starts from an execution plan prepared earlier. First, warm-up establishes the allocations, library plans and compiled code needed by the workload. Capture then records compatible device operations and their dependencies. Instantiation prepares that recorded graph for execution. Later replays launch the prepared plan with less repeated host submission work.
+一次 Graph 重放建立在预先准备好的执行计划之上。第一步是预热（Warm-up），确保工作负载所需的显存分配、数值库执行方案与编译代码均已就位；第二步是捕获，将兼容的设备操作及其依赖录制为图；第三步是实例化，将该图编译准备为可执行对象；此后每次重放只需以极少的主机提交成本即可启动整份计划。
 
-The plan refers to storage as well as operations. In this PyTorch workflow, captured allocations use graph-private memory pools, and referenced virtual addresses must remain valid for replay. A common arrangement copies new values into stable input buffers, replays the graph, and consumes results from stable output buffers. The values can change even though the buffers and execution structure stay compatible.
+执行计划不仅锁定了操作拓扑，还锁定了所引用的存储位置。在本课程的 PyTorch 工作流中，捕获期间发生的分配位于图私有内存池内，被图引用的虚拟显存地址在重放期间必须始终有效。常见的工程模式是：向固定不变的输入缓冲区写入新数值，触发 Graph 重放，再从固定不变的输出缓冲区读取结果。只要缓冲区地址与执行结构保持兼容，输入数据内容完全可以每次更新。
 
-![Execution-plan reuse](#diagram-11-execution-plan-reuse)
+![执行计划复用](#diagram-11-execution-plan-reuse)
 
-Shapes, referenced storage, control flow, stream dependencies and participating operations form this capture's contract. An input outside that contract cannot simply be substituted and assumed safe. As an optional extension, implement separate compatible captures for a bounded set of shape buckets and route other inputs through an eager path.
+张量形状、引用存储地址、控制流分支、Stream 依赖以及参与捕获的算子集合共同构成了这份捕获的契约。超出契约的输入不能简单替换进去就默认安全运行。作为可选扩展，你可以为有限组形状分桶分别建立兼容捕获，并将其余输入安全路由到即时执行路径。
 
-Graph replay does not erase preparation costs or free memory retained by graph pools. Compilation time, capture time, steady replay time, retained memory and bucket hit/fallback rates therefore describe different consequences. A compiled region may be captured, but compilation determines its implementation while the CUDA Graph records how the resulting device work is submitted.
+Graph 重放既不会消除前期的准备成本，也不会自动释放图内存池占用的显存。因此，编译耗时、捕获耗时、稳态重放耗时、常驻池显存以及分桶命中/回退比率分别刻画了不同维度的系统代价。一段经过编译的区域同样可以被捕获为 CUDA Graph，但两者分工明确：编译决定底层生成的算子实现，CUDA Graph 决定这些设备任务如何被低开销地提交执行。
 
-Graph capture is powerful for repeated fixed work but fragile around dynamic allocation, changing addresses, CPU decisions, synchronization, and unsupported operations. Confusing compile, capture, and replay hides cold cost and fallback behavior.
+对于结构固定且高频重复的工作负载，Graph 捕获威力显著；但在面对动态显存分配、地址变化、CPU 条件分支、主机同步以及不支持捕获的算子时又相当脆弱。把编译、捕获与重放混为一谈，会掩盖冷启动代价与回退行为的真实影响。
 
-The dependency structure is a directed acyclic graph (DAG): nodes are operations, edges are prerequisites, and no chain loops back to its own unfinished start. Replay repeats this finite plan.
+其底层依赖结构严格满足有向无环图（DAG）：节点代表操作，边代表前置条件，不存在指向自身未完成起点的循环路径，重放即重复执行这张有限计划图。
 
 **Practice**
 
-Use Lab 04 to distinguish graph preparation from replay and check correctness for the supplied fixed inputs. As an optional extension, refresh the captured input buffers in place and verify the new result before timing replay.
+利用 Lab 04 区分 Graph 准备阶段与重放阶段，并核验所提供固定输入的正确性。作为可选扩展，可尝试原地刷新被捕获的输入缓冲区，先验证新输出的正确性，再测量重放耗时。
 
-- [Lab 04: Replay a fixed-shape workload with a CUDA Graph](reference/labs/04_cuda_graphs.md)
+- [Lab 04: 使用 CUDA Graph 重放固定形状工作负载](reference/labs/04_cuda_graphs.md)
 
 **Mental model**
 
-CUDA Graphs capture a repeated device-work DAG and replay it with lower launch overhead. This PyTorch exercise requires compatible shapes, stable referenced storage and capture-safe operations; these are its capture contract, not a claim that the broader CUDA API forbids graph updates.
+CUDA Graph 通过捕获重复出现的设备任务 DAG，以极低启动开销完成重放。本课程的 PyTorch 练习要求保持形状兼容、引用存储稳定且操作满足捕获安全——这是该练习的捕获契约，并不意味着底层 CUDA API 本身禁止执行图更新。
 
-## 6. Input readiness and transfer overlap
+## 6. 输入就绪与传输重叠
 
 **Objective**
 
-Detect and repair host-side starvation without hiding it behind device averages.
+精准识别并修复主机侧数据饥饿问题，避免其被设备端平均指标掩盖。
 
 **How it works**
 
-An input pipeline turns source data into batches ready for GPU computation. It can read files, decode records, transform values, combine examples and transfer the resulting tensors. PyTorch's DataLoader coordinates fetching and batching; workers perform preparation, and collation combines individual examples into the batch structure. Prefetch prepares future batches before they are requested, while queue depth describes how many are waiting. Persistent workers keep their processes alive between passes through the data, called epochs.
+输入流水线负责把原始数据源转化为可供 GPU 直接计算的批次数据，涵盖文件读取、记录解码、数值变换、样本拼接以及向设备传输张量。PyTorch 的 `DataLoader` 协调数据抓取与组批：工作进程（Worker）执行准备任务，整理函数（Collation）把单个样本拼装成批次结构。预取（Prefetch）在消费者请求之前提前准备后续批次，队列深度（Queue Depth）描述当前排队待命的批次数量，持久化工作进程（Persistent Workers）则在多轮遍历（Epoch）之间保持进程存活以避免反复拉起。
 
-Tokenization converts text into model token IDs; augmentation transforms examples while preserving the intended task. A pinned host buffer supports suitable asynchronous host-to-device (H2D) transfers. A resident-input control starts with data already on the GPU; a synthetic-input control generates data without the real storage path. Comparing these controls helps locate starvation, when the next batch is not ready, without assuming every idle gap is caused by slow GPU kernels.
+分词（Tokenization）将文本转换为模型 Token ID；数据增强（Augmentation）在保持任务语义不变的前提下对样本做变换。锁页主机缓冲区（Pinned Host Buffer）支持合适的异步主机到设备（H2D）传输。常驻输入对照（Resident-Input Control）直接从已位于 GPU 显存的数据起步；合成输入对照（Synthetic-Input Control）则在内存中生成数据以绕开真实存储路径。对比这些对照实验，可以精准定位“下一批次尚未就绪”引发的饥饿现象，而不会把所有 GPU 空转间隙都归咎于算子太慢。
 
-Even perfect GPU kernels wait if the next batch is not ready. Model the loader as producers filling a bounded queue for a GPU consumer rather than as a single “data time” number.
+即便 GPU Kernel 已经优化到极致，只要下一批次数据还没备齐，设备照样只能干等。请把数据加载器建模为“向有界队列填充数据的生产者，对接后端 GPU 消费者”，而不要只盯着一个笼统的“数据耗时”数字。
 
-Follow a batch through the producer stages: read the source, decode it, tokenize or augment it if needed, collate examples, prepare host storage and copy tensors to the GPU. The GPU consumer can begin only when its input is ready. If preparation is slower than consumption, the ready queue empties and the GPU waits, even when its kernels are efficient.
+沿着生产者链路追踪单个批次：读取数据源、解码、按需分词或增强、拼装样本、准备主机存储并把张量拷贝到 GPU。只有当输入准备就绪，GPU 消费者才能开工。只要生产速率慢于消费速率，就绪队列就会见底，GPU 便会陷入空等——此时 Kernel 效率再高也无济于事。
 
-![Input pipeline](#diagram-5-input-pipeline)
+![输入流水线](#diagram-5-input-pipeline)
 
-Workers can prepare several batches concurrently, and prefetch lets them work ahead. This absorbs some variation but uses memory and cannot sustain a producer that is consistently too slow. Persistent workers avoid repeated process startup between epochs when that startup matters. Extra workers can instead increase storage contention or CPU scheduling costs. The pipeline must preserve distributed sampling, epoch/seed behavior, sample order where required and exact sample counts.
+多个 Worker 可以并发准备多个批次，预取机制则允许它们提前超前生产。这能平滑一定的耗时波动，但会占用额外内存，而且无法挽救持续慢于 GPU 消费的慢速生产者。当跨 Epoch 重建进程的启动代价显著时，持久化 Worker 能省去重复初始化开销。然而，盲目增加 Worker 数量反而可能加剧存储 I/O 争用或 CPU 调度开销。任何流水线改造都必须严格维持分布式采样逻辑、Epoch 与随机种子行为、必需的样本顺序以及精确的样本总数。
 
-Pinned memory keeps host pages resident so suitable direct memory access (DMA) transfers can use their stable backing without first staging pageable data. Pinning has a cost and consumes host resources. A preallocated or loader-managed pinning path may amortize that cost; pinning each batch in the hot loop can erase the saving.
+锁页内存（Pinned Memory）将主机内存页固定在物理内存中不予换出，使得直接内存访问（DMA）引擎能够基于稳定物理地址直接搬运数据，无需先从可分页内存中转拷贝。但锁页本身有分配成本且占用主机稀缺物理资源：预分配或由加载器统一管理的锁页缓冲区可以摊薄这项开销；若在热循环里对每个批次临时锁页，反而可能吞噬掉原本节省的时间。
 
-A nonblocking copy lets the CPU continue, but a copy and kernel in the same stream still run in order. Actual copy/compute overlap needs separate streams, independent work, suitable hardware and explicit dependencies. A device buffer cannot be read until its input copy finishes or overwritten until its computation finishes. The host source must also remain unchanged until the copy stops reading it. Keeping a tensor alive prevents deallocation, not premature in-place modification.
+非阻塞（Nonblocking）拷贝能让 CPU 提前继续往下执行，但放在同一条 CUDA Stream 中的拷贝与 Kernel 依然会严格按序串行执行。真正实现设备端拷贝与计算重叠，必须同时满足四项条件：分离的 CUDA Stream、彼此独立的工作负载、具备并发能力的硬件，以及显式的跨流依赖同步。具体到缓冲区所有权：输入拷贝完成前，计算绝不能读取该设备缓冲区；计算完成前，后续拷贝绝不能覆写该设备缓冲区；拷贝读取结束前，主机源缓冲区的内容也不能被篡改。仅仅让 Python 对象保持引用存活只能防止内存被回收，却无法防止原地写操作过早破坏正在传输的数据。
 
-![Input slots protect copy and compute](reference/diagrams/h2d-slot-ownership.svg)
+![输入槽位如何保护拷贝与计算](reference/diagrams/h2d-slot-ownership.svg)
 
-Batch-ready timestamps, queue depth, idle gaps and stage durations distinguish these waits. Synthetic inputs remove the real storage path; resident inputs also remove host preparation and transfer. Their different effects help locate the delay. Worker prefetch, asynchronous host submission and device overlap solve different problems. Data Loading Library (DALI) or another accelerated pipeline is useful only when it addresses the demonstrated stage while preserving the same input semantics.
+批次就绪时间戳、队列深度、空闲间隙与各阶段时长共同揭示等待究竟发生在哪一环。合成输入剥离了真实存储路径，常驻输入则进一步剥离了主机预处理与 H2D 传输——二者引发的不同变化能迅速锁定瓶颈位置。Worker 预取、主机端异步提交与设备端重叠执行解决的是三类截然不同的问题。NVIDIA DALI 或其他加速数据流水线，只有在针对已证实瓶颈阶段且完整保留输入语义时才值得引入。
 
-Increasing workers can move the bottleneck to storage, CPU scheduling, memory, interprocess transfer, or shared filesystem contention. It can also duplicate or reorder samples and change the training workload.
+盲目调大 Worker 数量，往往只是把瓶颈转移到了存储系统、CPU 调度、主机内存、进程间通信或共享文件系统争用上，甚至可能在不经意间重复或打乱样本顺序，悄悄改变原本的训练工作负载。
 
 **Practice**
 
-Run Lab 05 to locate input waiting, then Lab 19 to test bounded input-copy overlap without reusing a buffer too early.
+先运行 Lab 05 定位输入流水线等待，再运行 Lab 19 在避免过早复写缓冲区的前提下验证有界输入拷贝重叠。
 
-- [Lab 05: Locate waiting in a DataLoader pipeline](reference/labs/05_input_pipeline.md)
-- [Lab 19: Overlap H2D copies with a bounded input ring](reference/labs/19_h2d_pipeline.md)
+- [Lab 05: 定位 DataLoader 输入流水线中的等待瓶颈](reference/labs/05_input_pipeline.md)
+- [Lab 19: 基于有界输入环形队列重叠 H2D 拷贝与计算](reference/labs/19_h2d_pipeline.md)
 
 **Mental model**
 
-Reading, decoding, preprocessing, batching, pinning, and transfer form a producer pipeline. The device stalls when the next batch is not ready. NVIDIA DALI is one optional accelerated data-pipeline implementation, not evidence that storage, decode, or transfer is the current limiter.
+读取、解码、预处理、组批、锁页与拷贝共同构成一条生产者流水线；一旦下一批次未能及时就绪，GPU 就会停顿等待。NVIDIA DALI 只是可选的加速数据流水线实现之一，其本身并不能证明存储、解码或传输就是当前系统的限制因素。
 
-## 7. Tensor layout and memory traffic
+## 7. 张量布局与访存流量
 
 **Objective**
 
-Reduce layout conversions, non-coalesced access, and materialized intermediates.
+削减不必要的内存布局转换、非合并访存（Non-Coalesced Access）以及中间张量物化（Materialization）。
 
 **How it works**
 
-A tensor's layout maps logical indices to storage addresses. A producer creates values and a consumer uses them; an intermediate is the producer's result passed between operations. Materializing an intermediate means writing it into an allocation instead of keeping it within an executing kernel. Read/write accounting counts those reads, writes and copies. An implicit conversion happens inside a framework or library call when its preferred layout differs from the supplied one.
+张量布局（Layout）定义了逻辑多维索引如何映射到底层一维存储地址。生产者（Producer）生成数值，消费者（Consumer）使用这些数值，在两个操作之间流转的结果称为中间结果（Intermediate）。物化中间结果指将其真实写入一块显存分配中，而不是让它保留在正在执行的 Kernel 内部直接消费。读写账本（Read/Write Accounting）负责逐项盘点这些读取、写入与拷贝字节数。当框架或数值库偏好的物理布局与传入张量不符时，就会在调用内部触发隐式转换（Implicit Conversion）。
 
-For example, a transpose can initially be a cheap view, but the next operator may need a physical copy. An epilogue is work applied to an operation's result, such as adding bias after matrix multiplication; fusing it may avoid an intermediate allocation. Aliasing or mutation can require preserving shared storage, so a compiler's alias guard checks assumptions before transforming the program. This lesson extends single-access coalescing to the interfaces between several operators.
+例如，一次转置（Transpose）最初往往只是开销极低的视图（View），但紧随其后的算子可能需要物理连续拷贝才能运行。尾声操作（Epilogue）指紧接在主计算（如矩阵乘法）输出侧执行的附加运算（例如加偏置 Bias）；将其与主算子融合可省去一次中间张量分配。别名或原地修改要求必须维护共享存储的一致性，因此编译器的别名守卫会在实施变换前严格校验相关前提。本课将单一访存的合并访问概念延伸至多个算子之间的衔接边界。
 
-Fundamentals Lab 04 established strides, packing cost and break-even reuse for one access pattern. Keep that result as a prerequisite. This lesson asks how several producers and consumers agree on layouts, where implicit conversions appear, and whether fusion can remove an entire intermediate.
+《GPU 基础》Lab 04 已经围绕单一访存模式确立了步幅（Stride）、重排打包（Packing）成本以及复用回本点。请以此为基础，进一步审视多个生产者与消费者之间如何就布局达成一致、隐式转换潜伏在何处，以及算子融合能否彻底消除整块中间张量。
 
-Consider two operators where the second consumes the first one's output. In an unfused implementation, the first writes an intermediate tensor and the second reads it. Some reads may hit a cache, but the intermediate still creates storage and memory requests. A fused implementation may pass those values within a kernel and avoid materializing that tensor.
+考虑前后衔接的两个算子：在未融合实现中，第一个算子把中间张量写入显存，第二个算子再把它读出。即便部分读取可能命中缓存，物化中间张量仍会产生显存分配与内存请求；融合实现则允许数据在单个 Kernel 内部直接接力，完全跳过中间物化。
 
-Layout adds another possible cost between the operators. A producer may return a view with no copy, while the consumer requires a different physical arrangement and materializes one internally. Accounting for traffic operation by operation makes these costs visible: input reads, output writes, temporary writes and rereads, packing copies and later reuse. Kernel and allocation evidence can then distinguish a real copy from a metadata-only view.
+算子交界处的布局不一致还会引入另一重隐蔽成本：生产者返回的也许只是零拷贝视图，消费者却要求不同的物理排布，于是在内部悄悄发起一次物理拷贝。逐算子记清访存账本——包括输入读取、输出写入、临时写出与重读、重排拷贝以及后续复用——才能让这些隐形开销无所遁形；随后再借助 Kernel 与显存分配证据，把真正的物理拷贝与仅改元数据的视图明确区分开来。
 
-![Layout and traffic choices](#diagram-12-layout-and-traffic-choices)
+![内存布局与访存流量取舍](#diagram-12-layout-and-traffic-choices)
 
-Packing once pays an initial conversion cost for cheaper repeated accesses. It breaks even when `pack_cost < reuse_count × (strided_cost - packed_cost)`: the total saving across later uses must exceed the copy. The shape alone cannot establish that saving; strides and the consumer's lane mapping determine the addresses accessed.
+一次性打包重排需先支付一笔初始转换开销，以换取后续多次访问的高效读取。当满足 `pack_cost < reuse_count × (strided_cost - packed_cost)` 时即可回本，也就是说后续所有复用省下的总耗时必须大于打包本身的拷贝开销。单看张量形状无法得出这一结论，因为步幅排布与消费者线程通道的映射方式共同决定了实际访问的内存地址序列。
 
-Fusion and conversion must also preserve storage relationships. Aliases can expose the same values through several tensors, mutation can make old values significant, and lifetimes determine which results must coexist. Compiler guards or graph breaks may prevent an intended transformation for those reasons. The resulting kernels and surviving intermediates reveal what changed in practice.
+融合与布局转换还必须严格维护底层存储语义。别名可能通过多个张量暴露同一份数值，原地修改会让旧值关系变得敏感，而生命周期决定了哪些中间结果必须同时存活。一旦触发这些约束，编译器守卫或图中断就会阻止预期变换。最终到底发生了什么，只能由实际发射的 Kernel 和实际留存的中间分配来证明。
 
-Logical tensor bytes can understate physical traffic. Temporary materialization, layout copies, cache-line over-fetch, and repeated reads consume high-bandwidth memory (HBM) bandwidth and allocation capacity even when the Python expression looks compact.
+张量的逻辑字节数往往会低估真实的物理访存流量。临时张量物化、隐式布局拷贝、缓存行过度抓取（Cache-Line Over-Fetch）以及重复读取都在持续消耗宝贵的高带宽显存（HBM）带宽与显存容量，即便对应的 Python 代码看上去非常精炼。
 
-A persisting-L2 (level-two cache) access policy identifies a memory range whose accesses should receive preferential retention in the shared L2 cache on supported configurations. It is a reuse hint, not a guarantee that the range stays resident. Giving a proven reusable range that preference competes with other useful data and requires CUDA-level evidence.
+持久化 L2 缓存访问策略（Persisting-L2 Access Policy）允许在受支持配置上将一段内存区域标记为优先保留在共享 L2 缓存中。但它只是一项面向高复用数据的提示（Hint），并不保证该区域必然常驻缓存。赋予某段经证实高频复用的数据更高保留优先级，同时会挤压其他有效数据的缓存空间，因此必须拿出 CUDA 层面的实测证据加以验证。
 
 **Practice**
 
-Revisit Lab 03 with a ledger of intermediate bytes, then inspect Lab 10 as a shape/layout preview for Lesson 9. Extend the input-pipeline investigation by accounting for any required layout conversion.
+带着中间张量读写字节账本重新审视 Lab 03，随后运行 Lab 10 作为第 9 课形状与布局机制的预演。你还可以把输入流水线排查延伸到布局转换环节，将所有必需的布局拷贝开销纳入总账。
 
-- [Lab 03: Compare eager and compiled pointwise execution](reference/labs/03_compile_fusion.md)
-- [Lab 10: Survey library behavior across shapes and dtypes](reference/labs/10_shape_precision.md)
+- [Lab 03: 对比即时执行与编译后的逐点算子融合](reference/labs/03_compile_fusion.md)
+- [Lab 10: 测绘库实现在不同形状与数据类型下的行为](reference/labs/10_shape_precision.md)
 
 **Mental model**
 
-A tensor view changes how existing storage is addressed; a materialized copy moves data. Optimize the producer and consumer together so layout conversion and intermediate traffic are included in the decision.
+张量视图只是改变了已有存储的寻址方式，物化拷贝才会真正搬移数据。务必将生产者与消费者放在一起联合优化，把布局转换与中间访存流量一并纳入决策账本。
 
-## 8. Memory allocation and ownership
+## 8. 显存分配与所有权管理
 
 **Objective**
 
-Distinguish allocated, reserved, live, cached, fragmented, and peak memory.
+清晰区分已分配（Allocated）、已预留（Reserved）、活跃（Live）、缓存（Cached）、碎片化（Fragmented）与峰值（Peak）显存。
 
 **How it works**
 
-An allocator manages requests for memory. PyTorch's caching allocator can retain blocks after tensors stop using them so later allocations avoid repeated device-allocation overhead. Allocated bytes track live tensor storage; reserved bytes also include storage held by the allocator for reuse. Peak memory is the largest amount observed during a specified interval. A workspace is temporary storage an operation needs in addition to its inputs and outputs.
+分配器（Allocator）负责统筹管理显存申请。PyTorch 的缓存分配器（Caching Allocator）在张量停止使用某块显存后，可以将其保留在缓存池中，以便后续分配直接复用，避免反复触发高昂的设备级底层分配开销。已分配字节数（Allocated Bytes）统计当前活跃张量实际占用的存储；已预留字节数（Reserved Bytes）则同时涵盖活跃存储与分配器留作复用的缓存空间。峰值显存（Peak Memory）是指定时间区间内观测到的最高显存占用；工作区（Workspace）则是某个算子除输入输出外额外需要的临时显存。
 
-Fragmentation means free storage is divided into pieces that cannot satisfy a particular request efficiently. Size classes group allocation sizes; an inactive split is an unused part of a split allocation segment. A memory snapshot records the allocator's state for inspection. In-place operations update existing storage, but aliases and autograd—the system that records operations for differentiation—may still need the old values. Reserved memory exceeding allocated memory is therefore not by itself a leak, and releasing cached blocks cannot free live tensors.
+碎片化（Fragmentation）指虽然空闲显存总量看似充足，却被割裂成零散片段，无法高效满足某次新的连续申请。尺寸分级（Size Class）对不同大小的分配归类管理；非活跃切分块（Inactive Split）则是被切分后的显存段中当前未被使用的剩余部分。显存快照（Memory Snapshot）用于导出分配器内部状态以供诊断。原地操作（In-Place Operation）会直接覆写现有存储，但别名张量或自动求导机制（Autograd，用于记录计算图以求导）可能仍需要保留旧值。由此可见，已预留显存高于已分配显存本身并不是内存泄漏，而清理缓存块也绝不可能释放仍在活跃使用中的张量。
 
-An output pipeline moves device results into host buffers and hands completed results to a consumer, such as an encoder or storage client. A buffer pool reuses a bounded set of allocations. Backpressure is the wait imposed when every slot is still owned by a transfer or consumer; it prevents unbounded queued results. A future represents eventual completion or failure of a worker task. This lesson applies allocator lifetime to both GPU and CPU ownership, after Lesson 6 established input-stream dependencies.
+输出流水线负责把设备计算结果搬移到主机缓冲区，并移交给下游消费者（如编码器或存储客户端）。缓冲池（Buffer Pool）循环复用固定数量的有界分配；背压（Backpressure）指当池中所有槽位仍被传输或消费者占用时强加给生产者的等待，用以防止待处理输出无限堆积撑爆内存；Future 对象则代表某个工作任务的最终完成或失败状态。承接第 6 课确立的输入流依赖，本课将分配器生命周期与所有权管理同时贯彻到 GPU 与 CPU 两侧。
 
-Read/write accounting counts bytes moved. An allocation-lifetime diagram asks when each allocation must coexist, which determines whether the workload fits and whether allocator state is being mistaken for a leak.
+读写账本统计的是“搬移了多少字节”；分配生命周期图则追问“每块分配在哪些时刻必须同时存在”——这直接决定了工作负载能否装入显存，以及工程师是否把正常的分配器缓存状态误判成了显存泄漏。
 
-An allocation contributes to memory demand for as long as some operation needs it. Inputs, outputs, workspaces, communication buffers and compiler or graph pools can overlap in lifetime. Peak demand occurs where the largest set must coexist, so shortening one long-lived allocation can matter more than reducing several small ones.
+只要仍有某个操作需要用到一块显存，它就会持续计入显存需求。输入、输出、算子工作区、通信缓冲区以及编译器或 CUDA Graph 内存池的生命周期往往相互重叠。峰值显存出现在最多分配必须同时共存的那一瞬间；因此，缩短某一个长生命周期大张量的存活时间，往往比缩减若干小张量更见效。
 
-When a tensor is no longer needed, PyTorch's caching allocator can keep its storage for a later allocation. `memory_allocated` describes live tensor storage known to the allocator; `memory_reserved` includes both active storage and allocator-held capacity. They are overlapping quantities, not two memory bills to add together. High reserved memory after tensors are freed can therefore be normal reuse behavior.
+张量不再被需要时，PyTorch 缓存分配器可以将其底层存储留作后续复用。`memory_allocated` 反映分配器追踪的活跃张量存储，`memory_reserved` 则同时包含活跃存储与分配器持有的预留容量——两者是包含与重叠关系，绝不能当作两笔独立显存开销相加。因此，张量释放后预留显存依然居高不下，往往只是正常的复用机制在起作用。
 
-![Allocator lifetime](#diagram-6-allocator-lifetime)
+![显存分配器生命周期](#diagram-6-allocator-lifetime)
 
-Free capacity is not always available in a useful shape. Inactive split blocks and mismatched size classes can prevent a new request from fitting efficiently. Allocation retries and memory snapshots help distinguish this pressure from genuinely live tensors. `empty_cache()` can release eligible unused cached storage, but it cannot release a tensor that still has a live reference. In-place changes are safe only when aliases and autograd do not require the previous values. Training-specific checkpointing and state sharding address different causes of long lifetimes.
+空闲容量未必总能以恰当的形态供新请求使用。非活跃切分块与尺寸分级不匹配，都可能导致新分配无法顺利落位。分配重试计数（Allocation Retries）与显存快照能帮助你把碎片化压力与真正存活的活跃张量区分开来。调用 `empty_cache()` 可以归还符合条件的空闲缓存段，却对仍被活跃引用的张量无能为力。原地修改仅在确认没有别名且 Autograd 不再需要旧值时才是安全的。至于训练特有的激活重计算（Checkpointing）与状态分片（Sharding），解决的则是长生命周期激活与模型状态的另一类根因。
 
-An output pipeline extends lifetime beyond the GPU kernel. A device-to-host copy must finish before the CPU reads its destination. The CPU consumer must then finish before that host buffer is reused. The device source must remain valid until the copy stops reading it. A bounded pool returns a slot only after these owners have released it; when no slot is free, backpressure waits instead of allocating an unbounded queue.
+输出流水线把数据的生命周期进一步延伸到了 GPU Kernel 结束之后：设备到主机（D2H）拷贝完成前，CPU 绝不能读取目标主机缓冲区；CPU 消费者消费完成前，该主机缓冲区绝不能被回收复用；拷贝读完数据前，设备端源缓冲区也必须保持有效且不可被覆写。有界缓冲池只有在上述每一任所有者都释放使用权后才会归还槽位；当暂无空闲槽位时，背压机制会主动等待，而不会放任队列无限扩容。
 
-![Output ownership lasts through consumption](reference/diagrams/d2h-output-ownership.svg)
+![输出所有权须延续至消费完成](reference/diagrams/d2h-output-ownership.svg)
 
-Capacity and bandwidth are different problems. Reducing reserved memory may not speed a step, while shortening one large live interval can enable a larger useful batch even with unchanged kernel time.
+显存容量与显存带宽属于两类不同问题。压低预留显存未必能让单步执行变快；反过来，即便单个 Kernel 耗时丝毫未变，缩短一段大块活跃显存的生命周期也可能让你得以容纳更大的有效批次。
 
-CUDA memory pools and stream-ordered allocation make reuse and ordering explicit below the framework layer; they do not reduce live tensor bytes.
+CUDA 内存池与流有序分配（Stream-Ordered Allocation）在框架层之下把显存复用与流依赖显式化，但它们同样不会凭空减少活跃张量本身所占用的字节数。
 
 **Practice**
 
-Use Lab 12 to distinguish live and reserved memory, then Lab 20 to verify when output buffers can safely be reused.
+运行 Lab 12 区分活跃显存与预留显存，随后通过 Lab 20 验证输出缓冲区在何时才能安全复用。
 
-- [Lab 12: Follow live, cached, and released GPU memory](reference/labs/12_allocator_lifetime.md)
-- [Lab 20: Drain a bounded D2H output pipeline](reference/labs/20_d2h_pipeline.md)
+- [Lab 12: 追踪活跃、缓存与已释放的 GPU 显存](reference/labs/12_allocator_lifetime.md)
+- [Lab 20: 排空有界 D2H 输出流水线](reference/labs/20_d2h_pipeline.md)
 
 **Mental model**
 
-Live tensor storage determines the irreducible memory demand. Allocation reuse can avoid repeated system work, but safe reuse still follows tensor ownership and stream completion.
+活跃张量存储决定了不可压缩的显存刚需。分配器复用可以省去重复的系统级分配开销，但任何安全复用都必须严格服从张量所有权与 CUDA Stream 完成顺序。
 
-## 9. Efficient numerical-library execution
+## 9. 高效数值库执行
 
 **Objective**
 
-Align matrix dimensions, batches, and dtypes with efficient library kernels.
+使矩阵维度、批次大小与数据类型对齐到高效的数值库算子实现。
 
 **How it works**
 
-A numerical library selects an implementation using the operation, dimensions, layout, numerical format and hardware. General matrix multiplication (GEMM) multiplies an M-by-K matrix by a K-by-N matrix to produce M-by-N values: M and N are output dimensions, while K is the dimension summed over. A tile is a smaller rectangular piece handled cooperatively by the implementation. Dispatch chooses the implementation; a cast converts values between numerical formats.
+数值库会综合运算类型、张量维度、内存布局、数值格式与目标硬件来挑选底层 Kernel 实现。通用矩阵乘法（GEMM）将 M×K 矩阵与 K×N 矩阵相乘得到 M×N 结果：M 和 N 为输出维度，K 为执行累加归约的维度。分块（Tile）是算子协同计算的更小矩形子块；分发（Dispatch）负责选定具体 Kernel；类型转换（Cast）则在不同数值表示格式之间转换数据。
 
-Padding adds unused or neutral values to reach a supported or efficient shape. It is valid only when the original result is preserved, such as adding matching zero entries along K. Shape alignment means dimensions suit a kernel's tile sizes; pointer alignment instead concerns memory addresses. Tensor Core hardware supports particular arithmetic paths, not every possible shape or dtype. The goal is to preserve useful work while choosing an efficient library path, not to enlarge the task until a benchmark looks faster.
+填充（Padding）通过追加无用或中性数值使张量达到受支持或更高效的维度。填充仅在保证原始数学结果不变的前提下合法，例如沿归约维 K 为两个操作数同步补零。形状对齐（Shape Alignment）关注维度能否契合算子的分块尺寸；指针对齐（Pointer Alignment）关注的则是底层内存首地址对齐。Tensor Core 硬件仅支持特定的算术路径，而非任意形状与 dtype 组合。优化的目标是在完整保留有效工作量的前提下命中高效库路径，而绝不是通过人为放大问题规模把基准数字“刷得更好看”。
 
-Layout determines how bytes arrive; shape and precision determine which maintained library kernel can consume them and whether Tensor Core tiles are used efficiently.
+内存布局决定了数据字节如何送达计算单元，而张量形状与数值精度则决定了官方维护的数值库能够调用哪一个 Kernel，以及 Tensor Core 分块能否被充分填满。
 
-A library receives an operation together with its shapes, dtypes and layout, then selects an implementation for the available hardware. A matrix kernel divides the work into tiles. Dimensions that leave small partial tiles may use the selected implementation inefficiently, while a nearby larger shape may select a different kernel or fit its tiles better.
+数值库在收到一个操作及其形状、dtype 和布局后，会针对当前可用硬件选择具体实现。矩阵算子把大矩阵切分为若干分块计算：如果维度在末尾留下零碎的部分分块，所选实现的硬件效率就会下降；有时稍微大一点的临近维度反而会触发更高效的 Kernel 或更完美地契合分块边界。
 
-Padding can exploit that behavior, but it adds work. For a matrix product, zero padding along the reduction dimension preserves the original sum when both operands are padded consistently. The kernel still multiplies the extra entries. A faster kernel is useful only if the complete padded calculation, including preparation and result handling, finishes sooner for the same useful output. Useful floating-point operations (FLOPs) or tokens and padded FLOPs or tokens must therefore remain separate counts.
+填充可以利用这一特性，但它会引入额外工作量。对于矩阵乘法，只要沿归约维 K 对两个输入矩阵一致补零，最终求和结果保持不变，但 Kernel 仍须对多出来的零元素执行乘法运算。因此，更快的 Kernel 只有在“包含预处理、填充与结果裁剪在内的总耗时”比原方案更短、且产出完全等价的有效输出时才有意义。有效浮点运算量（FLOPs）或有效 Token 数，必须与填充后的总 FLOPs 或总 Token 数严格区分计数。
 
-Precision affects both bytes and eligible arithmetic. Stored inputs may use one format, multiplication another internal mode, accumulation a wider format and outputs a final rounded format. Casts and scaling add operations of their own. A dtype change or aligned dimension alone does not prove Tensor Core execution; library dispatch and kernel evidence establish the actual path.
+数值精度同时影响搬运字节数与可调用的算术硬件路径：输入存储可能使用一种格式，内部乘法采用另一种模式，累加使用更宽的位宽，最终写回再舍入为输出格式；而类型转换与缩放（Scaling）本身又会引入额外操作。仅仅改变 dtype 或对齐维度，本身并不能证明程序真的走上了 Tensor Core 路径——唯有库分发记录与 Kernel 级硬件证据才能确认实际执行的计算路径。
 
-Representative shapes, batches, dtypes and layouts expose these choices without changing model semantics. Alignment requirements depend on the library, version and operation rather than one universal multiple. Time, memory and output error describe the result together. Attention-specific backend selection and scaled dot-product attention (SDPA) experiments build on this model in the Inference course.
+选取具有代表性的形状、批次、dtype 与布局，可以在不改变模型语义的前提下暴露数值库的分发特性。对齐要求高度依赖于具体的数值库、版本号与算子类型，并不存在放之四海而皆准的单一倍数。耗时、显存占用与输出数值误差三者共同刻画最终结果。注意力机制专用的后端选型与缩放点积注意力（SDPA）实验将在《LLM 推理》课程中基于这一模型继续深化。
 
-![Shape and precision](#diagram-7-shape-and-precision)
+![形状与精度选择](#diagram-7-shape-and-precision)
 
-A mathematically smaller shape can run slower when it selects a poor kernel, wastes a final tile, or prevents fusion. Padding can improve kernel efficiency while increasing total work, so comparisons must normalize useful work.
+数学规模更小的形状有时反而跑得更慢，原因可能是命中了低效 Kernel、浪费了末尾分块，或者阻碍了算子融合。填充虽能提高单个 Kernel 的硬件效率，却同时增加了总计算量，因此跨方案对比时必须按有效工作量进行归一化。
 
 **Practice**
 
-Run the supplied Lab 10 shape and precision survey, preserving each case's numerical contract. For the optional fixed-work padding extension, implement and include conversion, padding and cropping costs before comparing total time.
+运行本课提供的 Lab 10 形状与精度测绘实验，确保每个测试用例都满足各自的数值正确性契约。若开展可选的固定有效工作量填充扩展练习，请务必将类型转换、填充与裁剪开销全部计入总耗时后再做对比。
 
-- [Lab 10: Survey library behavior across shapes and dtypes](reference/labs/10_shape_precision.md)
+- [Lab 10: 测绘库实现在不同形状与数据类型下的行为](reference/labs/10_shape_precision.md)
 
 **Mental model**
 
-Library dispatch depends on dtype, dimensions, strides, alignment, and hardware. A small amount of shape padding can improve utilization, but excess padding wastes work and memory.
+数值库分发取决于 dtype、维度、步幅、对齐与硬件架构。适度的形状填充有时能提升硬件利用率，但过度填充则会白白浪费计算与显存资源。
 
-## 10. Parallel imbalance and completion tails
+## 10. 并行负载不均与长尾完成效应
 
 **Objective**
 
-Distinguish lane divergence, uneven blocks, uneven ranks, and the final partial scheduling wave.
+清晰区分线程束通道分化（Lane Divergence）、线程块工作不均、Rank 偏斜以及末尾部分调度波次（Partial Scheduling Wave）。
 
 **How it works**
 
-Load imbalance means parallel tasks take different amounts of time, leaving some workers idle while others finish. Makespan is the elapsed time until all tasks are done. Contention occurs when workers compete for the same resource. A partial grid wave occurs when too few blocks remain to fill the available resident-block slots. That scheduling tail differs from tail latency, which describes slow observations in a distribution such as p95.
+负载不均（Load Imbalance）指并行任务执行耗时不一，导致部分工作单元早已完工闲置，而整体仍不得不苦等慢任务收尾。完工总时长（Makespan）即从开始到所有任务全部结束的流逝时间。资源争用（Contention）发生在多个工作单元竞争同一硬件资源时。部分网格波次（Partial Grid Wave）指网格末尾剩余的线程块（Thread Block）数量不足以填满所有可用的常驻块槽位。这类调度尾部效应与尾延迟（Tail Latency）并非同一概念——后者指的是耗时分布中的慢尾分位数（如 p95）。
 
-Warp divergence is another level: lanes within one warp follow different paths. Shared memory is divided into independently serviced banks. A bank conflict occurs when accesses to different words compete for the same bank's service; supported same-word broadcasts are different. A persistent kernel keeps workers active to take more tasks instead of launching a fresh grid for each batch of work. These concepts all involve unused capacity, but their causes and fixes differ. Diagnose the level of imbalance before changing task sizes, grouping or scheduling.
+线程束分化（Warp Divergence）则位于更细的一级：同一个 Warp 内的不同线程通道（Lane）走上了不同控制流分支。共享内存（Shared Memory）被划分为多个可独立响应的存储体（Bank）；当同一访问请求需要读写落在同一 Bank 上的不同字地址时，便发生 Bank 冲突（Bank Conflict），而受支持的同字广播（Broadcast）则不属于冲突。持久化算子（Persistent Kernel）让常驻工作线程持续领用新任务，而非为每批任务反复启动全新网格。以上概念都会导致算力闲置，但诱因与治理手段大相径庭——在调整任务粒度、分组策略或调度方式之前，务必先诊断不均衡究竟发生在哪一层。
 
-The local lessons have covered launch overhead, data movement, allocation, shapes and precision. Now distinguish idle lanes, uneven blocks and partial grid waves before introducing distributed scaling. Rank skew is a preview of the same completion-time problem across workers in Lesson 11.
+前面几课的本地优化已覆盖启动开销、数据搬运、显存分配、张量形状与数值精度。现在，在步入分布式扩展之前，先要把闲置通道、耗时不均的线程块与末尾部分网格波次理清；其中的 Rank 偏斜现象，也正是第 11 课跨工作节点完工耗时问题的先声。
 
-Parallel work finishes when its last required task finishes. To explain unused capacity near that point, first identify which unit is uneven: lanes within a warp, blocks within a grid, or processes across a distributed job.
+任何并行作业的结束时刻都取决于最后一个必需任务的完工时间。想要解释接近收尾时的算力闲置，首先要锁定不均衡的载体：是单个 Warp 内的线程通道，是网格内的线程块，还是分布式作业里的各个进程？
 
-Inside a warp, divergent branches run with different active-lane masks. Lanes on one path do not perform useful work while the other path's instructions execute. Across blocks, data-dependent work, contention or unequal tiles can instead give whole blocks different durations. These are separate causes even when both leave execution capacity unused.
+在单个 Warp 内部，发散分支会以不同的活跃通道掩码（Active-Lane Mask）串行执行；当执行其中一条路径的指令时，另一条路径上的通道无法做有效计算。而在线程块层级，数据相关的计算量差异、资源争用或尺寸不一的分块则会导致不同线程块整体耗时悬殊。尽管两者最终都表现为执行算力未充分释放，但成因截然不同。
 
-A partial final wave needs no unequal durations at all. Suppose earlier waves fill all available resident-block slots, but only a few blocks remain. Those blocks still have to run, leaving other slots unused until the grid completes. Comparing the grid size with concurrent block capacity explains this scheduling tail. A uniform-work control helps distinguish it from blocks that are individually slow.
+末尾部分波次甚至完全不需要各线程块耗时不等。假设前面几波恰好把所有 SM 上的常驻块槽位塞满，最后却只多出寥寥几个线程块——这些块依然必须跑完，于是直到整个网格结束前，其余大量槽位都只能空转。将网格总块数与设备并发块容量相对比，就能解释这一调度长尾；而构建一份工作量完全均匀的对照实验，则能把部分波次与个别异常慢块区分开来。
 
-![Kernel geometry, residency, and wave tails](reference/diagrams/kernel-geometry-residency-and-wave-tails.svg)
+![算子网格几何、驻留度与波次尾部效应](reference/diagrams/kernel-geometry-residency-and-wave-tails.svg)
 
-Across ranks, one worker may reach a collective later than its peers. Their apparent communication time then includes waiting for its arrival. Per-rank timelines separate that skew from the transfer itself. Active-lane metrics, block-work distributions and rank timelines answer different questions and should not substitute for one another. Bank conflicts, registers, spills and occupancy can explain a kernel's behavior; implementing their low-level repair belongs to Custom CUDA Kernels.
+上升到多 Rank 层面，某个工作进程可能比其他同伴更晚抵达集合通信同步点；此时其他 Rank 观测到的“通信耗时”其实掺杂了等待它到齐的偏斜时间。唯有通过逐 Rank 时间线，才能把到达偏斜（Rank Skew）与真正的网络数据搬运拆分开。活跃通道指标、块级工作分布与逐 Rank 时间线各自回答不同层面的问题，不可彼此替代。至于 Bank 冲突、寄存器压力、寄存器溢出（Spill）与占用率（Occupancy），它们可以帮助解释底层 Kernel 行为，而其精细的底层修复则属于《自定义 CUDA 算子》课程的范畴。
 
-These problems can all leave execution resources idle, but they arise at different scheduling levels. A branch rewrite cannot remove a one-block tail, and adding blocks cannot equalize variable per-rank data.
+以上各类问题都会让计算资源闲置，但它们扎根于完全不同的调度层级：重写分支条件消不掉末尾单块拖尾，单纯增加线程块数量也拉不平各 Rank 之间不均匀的输入数据。
 
-![Tail diagnosis](#diagram-9-tail-diagnosis)
+![长尾效应诊断](#diagram-9-tail-diagnosis)
 
 **Practice**
 
-Use Lab 15 to distinguish unequal task work from a partial final grid wave before choosing a balancing change.
+运行 Lab 15，在选择负载均衡改造方案前，先准确区分任务负载不均与末尾部分网格波次。
 
-- [Lab 15: Distinguish task imbalance from partial grid waves](reference/labs/15_tail_load_balance.md)
+- [Lab 15: 区分任务负载不均与部分网格波次](reference/labs/15_tail_load_balance.md)
 
 **Mental model**
 
-Unused lanes, unequal block or rank work, and a partial final grid wave are different causes of idle capacity. Identify which unit finishes late before changing how work is grouped.
+闲置线程通道、耗时不均的线程块或 Rank、以及末尾部分网格波次是导致算力闲置的三种不同成因。在动手改变任务划分方式前，必须先查明究竟是哪一层级的单元在拖慢收尾。
 
-## 11. GPU communication paths and performance
+## 11. GPU 通信路径与性能分析
 
 **Objective**
 
-Establish a correct message-size baseline, identify the actual transport, test one job-local change, and decide whether it deserves an application trial.
+建立可信的消息尺寸性能基线，查明作业实际选中的传输路径，开展单一作业级变量试验，并判断是否值得投入应用层验证。
 
 **How it works**
 
-Communication tuning means reducing the time that correct data exchange adds to a workload. NVIDIA Collective Communications Library (NCCL) implements GPU communication operations such as all-reduce. It chooses among available paths and algorithms; it does not create the physical network. InfiniBand is a switched network architecture, RDMA over Converged Ethernet (RoCE) supplies remote direct memory access (RDMA) over Ethernet, and GPUDirect RDMA permits a supported network interface card (NIC) to access GPU memory directly. Fundamentals explains those layers; here the question is which path a real job selected and whether changing one choice helps.
+通信调优的目标是在保证数据交换完全正确的前提下，压低通信为整体工作负载增加的时间开销。NVIDIA 集合通信库（NCCL）负责实现 All-Reduce 等多卡通信原语——它在现有可用路径与算法之间做选择，但无法凭空变出物理网络。InfiniBand 是一种交换式高性能网络架构；融合以太网上的 RDMA（RoCE）在以太网上提供远程直接内存访问（RDMA）能力；GPUDirect RDMA 则允许受支持的网卡（NIC）直接访问 GPU 显存。《GPU 基础》已阐明这些分层架构；本课要回答的核心问题是：某个实际运行的作业究竟选用了哪条路径，以及改变单一配置能否带来实质改善。
 
-A transport is the software/data-transfer path, such as NCCL's Socket or IB transport. The IB name also covers RoCE through the verbs interface; a log containing IB does not necessarily mean an InfiniBand physical link. An algorithm organizes collective exchanges, while a protocol controls how NCCL chunks and synchronizes those exchanges. A queue pair (QP) is an adapter work-queue pair; increasing QPs can spread network flows, but also adds overhead. These are distinct experimental factors, not a checklist of switches to enable together.
+传输方式（Transport）指底层软件与数据搬运通道，例如 NCCL 的 Socket 传输或 IB 传输。需要注意，IB 这一名称同样涵盖经由 Verbs 接口运行的 RoCE，因此日志中出现 IB 并不必然意味着物理链路就是 InfiniBand。集合算法（Algorithm）决定节点间如何组织数据交换，而协议（Protocol）控制 NCCL 如何切分数据块与同步传输。队列对（QP，Queue Pair）是网卡适配器上的收发工作队列对；增加 QP 数量可以分散网络流以缓解拥塞，但同时也会带来额外协议与适配器开销。它们是彼此独立的实验变量，绝非应当一口气全打开的调优开关清单。
 
-Complete local timing, profiling and load-balance lessons first. Revisit Fundamentals Lesson 12 for networking layers and collective semantics. Use this lesson before Lesson 12's scaling/overlap experiment so a degraded transport is not mistaken for an application scheduling problem.
+开始本课前，请先完成本地计时、性能剖析与负载均衡相关课程，并温习《GPU 基础》第 12 课关于网络分层与集合语义的内容。务必在进入第 12 课的扩展性与通信重叠实验前学完本课，以免把底层退化的传输路径误诊为上层应用调度问题。
 
-A collective needs both a usable data path and agreement among its participating processes. Physical connectivity makes a path possible; communicator initialization selects how this job will use it. Performance depends on what happens after that selection.
+一次成功的集合通信既需要健康可用的物理数据路径，也需要所有参与进程达成一致。物理互联使某条路径成为可能，通信器（Communicator）初始化决定当前作业实际选用哪条路径，而最终性能表现则取决于选定路径之后的真实执行情况。
 
-### Qualify the path before measuring candidates
+### 在测量候选方案前先验证通信路径
 
-Topology and port-state queries describe the available attachment and network, while NCCL startup logs describe what a particular communicator selected. GPU/NIC proximity, active ports, payload transport and GPU-memory registration are different observations. IP interfaces and RDMA HCAs also use different name spaces. Socket traffic can serve setup even when payloads use RDMA; `NET/IB` alone therefore cannot establish GPUDirect RDMA. Registration can use a supported peer-memory or DMA-BUF (Linux’s framework for sharing buffers between device drivers) path, so a missing `nvidia-peermem` module is not conclusive.
+拓扑与端口状态查询反映的是主机上客观存在的硬件连接与网络状态，而 NCCL 启动日志揭示的才是特定通信器在本次作业中实际选中的路径。GPU/NIC 拓扑亲和性、活跃端口、负载传输通道与 GPU 显存注册属于四项截然不同的观测维度；同时，IP 网卡接口名与 RDMA HCA 设备名使用完全不同的命名空间。即便业务负载走的是 RDMA，控制面建连阶段仍可能使用 Socket 流量，因此仅凭日志里的一句 `NET/IB` 无法证明已经启用 GPUDirect RDMA。GPU 显存注册既可能走受支持的对等内存模块路径，也可能走 Linux 设备驱动间缓冲区共享框架 DMA-BUF，所以看不到 `nvidia-peermem` 内核模块并不能直接断定不支持直接显存传输。
 
-Device and topology queries, communicator startup logs and collective benchmark rows answer different questions: what paths exist, what this job selected and how its collective behaved. The NCCL library loaded by a standalone benchmark may differ from the one used by PyTorch.
+设备与拓扑查询、通信器启动日志以及集合微基准测试报表分别回答三个独立问题：平台上有哪些路径、本次作业选中了哪条路径，以及集合通信在选定路径上跑得如何。此外，独立微基准工具动态链接的 NCCL 库版本，也可能与 PyTorch 内部打包的 NCCL 版本不同。
 
-![Network evidence before application tuning](reference/diagrams/network-evidence-sequence.svg)
+![应用调优前的网络基准证据顺序](reference/diagrams/network-evidence-sequence.svg)
 
-### Read a complete size curve, not its best row
+### 解读完整的消息尺寸曲线，而非只盯着最佳一行
 
-An asynchronous collective returns a Work handle representing pending work. For this CUDA/NCCL path, `work.wait()` joins completion to the current CUDA stream; it does not by itself mean the CPU has waited for device completion. A host timing observation still needs the relevant event or device synchronization.
+异步集合通信调用会返回一个代表待完成任务的 `Work` 句柄。在这条 CUDA/NCCL 执行路径上，`work.wait()` 仅将通信完成事件汇合到当前 CUDA Stream，其本身并不意味着 CPU 已经阻塞等待设备任务结束；如果要做主机侧耗时测量，仍须配合相应的 CUDA Event 或设备同步。
 
-The logical payload is the tensor size being reduced. Dividing that size by elapsed time gives algorithmic bandwidth. NCCL Tests also reports a collective-specific normalized bus bandwidth. For all-reduce with N ranks and logical payload S bytes, `algbw = S / time_seconds / 1e9` and `busbw = algbw × 2(N−1)/N`. The second expression is a normalization for comparing collective work; it is not a hardware traffic counter. With two ranks the multiplier is one, so equal algbw and busbw are expected. They do not establish saturation. Keep MiB (2²⁰ bytes), GB/s (10⁹ bytes/s), and link rates in Gb/s (bits/s) distinct.
+逻辑负载（Logical Payload）指参与归约的张量字节大小；将其除以耗时得到算法带宽（Algorithmic Bandwidth，algbw）。NCCL Tests 还会汇报按集合操作类型归一化后的总线带宽（Bus Bandwidth，busbw）。对于包含 N 个 Rank、逻辑负载为 S 字节的 All-Reduce：`algbw = S / time_seconds / 1e9`，`busbw = algbw × 2(N−1)/N`。后一个公式是用于横向对比不同规模集合工作的归一化换算，并非硬件线路上的真实流量计数器。当 Rank 数为 2 时，换算系数恰好为 1，因此 `algbw` 与 `busbw` 数值相等属于正常现象，并不代表链路已达饱和。此外，务必严格区分 MiB（2²⁰ 字节）、GB/s（10⁹ 字节/秒）与链路比特率 Gb/s（比特/秒）。
 
-### Why a comparison needs a fresh communicator
+### 为何变量对比必须启用全新的通信器
 
-Automatic selection is the baseline for identifying a useful intervention. Transport, GPU-memory access, collective algorithm and QP count change different parts of execution. A comparison is meaningful only when the selected path is eligible and all other work, ranks and transport conditions remain fixed. Communicator initialization consumes these settings, so a fresh process isolates a candidate from an already initialized baseline. Site interface/plugin configuration is part of the environment contract; inherited experimental overrides would confound the comparison. More network flows can improve distribution while adding latency and adapter overhead, so extra configuration is not evidence of improvement.
+默认自动选择策略是检验任何人工干预是否有效的基准线。传输方式、GPU 显存访问路径、集合算法与 QP 数量分别作用于通信执行的不同环节。只有当目标路径确实合法可用，且其他工作量、Rank 排布与传输条件保持完全固定时，对比才有效。由于这些参数是在通信器初始化阶段被读取消费的，必须拉起全新进程来隔离候选方案与已初始化基线。集群站点的网卡接口与插件配置属于环境契约的一部分，若进程意外继承了遗留实验环境变量，就会污染对比结论。增加网络流数量虽然可能改善负载均衡，却也可能推高延迟与适配器开销，因此“配了更多调优参数”绝不等于“获得了性能提升”。
 
-MPI, the Message Passing Interface, coordinates cooperating processes. In an MPI-enabled NCCL benchmark, MPI coordinates ranks while NCCL performs the GPU collective.
+消息传递接口（MPI）用于协调多个协同进程。在启用了 MPI 的 NCCL 基准测试中，MPI 负责拉起并协调各个 Rank 进程，而真正执行 GPU 集合通信的是 NCCL。
 
-Two fast GPUs can spend most of a step waiting for communication. Wrong placement, a slow link, network congestion or one late rank can overwhelm a small algorithmic improvement. A synthetic all-reduce curve isolates part of the problem; only a subsequent application measurement establishes useful benefit.
+两颗算力强劲的 GPU 完全可能把单步大部分时间都耗在等待通信上。错误的进程放置、退化的互联链路、网络拥塞或单个迟到 Rank，足以瞬间吞没精巧的算法优化收益。合成的 All-Reduce 消息尺寸曲线只隔离并刻画了系统的一部分，唯有紧随其后的真实应用层测量才能验证端到端实用价值。
 
 **Practice**
 
-On the separate fabric cluster, complete Advanced Lab 05, then use Labs 09 and 10 to relate the verified transport to a message-size curve.
+在单独验收的多卡互联集群上，先完成《高级通信实验》的 Lab 05 建立平台基准契约，随后借助 Lab 09 与 Lab 10 将经核验的传输路径与消息尺寸性能曲线关联起来。
 
-- [Lab 05: Establish the optimization platform contract](../advanced-gpu-communication/reference/labs/05_transport_readiness.md)
-- [Lab 09: Measure a two-node NCCL message-size curve](../advanced-gpu-communication/reference/labs/09_nccl_transport_sweep.md)
-- [Lab 10: Run and interpret NVIDIA NCCL Tests on Slurm](../advanced-gpu-communication/reference/labs/10_nccl_tests_report.md)
+- [Lab 05: 建立优化平台基准契约](../advanced-gpu-communication/reference/labs/05_transport_readiness.md)
+- [Lab 09: 测绘双节点 NCCL 消息尺寸曲线](../advanced-gpu-communication/reference/labs/09_nccl_transport_sweep.md)
+- [Lab 10: 在 Slurm 上运行并解读 NVIDIA NCCL Tests](../advanced-gpu-communication/reference/labs/10_nccl_tests_report.md)
 
 **Mental model**
 
-Separate four claims: the platform supports a path; this job selected it; the collective performs correctly and quickly on it; the application benefits. Each claim needs its own evidence. Neither a product name nor a high utilization percentage establishes all four. Begin with the actual GPU → local attachment → NIC → fabric → remote NIC → GPU path, then examine operation semantics and timing.
+务必将四项主张严格区分：平台硬件支持某条路径；本次作业实际选中了它；集合通信在该路径上运行正确且高速；最终应用程序确实从中受益。每项主张都需要各自独立的证据支撑——既不能凭硬件产品名称断言，也不能靠偏高的利用率百分比代证。排查始终从真实的 GPU → 本地互连 → NIC → 网络交换矩阵 → 远端 NIC → GPU 物理链路起步，再逐层审视算子语义与计时边界。
 
-## 12. Distributed scaling and communication overlap
+## 12. 分布式扩展与通信重叠
 
 **Objective**
 
-Separate useful compute, communication, exposed communication, and synchronization imbalance.
+精准拆分有效计算、集合通信、暴露通信与同步偏斜带来的耗时。
 
 **How it works**
 
-Distributed optimization asks how work and communication combine across processes. A rank identifies a participating process. Data-parallel execution gives ranks different input work; in training, Distributed Data Parallel (DDP) keeps a model replica on each rank and combines gradients. Parameters are the model's adjustable values; loss is the numerical objective used to judge its output. A gradient describes how changing a parameter affects loss; backward computes gradients, and the optimizer uses them to update parameters. This short training example illustrates a general communication dependency rather than replacing the Training course.
+分布式优化探讨计算工作与跨进程通信如何协同叠加。Rank 用来标识分布式作业中的单个参与进程。数据并行（Data-Parallel）执行给不同 Rank 分配互不相同的输入数据；在模型训练中，分布式数据并行（DDP）在每个 Rank 上维护一份完整模型副本并汇总同步梯度。参数（Parameter）是模型可学习的权重，损失（Loss）是评价输出优劣的数值目标，梯度（Gradient）描述参数微调对损失的影响；反向传播（Backward）计算梯度，优化器（Optimizer）则依据梯度更新参数。这里以精简训练步骤为例阐释通用通信依赖规律，而非替代专门的《LLM 训练》课程。
 
-A collective is a group communication operation. A bucket combines several values into one transfer, and becomes ready when those values have been produced. Communication is overlapped when independent computation progresses at the same time. Exposed communication is the part still delaying completion on the critical path—the chain of dependencies that determines total elapsed time. An asynchronous call returning early alone does not demonstrate useful overlap.
+集合通信（Collective）是面向整个进程组的协同通信操作。梯度桶（Bucket）把多个张量打包合并为单次传输，当桶内所需数值全部产出后即变为就绪状态。当独立计算能够与通信同时推进时，称为通信重叠（Overlapped）；而在重叠之后依然留在关键路径（决定端到端总耗时的依赖链）上推迟完成的那部分通信时间，称为暴露通信（Exposed Communication）。仅仅观测到某个异步调用提前返回，本身绝不能证明发生了有效重叠。
 
-A measured single-GPU baseline, local imbalance diagnosis and Lesson 11's qualified communication path are prerequisites for useful scaling evidence. Distributed execution adds data partitioning, process placement and collective dependencies; one slow rank can now set the completion time for all ranks.
+可靠的单卡基线、本地负载不均诊断能力以及第 11 课经验证的通信路径，是获取有效扩展性证据的三大前提。分布式执行额外引入了数据切分、进程放置与集合依赖——此刻，哪怕只有一个慢速 Rank，也会拖慢全体 Rank 的完工时刻。
 
-In fixed-work strong scaling, the same global task is split among more ranks. Compare its one-rank time T1 with its N-rank time TN: speedup is `T1/TN`, and efficiency is `T1/(N*TN)`. For two ranks TN is T2. Weak scaling asks a different question: each rank keeps the same local work, so adding ranks increases the global task.
+在固定总工作量的强扩展（Strong Scaling）测试中，同一份全局任务被拆分到更多 Rank 上执行。比较单卡耗时 T1 与 N 卡耗时 TN：加速比定义为 `T1/TN`，扩展效率定义为 `T1/(N*TN)`（两卡场景下 TN 即 T2）。弱扩展（Weak Scaling）回答的则是另一个问题：每个 Rank 维持相同的本地工作量，因此增加 Rank 数的同时也在按比例扩大全局总任务。
 
-DDP illustrates the dependencies. Each rank holds a model replica and processes its assigned input. DDP averages gradients across ranks before the dependent optimizer update. With equal-sized disjoint batches and the same local mean-loss convention, a global batch of 64 can be split into 32 examples per rank on two ranks. Giving each rank 64 would double the work. Initial state, data and optimizer settings must also agree; reduced-precision reduction order can still cause numerical differences.
+DDP 清晰展现了其中的依赖结构：每个 Rank 持有模型副本并处理各自的那份数据，在依赖梯度的优化器更新执行前，DDP 会跨 Rank 对梯度求平均。在各 Rank 处理等长且互不相交的子批次、并沿用相同局部平均损失约定的前提下，全局批大小 64 拆到两张卡上应当是每张卡 32 条样本——如果每张卡仍喂入 64 条，那就悄悄把总工作量翻了一倍。除此之外，初始模型状态、输入数据与优化器超参也必须完全一致；即便如此，低精度归约顺序的细微变化仍可能导致可解释的数值差异。
 
-![Fixed-work one-rank and two-rank critical paths](reference/diagrams/fixed-work-one-rank-and-two-rank-critical-paths.svg)
+![固定工作量下单 Rank 与双 Rank 的关键路径对比](reference/diagrams/fixed-work-one-rank-and-two-rank-critical-paths.svg)
 
-Backward produces gradients progressively. A bucket groups gradients for communication and becomes ready when all its required gradients have been produced. A smaller bucket may become ready sooner, giving its collective more time to overlap remaining backward computation. It also creates more collectives and pays more fixed latency. A larger bucket amortizes that overhead but may start too late to hide its transfer. The optimizer waits for all gradients it needs, so any unfinished communication remains exposed on the critical path.
+反向传播是逐层陆续产出梯度的。梯度桶将相邻梯度聚合以便通信，一旦桶内所有必需梯度计算完毕即触发通信。较小的桶能够更早进入就绪状态，让通信有更充裕的窗口与剩余反向计算重叠，但代价是切分出更多次集合通信，付出更多固定启动延迟；较大的桶虽然摊薄了固定延迟，却可能因为等待攒满而启动太晚，无法把传输藏在计算背后。由于优化器必须等待全部所需梯度同步完毕，任何在计算结束时尚未跑完的通信尾段都会直接暴露在关键路径上。
 
-![Collective overlap](#diagram-8-collective-overlap)
+![集合通信重叠](#diagram-8-collective-overlap)
 
-An asynchronous collective returns a `Work` handle while the operation is pending. Independent computation can proceed before joining the result. For ordinary CUDA/NVIDIA Collective Communications Library (NCCL) work, `work.wait()` establishes the dependency on the current CUDA stream; it does not universally mean that the CPU waited for every device operation. A CPU timer for completed GPU work still needs the relevant event or device synchronization before it stops. Buffers must remain valid, and ranks must preserve matching collective order.
+异步集合操作在传输进行期间会返回一个 `Work` 句柄，允许无关计算在汇合结果前先行推进。在常规 CUDA/NCCL 路径上，`work.wait()` 仅在当前 CUDA Stream 中建立等待依赖，并不普适地表示 CPU 已经阻塞等待所有设备操作结束；测量完整 GPU 耗时的 CPU 计时器在停表前仍需依赖相应的 CUDA Event 或设备同步。此外，所有通信缓冲区在传输结束前必须保持有效，且各个 Rank 必须严格遵守一致的集合调用顺序。
 
-A timeline connects bucket readiness, collective start and end, independent computation and the final consumer wait. It must establish actual overlap; early return from a call cannot do so. The slowest rank sets group completion, and its late arrival must be separated from time spent transferring data.
+时间线能够将梯度桶就绪时刻、集合通信起止、独立计算与最终消费者等待直观关联起来——唯有时间线才能证实是否真的实现了重叠，函数调用早早返回并不能证明这一点。集群同步完成时刻永远取决于最慢的那个 Rank，因此在剖析时必须把慢 Rank 的晚到偏斜与真正的网络搬运耗时区分开。
 
-`async_op=True` or a non-default stream proves only asynchronous submission. The collective still delays the step if consumers wait immediately, if it contends with compute, or if the slowest rank arrives late.
+设置 `async_op=True` 或切换到非默认 Stream 仅证明了“提交是异步的”。如果消费者立刻调用等待、通信与计算激烈争抢硬件资源，或者最慢的 Rank 姗姗来迟，集合通信照样会拖慢整步耗时。
 
-Non-uniform memory access (NUMA) means that a CPU’s access cost depends on which socket owns the memory. Placing communication buffers and processes near their GPU and network attachment can avoid extra host interconnect traffic; placement must be verified for the actual allocation.
+非统一内存访问（NUMA）指 CPU 访问内存的延迟与带宽取决于该内存归属哪一颗处理器插槽。将通信缓冲区与工作进程绑定在靠近其所用 GPU 与网卡的 NUMA 节点上，可以避免额外的跨路主机互连流量；当然，实际放置结果必须在已分配节点上亲手核验。
 
 **Practice**
 
-Use Advanced Labs 12 and 13 on the fabric cluster to separate fixed-work scaling from communication overlap; judge the complete step, not one shortened wait.
+在互联集群上运行《高级通信实验》的 Lab 12 与 Lab 13，将固定工作量扩展性与通信重叠拆开验证；评判标准始终是完整迭代步的总耗时，而非某一段看似缩短的等待时间。
 
-- [Lab 12: Compare one GPU with two-node DDP](../advanced-gpu-communication/reference/labs/12_distributed_scaling.md)
-- [Lab 13: Test whether communication can overlap independent compute](../advanced-gpu-communication/reference/labs/13_collective_overlap.md)
+- [Lab 12: 对比单卡与双节点 DDP 扩展效率](../advanced-gpu-communication/reference/labs/12_distributed_scaling.md)
+- [Lab 13: 验证通信与独立计算的重叠能力](../advanced-gpu-communication/reference/labs/13_collective_overlap.md)
 
 **Mental model**
 
-Distributed speedup depends on fixed work, per-rank work, collective volume, overlap, and the slowest rank. Communication hidden behind useful compute is not on the critical path. GPU/CPU/NIC NUMA placement and transport health are qualified before NCCL algorithm or protocol tuning.
+分布式加速比由固定工作量、单 Rank 负载、集合通信量、有效重叠比例以及最慢的那个 Rank 共同决定。隐藏在有效计算背后的通信不会增加关键路径长度。在着手调优 NCCL 算法或协议之前，务必先完成 GPU/CPU/NIC 的 NUMA 亲和性核查与传输健康验收。
 
-## 13. Choosing an optimization layer
+## 13. 优化层级的工程选择
 
 **Objective**
 
-Choose the lowest-maintenance optimization layer that meets the requirement.
+在满足性能目标的前提下，选择长期维护成本最低的那一层优化抽象。
 
 **How it works**
 
-The framework, library, compiler and custom-kernel layers solve different parts of a GPU program. A framework such as PyTorch composes tensor operations. Libraries supply maintained implementations: cuBLAS provides linear algebra, cuDNN neural-network primitives, and CUB parallel building blocks such as reductions within CUDA Core Compute Libraries (CCCL). CUTLASS provides composable templates for matrix kernels. A compiler transforms source or an operation graph into executable code. A custom kernel is device code whose implementation and support contract you maintain.
+框架层、数值库层、编译器层与自定义算子层各自解决 GPU 程序中的不同问题。PyTorch 等框架负责编排张量操作；官方数值库提供经过长期打磨的维护实现——cuBLAS 专攻线性代数，cuDNN 提供神经网络原语，CUB 在 CUDA 核心计算库（CCCL）内提供规约等并行基础构件，CUTLASS 则提供可组合的矩阵算子模板。编译器把源码或操作图自动转化为可执行代码；而自定义算子（Custom Kernel）则意味着你必须亲手编写并长期承担其实现与支持契约的设备代码。
 
-A hotspot is a region responsible for a meaningful part of the measured cost. An epilogue performs output-side work such as bias and activation after a matrix product. Bias adds an offset; an activation applies a nonlinear function to the result. ReLU, the rectified linear unit, is the activation `max(0, x)`: it replaces negative values with zero and leaves nonnegative values unchanged. A fallback is a deliberately supported alternative for inputs outside a specialization's scope, not permission to hide unsupported behavior. Escalation means selecting the smallest layer that can solve the proven problem while keeping correctness and maintenance manageable.
+热点（Hotspot）指在实测总耗时中占据显著比重的代码区域。尾声操作（Epilogue）指紧随矩阵乘法累加结果执行的输出侧运算，如加偏置（Bias，加上偏移量）与激活函数（对输出施加非线性变换）。ReLU（修正线性单元）是最常见的激活函数 `max(0, x)`，它将负数置零并原样保留非负数。回退路径（Fallback）是为超出某项特化实现适用范围的输入专门设计的受支持替代方案，而不是用来掩盖未支持行为的敷衍托辞。逐层升级（Escalation）意味着始终选用能够解决已证实问题的最小、最轻量的技术层级，确保正确性与维护复杂度处于可控范围。
 
-The earlier lessons identify a causal limiter. Escalation asks which existing abstraction can remove that limiter while preserving correctness, portability, and operational simplicity.
+前面各课教你定位了真正的因果瓶颈；逐层升级则进一步追问：哪一层现成抽象能够在不破坏正确性、可移植性与运维简洁性的前提下移除该瓶颈？
 
-The appropriate implementation layer follows from the missing capability. If unnecessary batching or framework work causes the delay, changing that work may solve it without replacing the kernel. If a maintained operator already expresses the desired calculation, PyTorch, cuBLAS, cuDNN, CUB/CCCL or a supported attention engine can provide an implementation with an existing support path.
+应当选用哪一层实现，完全取决于当前缺失的具体能力。如果延迟源于多余的批处理逻辑或框架侧额外开销，直接改造框架用法即可解决，根本无需替换底层算子；如果已有官方维护原语能够精准表达所需计算，那么 PyTorch、cuBLAS、cuDNN、CUB/CCCL 或受支持的注意力引擎就能直接提供有官方背书的高效实现。
 
-When repeated submission or intermediates are the problem, compilation, fusion or CUDA Graph replay may address that specific cost. When a matrix product is already efficient but its output-side work needs specialization, a CUTLASS skeleton with a custom epilogue may be sufficient. Handwritten CUDA becomes a candidate when a meaningful hotspot remains and maintained paths do not express the required semantics efficiently.
+当瓶颈集中在频繁启动或中间张量物化时，编译、融合或 CUDA Graph 重放正好对症下药。当核心矩阵乘法本身已经足够高效、只需特化输出侧操作时，往往只需基于 CUTLASS 骨架定制一个 Epilogue 便绰绰有余。只有当上述官方维护路径全部用尽、端到端依然残留举足轻重的热点，且现有方案无法高效表达必需语义时，手写自定义 CUDA 算子才进入候选视野。
 
-![Library-first decision](#diagram-10-library-first-decision)
+![库优先决策路径](#diagram-10-library-first-decision)
 
-Each option brings a scope: supported shapes and dtypes, numerical behavior, portability, observability, fallback behavior and an owner who maintains it. A microbenchmark gain contributes to the application only through the time it removes from the critical path. Correctness and maintenance effort therefore belong in the decision alongside elapsed time. The Custom CUDA course develops the additional indexing, masking, synchronization, testing and version responsibilities.
+每一个层级选择都附带一整套责任范围：支持的形状与 dtype 集合、数值舍入行为、跨架构可移植性、可观测性、回退策略以及明确的长期维护负责人。微基准测试跑出的局部提速，只能按其在端到端关键路径上实际削减的时间折算为应用价值；因此，正确性验证成本与持续维护投入必须和耗时收益放在同一张天平上权衡。《自定义 CUDA 算子》课程将进一步展开手写算子所需的索引计算、边界掩码、同步、测试与版本适配责任。
 
-Numerical comparison needs an appropriate reference. A higher-precision calculation helps distinguish different valid rounding paths from a changed formula. Unit roundoff describes the relative rounding scale of normal floating-point values, but cancellation can make a small final result unusually sensitive to intermediate rounding.
+数值比对必须依托恰当的参考基准。借助更高精度计算出的参考值，有助于把“合法的不同舍入路径”与“写错了数学公式”区分开来。单位舍入误差（Unit Roundoff）刻画了常规浮点运算的相对舍入量级，但大数相减引发的有效数字抵消（Cancellation）会让很小的最终结果对中间舍入异常敏感。
 
-For example, `1.125 * 3.625 - 4 = 0.078125` in exact arithmetic. Rounding the product to bfloat16 (BF16) first gives 4.0625, leaving 0.0625 after subtraction. The small final difference comes from a much larger intermediate. An acceptance rule based only on relative error in the small result can misclassify that rounding path; the rule must reflect the operation's actual rounding structure.
+举一个具体例子：精确算术下 `1.125 * 3.625 - 4 = 0.078125`。若先将乘积舍入到 bfloat16（BF16）会得到 4.0625，再减 4 得到 0.0625。这看似偏大的相对差异，实则来自一个远大于最终差值的中间量。如果仅按这个极小终值的相对误差来制定验收规则，就会把完全合法的舍入路径误判为错误；验收准则必须如实反映运算本身的舍入结构。
 
-Custom code can win a microbenchmark yet lose end to end, duplicate a maintained library, or become incompatible with new shapes and software. The optimization layer is an engineering cost decision, not a badge of sophistication.
+手写自定义代码完全可能在微基准上小胜，却在端到端应用中倒退，或者只是低水平重复造了官方数值库的轮子，抑或在遇到新形状、新硬件或框架升级时迅速失效。选择哪一层优化抽象本质上是一项工程成本决策，绝不是用来炫耀技术深度的勋章。
 
 **Practice**
 
-Complete Lab 09 with a controlled compilation comparison, then use Lab 16 to decide whether an unresolved gap justifies custom-kernel ownership.
+先完成 Lab 09 的受控编译对比综合实验，再利用 Lab 16 评估残留性能缺口是否足以支撑自行维护自定义算子的工程成本。
 
-- [Lab 09: Build a causal compilation experiment](reference/labs/09_capstone.md)
-- [Lab 16: Custom kernel decision making](reference/labs/16_library_first_decision.md)
+- [Lab 09: 构建因果可控的编译优化综合实验](reference/labs/09_capstone.md)
+- [Lab 16: 自定义算子的库优先工程决策](reference/labs/16_library_first_decision.md)
 
 **Mental model**
 
-Mature libraries encode hardware-specific algorithms and ongoing maintenance. Framework composition, compilation, library selection, or a custom epilogue often captures the value without owning an entire kernel.
+成熟的数值库凝聚了面向特定硬件的精密算法与持续演进的维护保障。很多时候，靠框架组合、编译优化、数值库选型或定制 Epilogue 就能拿回绝大部分性能收益，而无需背上整套自定义算子的长期维护包袱。
 
-## 14. GPU fabric topology and peer traffic
+## 14. GPU 互联拓扑与点对点流量
 
 **Objective**
 
-Distinguish local peer traffic from inter-node transfers and interpret a verified peer matrix without treating an average as proof of every path.
+严格区分节点内点对点（Peer）流量与跨节点传输，并在解读经核验的点对点矩阵时，绝不把单一平均值当作每条链路都健康的证明。
 
 **How it works**
 
-A GPU fabric is the collection of links and switches connecting devices. NVLink/NVSwitch connects the eight H100s inside a worker; InfiniBand connects separate workers. A one-GPU TCP worker cannot supply evidence about either eight-GPU peer paths or the intended cross-node fabric. First verify placement, then test the relevant path. Eight devices produce 56 directed peer pairs; a missing pair invalidates a full-matrix claim. Copy engines move data through dedicated transfer hardware, while kernels execute on streaming multiprocessors (SMs). These paths can move the same bytes with different resource costs. Use the measured minimum and per-pair matrix to locate an asymmetry before proposing a driver or fabric fault.
+GPU 互联网络（Fabric）是连接各个加速设备的链路与交换机总称。单个工作节点内部的八张 H100 通过 NVLink/NVSwitch 互联，而不同工作节点之间则通过 InfiniBand 互联。单卡 TCP 工作节点既无法提供八卡点对点路径的证据，也无法代表预期的跨节点互联网络。因此务必先核验进程与设备放置，再测试对应的目标链路。八张设备两两之间构成 56 对有向点对点链路；只要漏测任意一对，就无权宣称完成了全矩阵验证。拷贝引擎（Copy Engine）通过专用 DMA 硬件搬运数据，而 Kernel 则在流式多处理器（SM）上运行——两条路径即便搬移完全相同的字节数，消耗的硬件资源却大相径庭。在怀疑驱动或互联硬件故障前，应先查阅实测最小值与完整的逐对矩阵，定位具体存在不对称的路径。
 
-![GPU fabric topology and peer traffic](#diagram-13-gpu-fabric-topology-and-peer-traffic)
+![GPU 互联拓扑与点对点流量](#diagram-13-gpu-fabric-topology-and-peer-traffic)
 
-The linked advanced labs require the separate two-node, sixteen-H100 cluster. Confirm eight full GPUs per worker, healthy NVLink/NVSwitch and active InfiniBand. Capture each rank separately; profiler overhead belongs to diagnostic evidence. Grafana provides measured comparison summaries and job-window context. State what the evidence can establish before choosing the next change.
+本课关联的进阶实验需要在独立的双节点、十六卡 H100 集群上运行。动手前先确认每个工作节点具备八张完整 GPU、NVLink/NVSwitch 状态健康且 InfiniBand 端口处于活跃状态。性能剖析时应为每个 Rank 单独采集；剖析开销归入诊断证据。Grafana 提供实测对比汇总与作业时间窗口上下文。在决定下一步改动前，先明确写出当前证据究竟能证实什么。
 
-Consider two peer pairs carrying the same 64 MiB buffer. If one takes 0.25 ms and the other 0.50 ms, the second path supplies half the useful rate. That difference does not identify a bad switch: first verify direction, engine, device placement, repeated variation and competing work. Inspect the vendor matrix before averaging. The diagonal is not a peer transfer and must not be included as a zero-bandwidth link. Increasing buffer size is a separate workload study because setup overhead becomes a smaller fraction of elapsed time. Preserve the same buffer and iteration count when comparing execution engines. Stop if any directed pair fails data verification.
+设想两对点对点链路都在搬运同一块 64 MiB 缓冲区：若一对耗时 0.25 毫秒，另一对耗时 0.50 毫秒，后者的有效传输速率只有前者的一半。但这种差异本身并不等于交换机坏了——应依次核查传输方向、所选引擎、设备放置、多次重复波动以及是否存在竞争负载。在计算任何均值前务必先看完整的厂商实测矩阵。矩阵对角线并非点对点传输，绝不能当作零带宽链路算入均值。增大缓冲区尺寸属于另一项独立工作负载研究，因为随着单次搬运量变大，固定启动开销在总耗时中的占比会随之下降。对比不同传输引擎时，必须保持缓冲区大小与迭代次数完全一致；一旦任何有向链路的数据内容校验失败，应立即中止判断。
 
 **Practice**
 
-Complete Advanced Lab 01 before Lab 06 on the fabric cluster. Verify all directed pairs, then compare transfer engines at the same buffer size and iteration count.
+在多卡互联集群上先完成《高级通信实验》的 Lab 01，再运行 Lab 06。务必先核验全部 56 对有向点对点路径，随后在完全相同的缓冲区大小与迭代次数下对比拷贝引擎与 SM 传输。
 
-- [Lab 01: Verify the GPU fabric and rank placement](../advanced-gpu-communication/reference/labs/01_fabric_topology.md)
-- [Lab 06: Compare copy engines and SM peer traffic](../advanced-gpu-communication/reference/labs/06_nvlink_bandwidth.md)
+- [Lab 01: 验证 GPU 互联拓扑与 Rank 排布](../advanced-gpu-communication/reference/labs/01_fabric_topology.md)
+- [Lab 06: 对比拷贝引擎与 SM 点对点流量](../advanced-gpu-communication/reference/labs/06_nvlink_bandwidth.md)
 
 **Mental model**
 
-A peer matrix describes directed paths under a particular transfer engine. Verify each path and its data before using the minimum or average to explain the fabric.
+点对点矩阵刻画的是特定传输引擎下各条有向链路的表现。在使用最小值或平均值归纳整张互联网络之前，必须先逐一核验每条路径及其数据完整性。
 
-## 15. GPU memory over InfiniBand
+## 15. 基于 InfiniBand 的 GPU 显存传输
 
 **Objective**
 
-Distinguish host and GPU memory registration, interpret RDMA transfer units, and isolate the effect of queue depth while preserving verified payloads.
+区分主机内存注册与 GPU 显存注册，准确解读 RDMA 传输计量单位，并在严格保证负载数据校验通过的前提下，单独隔离队列深度的影响。
 
 **How it works**
 
-Remote direct memory access (RDMA) lets a network adapter read or write registered memory without the remote CPU copying each payload. The network interface controller (NIC), called a host channel adapter (HCA) on InfiniBand, performs the transfer. Memory registration exposes a specific buffer to that adapter with the required access rights. Host registration and GPU registration are different paths; GPUDirect RDMA permits the NIC to access GPU memory. DMA-BUF is Linux’s buffer-sharing interface; `nvidia-peermem` is NVIDIA’s peer-memory kernel module. The selected GPU-registration path must match the installed driver, kernel and NIC stack. Check the GPU-to-NIC topology and actual registration evidence before interpreting speed. A TCP address may be used for connection bootstrap even when payloads use InfiniBand. Conversely, a NET/IB log alone does not prove direct GPU memory access. At 200 Gbit/s bidirectional aggregate traffic, dividing by eight gives 25 GB/s aggregate; that is not 25 GB/s in each direction. Keep sizes and queue depth equal when comparing memory types.
+远程直接内存访问（RDMA）允许网络适配器直接读写已注册内存，无需远端 CPU 介入逐份拷贝数据负载。在 InfiniBand 体系中，网络接口控制器（NIC）被称为主机通道适配器（HCA），由它负责实际数据搬运。内存注册（Memory Registration）将一块特定缓冲区连同访问权限暴露给该适配器。主机内存注册与 GPU 显存注册走的是两条不同路径；GPUDirect RDMA 使网卡得以直接访问 GPU 显存。DMA-BUF 是 Linux 内核原生的跨驱动缓冲区共享接口，`nvidia-peermem` 则是 NVIDIA 的对等内存内核模块——所选用的 GPU 显存注册路径必须与当前安装的驱动、内核及网卡软件栈相匹配。在解读实测带宽之前，先查验 GPU 到 NIC 的物理拓扑以及实际的注册成功证据。即便有效负载全程走 InfiniBand，建连引导阶段仍可能借助 TCP 地址；反过来，仅看到 `NET/IB` 日志也绝不证明实现了直接 GPU 显存访问。另需警惕单位陷阱：200 Gbit/s 的双向总流量除以 8 换算得 25 GB/s 的双向聚合带宽，而非单向各自 25 GB/s。对比不同内存类型时，消息尺寸与队列深度必须严格一致。
 
-![GPU memory over InfiniBand](#diagram-14-gpu-memory-over-infiniband)
+![基于 InfiniBand 的 GPU 显存传输](#diagram-14-gpu-memory-over-infiniband)
 
-The linked advanced lab requires the separate two-node, sixteen-H100 cluster and a qualified GPU-memory registration path. Inspect endpoint payload validation, registration evidence and the vendor transfer timings. This RDMA-only transfer does not provide a useful CUDA kernel timeline, so Nsight Systems is explicitly inapplicable. Grafana compares measured transfer results and supplies job-window context; sampled GPU activity cannot establish network latency or prove GPUDirect RDMA.
+本课关联的进阶实验需要独立的双节点、十六卡 H100 集群以及经核验的 GPU 显存注册路径。分析时应重点核查两端点的数据负载校验结果、显存注册证据与厂商工具的实测传输耗时。由于这项纯 RDMA 传输不涉及有意义的 CUDA Kernel 执行时间线，Nsight Systems 在此明确不适用。Grafana 用于汇总对比实测传输结果并提供作业时间窗口上下文；而仅靠轮询采样的 GPU 活跃度指标既测不出网络延迟，也证明不了 GPUDirect RDMA 生效。
 
-For a controlled experiment, hold the selected HCA, GPU, message size, iteration count, queue-pair count and transmit depth fixed, changing only host versus GPU memory. Require both endpoints to validate nonzero received bytes. Next, freeze the successful GPU-memory path and change transmit depth alone. A deeper queue can hide latency until bandwidth or another resource saturates; it can also add work without improving useful rate. Neither result authorizes changing switch policy. Inspect the owner-qualified topology and runtime evidence before proposing an infrastructure intervention. Keep connection logs private and report the measured path, units and registration method with the result.
+为设计一场严谨的受控实验，先锁定所选 HCA、GPU、消息尺寸、迭代次数、队列对数量与发送队列深度，仅改变“主机内存 vs GPU 显存”这一项变量，并要求收发两端点全部通过非零接收字节校验。接下来，冻结已验证成功的 GPU 显存路径，只单独调整发送队列深度（Transmit Depth）。更深的队列能够隐藏往返延迟，直至达到链路带宽或其他资源饱和，但也可能在不提升有效速率的情况下平添额外开销。无论测出何种结果，都不构成擅自修改交换机策略的依据；在提出任何基础设施层干预建议前，必须先查阅经站点管理员验收的拓扑与运行时证据。同时，妥善私密保管原始连接日志，在对外汇报结论时一并注明实测路径、计量单位与注册方式。
 
 **Practice**
 
-Use Advanced Lab 07 to compare verified host and GPU transfers, then change transmit depth alone. Inspect endpoint validation and vendor timings; Nsight Systems is inapplicable to this RDMA-only transfer.
+运行《高级通信实验》的 Lab 07，先对比经验证的主机内存与 GPU 显存传输，随后再单独调整发送队列深度。仔细核对端点校验与厂商计时结果；Nsight Systems 不适用于这项纯 RDMA 传输实验。
 
-- [Lab 07: Validate host and GPU memory over InfiniBand](../advanced-gpu-communication/reference/labs/07_rdma_bandwidth.md)
+- [Lab 07: 验证基于 InfiniBand 的主机与显存带宽](../advanced-gpu-communication/reference/labs/07_rdma_bandwidth.md)
 
 **Mental model**
 
-Registration determines which memory the NIC can access. Queue depth determines how much work can remain in flight; both the validated path and the measurement units must be known before interpreting bandwidth.
+内存注册决定了网卡究竟能直接访问哪一类内存；队列深度决定了同时允许多少传输任务在途飞行。在解读任何带宽数值前，必须同时明确经校验的实际路径与所用计量单位。
 
-## 16. Communication ownership and rank timelines
+## 16. 通信所有权与各 Rank 时间线
 
 **Objective**
 
-Use per-rank timelines to identify the dependency that limits a collective step and distinguish useful overlap from resource contention.
+借助逐 Rank 时间线识别制约集合通信步长的真正依赖，并把有效重叠与硬件资源争用清晰区分开。
 
 **How it works**
 
-A rank is one process in a distributed group. A collective combines or exchanges values across that group. It has both a value contract and a participation contract: every required rank must execute compatible operations in compatible order. A hierarchy can reduce cross-node participants but adds local reductions and broadcasts. The NVIDIA Collective Communications Library (NCCL) already chooses topology-aware algorithms, so an explicit hierarchy may be slower. Overlap helps only when independent computation occupies time that would otherwise be exposed communication. The completion time is determined by the slowest participating rank. Use PyTorch traces for framework attribution, Systems CUDA/NCCL timelines for cross-process dependencies, and a separate unprofiled run for the final number. A shorter wait accompanied by slower general matrix multiplication (GEMM) is not automatically an end-to-end improvement; communication and compute can compete for streaming multiprocessor (SM) and memory resources.
+Rank 是分布式通信组里的单个进程，集合通信则在组内汇总或交换数据。每一次集合通信都同时包含“数值契约”与“参与契约”：所有必需 Rank 都必须以兼容顺序执行兼容操作。引入分层（Hierarchical）结构虽然可以减少跨节点直接通信的参与方，却额外增加了节点内局部归约与广播环节；而 NCCL 本身已经会按物理拓扑自动挑选高效算法，因此手写显式分层有时反而更慢。只有当独立计算切实填补了原本会暴露在关键路径上的通信时段时，重叠才产生正向收益，且整体完成时刻始终由最慢的那个参与 Rank 拍板。分析时请分工用好各类工具：PyTorch Trace 负责框架层算子归因，Nsight Systems 的 CUDA/NCCL 时间线揭示跨进程依赖，而最终性能数字必须取自独立的未剖析运行。如果通信等待看似缩短、伴随的却是通用矩阵乘法（GEMM）变慢，这未必带来端到端提速——因为通信与计算可能正在激烈争抢 SM 与显存带宽资源。
 
-![Communication ownership and rank timelines](#diagram-15-communication-ownership-and-rank-timelines)
+![通信所有权与各 Rank 时间线](#diagram-15-communication-ownership-and-rank-timelines)
 
-The linked advanced labs require the separate two-node, sixteen-H100 cluster. Confirm eight full GPUs per worker, healthy NVLink/NVSwitch and active InfiniBand. Capture each rank separately; profiler overhead belongs to diagnostic evidence. Grafana provides measured comparison summaries and job-window context. State what the evidence can establish before choosing the next change.
+本课关联的进阶实验需要独立的双节点、十六卡 H100 集群。先确认每个工作节点拥有八张完整 GPU、NVLink/NVSwitch 状态健康且 InfiniBand 处于活跃状态。性能剖析时应为每个 Rank 单独采样；剖析开销仅作诊断参考。Grafana 提供实测对比汇总与作业时间窗口上下文。在挑选下一项改动前，务必先陈述现有证据究竟能够确立何种结论。
 
-Suppose serialized communication takes 4 ms and independent compute takes 6 ms. Ideal overlap would approach 6 ms, but actual overlap can contend for SMs or memory and take 8 ms. An 8 ms result improves on a 10 ms serial step while still falling short of that ideal. If compute expands to 11 ms under contention, a shorter exposed collective wait can accompany a slower total step. Mark submission, useful compute and dependency waits separately. Compare the same iteration on every rank, because the fastest rank cannot authorize the next distributed step. Retain the distributions and separate instrumentation cost from the clean measurement.
+假设串行执行时通信耗时 4 毫秒、独立计算耗时 6 毫秒。理想情况下的完全重叠应当逼近 6 毫秒；但现实中重叠执行可能因争抢 SM 或显存带宽而耗去 8 毫秒——8 毫秒虽未触及理论极值，相比 10 毫秒串行总耗时依然取得了净收益。反过来，若严重争用把计算拉长到了 11 毫秒，即便暴露通信等待看似大幅缩短，整步总耗时反而倒退。因此，务必将提交、有效计算与依赖等待三者分开标注；跨 Rank 对照时必须锁定同一轮迭代，因为跑得最快的那个 Rank 无权独自放行下一步分布式计算。最后，请保留完整的耗时分布数据，并将插桩观测开销与干净的基准实测严格分开。
 
 **Practice**
 
-Use Advanced Lab 11 to compare collective ownership, then Lab 14 to correlate the same iteration across PyTorch and Systems rank reports.
+运行《高级通信实验》的 Lab 11 对比不同集合通信组织方式的所有权与耗时，随后通过 Lab 14 跨 PyTorch 与 Nsight Systems 的逐 Rank 报告对齐并关联同一轮迭代。
 
-- [Lab 11: Compare flat and hierarchical all-reduce](../advanced-gpu-communication/reference/labs/11_collective_layout.md)
-- [Lab 14: Correlate PyTorch and Systems traces across ranks](../advanced-gpu-communication/reference/labs/14_distributed_profiling.md)
+- [Lab 11: 对比扁平式与分层式 All-Reduce](../advanced-gpu-communication/reference/labs/11_collective_layout.md)
+- [Lab 14: 跨 Rank 关联 PyTorch 与 Nsight Systems 时间线](../advanced-gpu-communication/reference/labs/14_distributed_profiling.md)
 
 **Mental model**
 
-Distributed completion follows the last required dependency. Overlap is useful only when it shortens the complete step without changing the value or participation contract.
+分布式步骤的完成时刻由最后抵达的必需依赖决定。只有当通信重叠在不破坏数值契约与参与契约的前提下切实缩短了端到端总步长时，它才是真正有价值的优化。

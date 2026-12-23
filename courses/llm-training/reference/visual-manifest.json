@@ -2,7 +2,7 @@
   "diagrams": [
     {
       "path": "reference/diagrams/llm-training-lifecycle.svg",
-      "title": "LLM training lifecycle",
+      "title": "大语言模型训练生命周期",
       "lessons": [
         1
       ],
@@ -11,7 +11,7 @@
     },
     {
       "path": "reference/diagrams/text-tokens-token-ids-embeddings-and-shifted-labels.svg",
-      "title": "Text, tokens, token IDs, embeddings, and shifted labels",
+      "title": "文本、Token、Token ID、嵌入向量与移位标签",
       "lessons": [
         2
       ],
@@ -20,7 +20,7 @@
     },
     {
       "path": "reference/diagrams/decoder-only-language-model-from-token-ids-to-logits.svg",
-      "title": "Decoder-only language model from token IDs to logits",
+      "title": "仅解码器语言模型：从 Token ID 到 Logits",
       "lessons": [
         3
       ],
@@ -29,7 +29,7 @@
     },
     {
       "path": "reference/diagrams/causal-self-attention-and-mlp-data-flow.svg",
-      "title": "Causal self-attention and MLP data flow",
+      "title": "因果自注意力与 MLP 数据流",
       "lessons": [
         3
       ],
@@ -38,7 +38,7 @@
     },
     {
       "path": "reference/diagrams/forward-backward-optimizer-and-next-training-step.svg",
-      "title": "Forward, backward, optimizer, and next training step",
+      "title": "前向传播、反向传播、优化器与下一训练步",
       "lessons": [
         4
       ],
@@ -47,7 +47,7 @@
     },
     {
       "path": "reference/diagrams/post-training-rollout-and-update-loop.svg",
-      "title": "Post-training rollout and update loop",
+      "title": "后训练采样生成与策略更新闭环",
       "lessons": [
         15
       ],
@@ -56,7 +56,7 @@
     },
     {
       "path": "reference/diagrams/training-memory-ledger-across-one-optimizer-step.svg",
-      "title": "Training memory ledger across one optimizer step",
+      "title": "单次优化器步中的训练显存账本",
       "lessons": [
         6
       ],
@@ -65,7 +65,7 @@
     },
     {
       "path": "reference/diagrams/ddp-bucket-decision.svg",
-      "title": "Observe DDP before choosing a hook",
+      "title": "先观测 DDP 行为再选择通信钩子",
       "lessons": [
         13
       ],
@@ -74,7 +74,7 @@
     },
     {
       "path": "reference/diagrams/adapter-paths.svg",
-      "title": "Frozen base and trainable adapter paths",
+      "title": "冻结底座权重与可训练适配器路径",
       "lessons": [
         14
       ],

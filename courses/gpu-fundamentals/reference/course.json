@@ -1,6 +1,6 @@
 {
   "slug": "gpu-fundamentals",
-  "title": "GPU Fundamentals",
+  "title": "GPU 基础",
   "estimated_guided_hours": 21,
   "labs": [
     {
@@ -109,7 +109,7 @@
       "lessons": [
         12
       ],
-      "title": "Lab 02: Verify the two-node H100 platform"
+      "title": "Lab 02: 验证双节点 H100 平台就绪状态"
     },
     {
       "course": "advanced-gpu-communication",
@@ -117,7 +117,7 @@
       "lessons": [
         12
       ],
-      "title": "Lab 08: Measure a two-node NCCL all-reduce"
+      "title": "Lab 08: 实测双节点 NCCL All-Reduce 性能"
     }
   ]
 }

@@ -1,14 +1,14 @@
-# Lab 30: Inspect the operators in a tiny training step
+# Lab 30: 剖析微型训练步中的算子执行
 
-A training-step profile helps connect forward, loss, backward, and optimizer work to expensive operators. This lab captures a bounded tiny-model step and emits a short operator summary. Normal execution uses the built-in PyTorch collector; external captures disable it.
+训练步性能剖析有助于将前向传播、损失计算、反向传播与优化器工作关联到高耗时算子。本实验捕获一个有界规模的微型模型训练步，并输出精简的算子摘要。常规执行使用内置的 PyTorch Profiler 采集器；启用外部剖析器捕获时会自动将其禁用。
 
 ## Run
 
 ```bash
-# Normal execution
+# 常规执行
 sbatch slurm/30_training_profiler.sbatch --workload small
 
-# Optional profiling
+# 可选性能剖析
 sbatch slurm/30_training_profiler.sbatch --workload small --profiler all
 ```
 
@@ -19,4 +19,4 @@ sacct -j <JOB_ID> --format=JobID,State,ExitCode
 cat results/30_training_profiler/jobs/<JOB_ID>/result.json
 ```
 
-A profile proposes a causal hypothesis; it does not prove a speedup.
+性能剖析用于提出因果假设，其本身并不等同于加速证明。

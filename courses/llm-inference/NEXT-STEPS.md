@@ -1,97 +1,47 @@
 # Where to Go Next
 
-These optional directions extend inference
-mechanics into evolving serving systems and established advanced measurement
-concepts. They do not change the course's pinned environments or add completion
-gates. Documentation support is not proof of a working H100 deployment.
-Start with goodput or kernel selection; approach the distributed topics only
-after understanding request timelines, cache ownership and transport costs.
+以下可选延伸方向将本课程的推理底层机制拓展至持续演进的在线服务系统以及更进阶的性能度量方法。这些方向不会修改课程已锁定的运行时环境，也不增加任何结课考核门槛。官方文档中列出的特性支持并不等同于已在 H100 上完成工程验证。建议先从有效吞吐（Goodput）或底层算子选择入手；待充分掌握请求时间线、KV 缓存所有权与跨机传输开销后，再深入分布式推理专题。
 
-Choose one direction and apply the course’s reasoning to a new example.
-Keep its stated scope and qualification limits in your comparison.
+请任选一个方向，将本课程建立的工程推理框架应用到新案例中，并在对比分析时严格注明其适用范围与验证边界。
 
-- **Dynamo cache-aware routing across memory tiers**
+- **跨多级存储层的 Dynamo 缓存感知路由**
 
-  Cache-aware routing selects a worker using both reusable prefix state and
-  current load. When cached state can move between GPU memory, CPU memory and
-  storage, the router also needs accurate information about where that state
-  resides. Working offload and useful routing visibility are separate capabilities.
-  **Investigate**: Could offloading succeed while the router remains unaware
-  of the reusable prefix, and how would that change request placement?
-  **Scope**: Evolving distributed serving. Support is backend/version-specific;
-  development documentation includes planned or incompletely validated paths.
-  Extra capacity and transport must be qualified beyond the two-node baseline.
-  [Study KV-aware routing](https://docs.nvidia.com/dynamo/dev/knowledge-base/concepts/system-architecture/kv-aware-routing) and
-  [the offloading support matrix](https://docs.nvidia.com/dynamo/dev/knowledge-base/modular-components/router/offloading-support-matrix).
+  缓存感知路由结合可复用前缀状态与当前节点负载来选择目标工作节点。当缓存状态可以在 GPU 显存、CPU 内存与外部存储之间迁移时，路由器还必须准确掌握这些状态当前究竟驻留在哪一层。卸载功能本身可用，与路由器具备有效的跨层可见性，是两项相互独立的能力。
+  **深入思考**：如果 KV 卸载本身成功执行，但路由器对已卸载的可复用前缀毫不知情，这会如何改变请求放置与端到端延迟？
+  **适用范围**：持续演进中的分布式推理服务特性。支持情况强依赖于具体后端与软件版本；开发版文档中可能包含规划中或尚未完整验证的路径。额外存储容量与网络传输链路必须在双节点基线之外独立完成合格性验证。
+  参阅 [Dynamo KV 感知路由概念文档](https://docs.nvidia.com/dynamo/dev/knowledge-base/concepts/system-architecture/kv-aware-routing) 与 [卸载支持矩阵](https://docs.nvidia.com/dynamo/dev/knowledge-base/modular-components/router/offloading-support-matrix)。
 
-- **FlashInfer and inference-kernel selection**
+- **FlashInfer 与推理算子后端选择**
 
-  FlashInfer supplies optimized building blocks for attention, matrix
-  multiplication and MoE execution. It is a kernel layer, not a complete
-  replacement for a serving engine. Moving beyond the SDPA lab means checking
-  shape eligibility, cache layout, initialization cost and whether a faster
-  kernel improves whole requests.
-  **Investigate**: How would you separate first-use compilation, warmed kernel
-  time and end-to-end request latency?
-  **Scope**: Evolving open-source project; its release page records v0.6.18 on
-  August 29, 2026. H100 is supported, but individual low-bit or
-  architecture-specific paths have narrower requirements.
-  [Read FlashInfer's support information](https://github.com/flashinfer-ai/flashinfer) and
-  [release highlights](https://flashinfer.ai/releases/).
+  FlashInfer 为注意力计算、矩阵乘法与 MoE 执行提供经过深度优化的底层算子构件。它定位于算子库层，而非完整替代推理服务引擎。从 SDPA 实验进一步延伸，意味着需要系统核查张量形状资格、KV Cache 内存布局、首次编译初始化开销，以及更快的单算子是否真正改善了完整请求的端到端延迟。
+  **深入思考**：在对比实验中，你应当如何将首次编译开销、预热后算子耗时与端到端请求延迟清晰剥离？
+  **适用范围**：持续迭代的开源项目；其发布页面记录于 2026 年 8 月 29 日发布了 v0.6.18。该库支持 H100，但特定的低比特或架构专属路径存在更严格的适用条件。
+  参阅 [FlashInfer 仓库支持说明](https://github.com/flashinfer-ai/flashinfer) 与 [版本发布亮点](https://flashinfer.ai/releases/)。
 
-- **Speculative decoding beyond one draft model**
+- **超越单一草稿模型的投机解码演进**
 
-  Speculative decoding proposes candidate tokens and uses a target model to
-  verify them. Newer proposal methods use learned draft features, model-specific
-  multi-token prediction (MTP), or repeated token patterns. Their setup costs
-  and acceptance behavior differ, so selecting a method is a workload decision
-  rather than an automatic speedup.
-  **Investigate**: When could a repetition-based proposal outperform a neural
-  draft, and what happens on nonrepetitive prompts?
-  **Scope**: Evolving TensorRT-LLM features, including EAGLE 3 and MTP-related
-  paths. Check the exact model, draft, backend and sampling guarantees; a method
-  name alone establishes neither H100 support nor distribution-preserving output.
-  [Compare TensorRT-LLM speculative methods](https://nvidia.github.io/TensorRT-LLM/features/speculative-decoding.html).
+  投机解码先由低成本提议机制起草候选 Token，再交由目标模型并行校验。较新的提议方法利用了主干模型的中间特征、模型原生的多 Token 预测（MTP）头，或基于输入中重复出现的 Token 模式。不同方案的部署开销与接受率曲线差异显著，因此方法选择本质上是面向工作负载的工程权衡，而非开箱即用的无条件加速。
+  **深入思考**：在什么场景下基于重复模式的提议方法可能优于神经网络草稿模型？在高度非重复的提示词上又会发生什么？
+  **适用范围**：持续演进的 TensorRT-LLM 特性，涵盖 EAGLE 3 及 MTP 相关路径。务必核对确切的目标模型、草稿方案、后端版本与采样分布保持保证；单凭方法名称既不能证明 H100 可用，也不保证输出分布完全等价。
+  参阅 [TensorRT-LLM 投机解码方法对比](https://nvidia.github.io/TensorRT-LLM/features/speculative-decoding.html)。
 
-- **Quantization-aware distillation with Model Optimizer**
+- **使用 Model Optimizer 开展量化感知蒸馏**
 
-  Quantization-aware distillation uses a higher-precision teacher's outputs to
-  help a quantized student recover quality lost during compression. It extends
-  post-training quantization evaluation into a deployment decision that also
-  has a training cost. The goal is preserved application behavior, not merely
-  a smaller checkpoint.
-  **Investigate**: Does recovered benchmark accuracy also preserve the quality
-  of the intended application?
-  **Scope**: Evolving NVIDIA Model Optimizer workflow. FP8 deployment can target
-  Hopper; native NVFP4 compute targets Blackwell. Budget teacher/student memory
-  and training separately. This is deployment-oriented reading; training
-  mechanics remain owned by the Training course.
-  [Study Model Optimizer's QAT and QAD recipes](https://github.com/NVIDIA/Model-Optimizer/blob/main/examples/llm_qat/README.md).
+  量化感知蒸馏（QAD）借助高精度教师模型的输出分布，帮助量化后的学生模型挽回压缩过程中损失的生成质量。它将后训练量化评估延伸为一项包含训练成本的部署决策。其根本目标是守住实际应用的行为质量，而不仅仅是缩小权重检查点体积。
+  **深入思考**：离线基准测试精度的恢复，是否必然意味着目标生产应用中的输出质量也得到了同等保护？
+  **适用范围**：持续演进的 NVIDIA Model Optimizer 工作流。FP8 部署可面向 Hopper 架构；原生 NVFP4 计算则面向 Blackwell 架构。需独立预算教师/学生显存占用与蒸馏训练开销。此处为面向部署的延伸阅读；训练底层机制仍归属《大语言模型训练》课程。
+  参阅 [Model Optimizer 的 QAT 与 QAD 配方说明](https://github.com/NVIDIA/Model-Optimizer/blob/main/examples/llm_qat/README.md)。
 
-- **Multimodal encode–prefill–decode serving**
+- **多模态 Encode–Prefill–Decode 分离式推理服务**
 
-  Multimodal requests may require an encoder to turn images or other inputs
-  into representations the language model consumes. Separating encoding from
-  prefill and decode creates another worker pool, queue and transfer boundary.
-  Text-token throughput alone no longer describes the whole request.
-  **Investigate**: Where should encoder waiting, execution and transfer time
-  appear in time to first token?
-  **Scope**: Evolving, model-specific distributed architecture. Backend support
-  differs for input forms such as image URLs and precomputed embeddings.
-  Transport, resource allocation and GPU capacity require separate qualification;
-  this is not a required two-H100 exercise.
-  [Read Dynamo's encoder-disaggregation guide](https://docs.dynamo.nvidia.com/dynamo/multimodal/encoder-disaggregation).
+  多模态请求通常需要先运行编码器（Encoder），将图像或其他媒体输入转化为语言模型能够消费的特征表示。将编码阶段与 Prefill、Decode 拆分开来，会引入新的工作节点池、排队队列与状态传输边界，此时仅靠文本 Token 吞吐量已不足以刻画整条请求的真实负载。
+  **深入思考**：在多模态请求的首 Token 延迟（TTFT）分解中，编码器的排队、计算与特征传输耗时应归属在哪些位置？
+  **适用范围**：持续演进且高度依赖具体模型架构的分布式服务模式。不同后端对图像 URL、预计算嵌入向量等输入形态的支持并不一致。跨节点传输、资源配比与 GPU 容量均需独立完成验证，不属于本课程双卡 H100 的必做练习。
+  参阅 [Dynamo 编码器分离部署指南](https://docs.dynamo.nvidia.com/dynamo/multimodal/encoder-disaggregation)。
 
-- **AIPerf goodput and service-level attainment**
+- **AIPerf 有效吞吐（Goodput）与服务等级达成率**
 
-  Goodput counts acceptable requests completed per unit time. Service-level
-  attainment is the fraction of requests meeting a stated target, such as both
-  time-to-first-token and AIPerf per-request inter-token latency limits. These measures complement
-  aggregate throughput: more acceptable completions per second can coexist
-  with an unacceptable fraction of slow requests.
-  **Investigate**: Can the highest-goodput configuration fail a requirement
-  that 99% of requests meet every service-level objective (SLO)?
-  **Scope**: Established measurement distinction in evolving AIPerf tooling,
-  not Blackwell-specific. Use a qualified endpoint and check the client's
-  metric definitions, denominator and version.
-  [Study AIPerf goodput and attainment](https://docs.nvidia.com/aiperf/tutorials/metrics-analysis/benchmark-goodput-with-ai-perf).
+  有效吞吐量统计单位时间内满足所有约束条件的合格请求完成数；服务等级达成率（Service-level attainment）则衡量同时满足既定目标（例如 TTFT 上限与 AIPerf 单请求平均 ITL 上限）的请求占比。这两项指标与总吞吐量互为补充：更高的每秒合格完成数，仍可能伴随着不可接受比例的超慢尾延迟请求。
+  **深入思考**：为什么在某一组配置下取得最高有效吞吐量的方案，仍可能无法满足“99% 的请求同时达标所有 SLO”的严苛要求？
+  **适用范围**：持续演进的 AIPerf 工具链中已确立的核心度量区分，不局限于 Blackwell 架构。使用时请面向已完成合格性验证的推理端点，并务必核对客户端的指标定义、分母约定与版本号。
+  参阅 [使用 AIPerf 基准测试有效吞吐与达标率教程](https://docs.nvidia.com/aiperf/tutorials/metrics-analysis/benchmark-goodput-with-ai-perf)。

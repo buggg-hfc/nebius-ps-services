@@ -1,39 +1,39 @@
 <svg viewBox="0 0 480 850" style="max-width: 560px; margin-inline: auto" role="img" aria-labelledby="detail-host-enqueue-and-device-execution-timeline-async-title detail-host-enqueue-and-device-execution-timeline-async-desc">
-<title id="detail-host-enqueue-and-device-execution-timeline-async-title">The CPU submits work, then waits for GPU completion</title>
-<desc id="detail-host-enqueue-and-device-execution-timeline-async-desc">Read downward in each column. This is one possible execution order, not a measured timeline: box heights and gaps do not show how long operations take. The CPU starts a host timer, submits kernel A, kernel B and an event to one stream, then waits. The dashed blue arrow shows submission; the GPU can begin A while the CPU is still submitting work. The GPU executes A, then B, then completes the event. The green arrow shows that event completion lets the CPU finish waiting and stop the host timer. The timer includes submission and waiting. Event completion does not copy results: data remains on the GPU until a separate required copy makes it CPU-readable.</desc>
+<title id="detail-host-enqueue-and-device-execution-timeline-async-title">CPU 提交任务，随后等待 GPU 执行完成</title>
+<desc id="detail-host-enqueue-and-device-execution-timeline-async-desc">两列均请自上而下阅读。本图展示一种可能的执行顺序，而非实测时间线：方框高度与间隔均不代表操作耗时。CPU 启动主机计时器，向同一条流依次提交内核 A、内核 B 与一个事件，随后进入等待。蓝色虚线箭头表示任务提交；CPU 仍在继续提交后续工作时，GPU 即可开始执行 A。GPU 按序执行 A、执行 B，最后完成事件。绿色箭头表明事件完成后 CPU 结束等待并停止主机计时器；该计时包含了提交与等待开销。事件完成并不自动拷贝结果：在另行发起必需的拷贝之前，结果数据依然停留在 GPU 显存中。</desc>
 <defs>
   <marker id="detail-host-enqueue-and-device-execution-timeline-order-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" viewBox="0 0 8 8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#245880"/></marker>
   <marker id="detail-host-enqueue-and-device-execution-timeline-done-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" viewBox="0 0 8 8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#206757"/></marker>
 </defs>
 <g font-family="Arial, Helvetica, sans-serif" fill="#24343d" text-anchor="middle">
-  <text x="240" y="28" font-size="22" font-weight="700">Read from top to bottom</text>
-  <text x="240" y="55" font-size="19">One possible execution order</text>
-  <text x="110" y="100" font-size="23" font-weight="700">CPU thread</text>
-  <text x="370" y="100" font-size="23" font-weight="700">GPU stream</text>
+  <text x="240" y="28" font-size="21" font-weight="700">自上而下阅读执行顺序</text>
+  <text x="240" y="55" font-size="18">一种可能的执行时序</text>
+  <text x="110" y="100" font-size="22" font-weight="700">CPU 线程</text>
+  <text x="370" y="100" font-size="22" font-weight="700">GPU 流（Stream）</text>
 
   <rect x="18" y="120" width="184" height="58" rx="10" fill="#f4f7f9" stroke="#52616c"/>
-  <text x="110" y="156" font-size="21">Start host timer</text>
+  <text x="110" y="156" font-size="20">启动主机计时器</text>
 
   <rect x="18" y="211" width="184" height="134" rx="10" fill="#e0edfa" stroke="#245880" stroke-width="1.5"/>
-  <text x="110" y="241" font-size="21" font-weight="700">Submit work</text>
-  <text x="110" y="271" font-size="20">A, then B,</text>
-  <text x="110" y="298" font-size="19">then record event</text>
-  <text x="110" y="328" font-size="19">Calls return</text>
+  <text x="110" y="241" font-size="20" font-weight="700">提交任务</text>
+  <text x="110" y="271" font-size="19">先 A，再 B，</text>
+  <text x="110" y="298" font-size="19">然后记录事件</text>
+  <text x="110" y="328" font-size="18">调用随即返回</text>
 
   <rect x="278" y="273" width="184" height="70" rx="10" fill="#e0f0e6" stroke="#206757" stroke-width="1.5"/>
-  <text x="370" y="316" font-size="23" font-weight="700">Execute A</text>
+  <text x="370" y="316" font-size="22" font-weight="700">执行 A</text>
   <rect x="278" y="378" width="184" height="70" rx="10" fill="#e0f0e6" stroke="#206757" stroke-width="1.5"/>
-  <text x="370" y="421" font-size="23" font-weight="700">Execute B</text>
+  <text x="370" y="421" font-size="22" font-weight="700">执行 B</text>
 
   <rect x="18" y="378" width="184" height="188" rx="10" fill="#fff7e7" stroke="#86500e" stroke-width="1.5"/>
-  <text x="110" y="415" font-size="21" font-weight="700">Wait for event</text>
-  <text x="110" y="454" font-size="20">CPU cannot pass</text>
-  <text x="110" y="482" font-size="20">this point until</text>
-  <text x="110" y="510" font-size="20">A and B finish</text>
+  <text x="110" y="415" font-size="20" font-weight="700">等待事件完成</text>
+  <text x="110" y="454" font-size="19">在 A 与 B 全部</text>
+  <text x="110" y="482" font-size="19">执行结束之前，</text>
+  <text x="110" y="510" font-size="19">CPU 阻塞于此</text>
 
   <rect x="278" y="486" width="184" height="80" rx="10" fill="#e0f0e6" stroke="#206757" stroke-width="1.5"/>
-  <text x="370" y="516" font-size="20" font-weight="700">Event completes</text>
-  <text x="370" y="546" font-size="19">A and B are done</text>
+  <text x="370" y="516" font-size="20" font-weight="700">事件触发完成</text>
+  <text x="370" y="546" font-size="18">A 与 B 均已结束</text>
 
   <g fill="none" stroke="#245880" stroke-width="2.5" marker-end="url(#detail-host-enqueue-and-device-execution-timeline-order-arrow)">
     <path d="M110 180 V207"/>
@@ -46,18 +46,18 @@
   <path d="M275 536 H206" fill="none" stroke="#206757" stroke-width="3" marker-end="url(#detail-host-enqueue-and-device-execution-timeline-done-arrow)"/>
 
   <rect x="18" y="613" width="184" height="58" rx="10" fill="#f4f7f9" stroke="#52616c"/>
-  <text x="110" y="649" font-size="21">Stop host timer</text>
-  <text x="370" y="629" font-size="20">Data stays on GPU</text>
-  <text x="370" y="656" font-size="19">No result copy shown</text>
+  <text x="110" y="649" font-size="20">停止主机计时器</text>
+  <text x="370" y="629" font-size="19">数据仍留在 GPU</text>
+  <text x="370" y="656" font-size="18">图中未含回传拷贝</text>
 
   <path d="M28 705 H74" fill="none" stroke="#245880" stroke-width="2.5" stroke-dasharray="6 5" marker-end="url(#detail-host-enqueue-and-device-execution-timeline-order-arrow)"/>
-  <text x="88" y="711" font-size="19" text-anchor="start">Submit work</text>
+  <text x="88" y="711" font-size="19" text-anchor="start">提交任务</text>
   <path d="M266 705 H310" fill="none" stroke="#206757" stroke-width="3" marker-end="url(#detail-host-enqueue-and-device-execution-timeline-done-arrow)"/>
-  <text x="324" y="711" font-size="19" text-anchor="start">Wait can end</text>
+  <text x="324" y="711" font-size="19" text-anchor="start">可结束等待</text>
 
   <rect x="18" y="740" width="444" height="96" rx="12" fill="#f4f7f9" stroke="#c6d1d8"/>
-  <text x="240" y="770" font-size="21" font-weight="700">This drawing shows order, not duration</text>
-  <text x="240" y="799" font-size="20">Box heights and gaps do not show</text>
-  <text x="240" y="825" font-size="20">how long the operations take</text>
+  <text x="240" y="770" font-size="20" font-weight="700">本图仅表示先后顺序，不表示耗时</text>
+  <text x="240" y="799" font-size="18">方框高度与垂直间距均不代表</text>
+  <text x="240" y="825" font-size="18">各项操作实际花费了多长时间</text>
 </g>
 </svg>

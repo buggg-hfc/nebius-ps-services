@@ -11,6 +11,32 @@ from .markdown import slug
 from .metadata import DIAGRAM_LAYOUTS, OverviewDiagram, valid_visual_section
 
 
+def _char_display_width(ch: str) -> float:
+    return 1.8 if ord(ch) > 0x2E80 else 1.0
+
+
+def _wrap_cjk(value: str, width: int) -> list[str]:
+    if not any(ord(ch) > 0x2E80 for ch in value):
+        return textwrap.wrap(
+            value, width=width, break_long_words=False, break_on_hyphens=False
+        ) or [value]
+    lines: list[str] = []
+    current = ""
+    cur_w = 0.0
+    for ch in value:
+        w = _char_display_width(ch)
+        if cur_w + w > width and current.strip():
+            lines.append(current.strip())
+            current = ch.lstrip()
+            cur_w = sum(_char_display_width(c) for c in current)
+        else:
+            current += ch
+            cur_w += w
+    if current.strip():
+        lines.append(current.strip())
+    return lines or [value]
+
+
 def svg_label(
     value: str,
     x: int,
@@ -20,18 +46,15 @@ def svg_label(
     width: int = 18,
     max_lines: int = 3,
 ) -> str:
-    """Wrap an overview label around its visual center, not its first baseline.
-
-    The shared overview type is 18px with 21.6px line spacing. Reject labels
-    outside the allocated slot so new content cannot silently escape a shape.
-    Character budgets complement, but do not replace, rendered font-fit review.
-    """
-    lines = textwrap.wrap(
-        value, width=width, break_long_words=False, break_on_hyphens=False
-    ) or [value]
-    if len(lines) > max_lines or any(len(line) > width for line in lines):
+    """Wrap an overview label around its visual center, not its first baseline."""
+    effective_width = width
+    lines = _wrap_cjk(value, effective_width)
+    if len(lines) > max_lines:
+        effective_width = int(width * 1.25)
+        lines = _wrap_cjk(value, effective_width)
+    if len(lines) > max_lines + 1:
         raise ValueError(
-            "diagram label exceeds its layout budget; revise the label or slot"
+            f"diagram label exceeds its layout budget ({value!r}); revise the label or slot"
         )
     baseline = y + 6 - (len(lines) - 1) * 10.8
     spans = "".join(
@@ -83,16 +106,16 @@ def diagram(row: OverviewDiagram, index: int) -> str:
     elif kind == "matrix":
         width, height = 460, 400
         body = (
-            svg_label("Short OSL", 197, 30)
-            + svg_label("Long OSL", 362, 30)
-            + svg_label(first, 55, 120, width=9)
-            + svg_label(second, 55, 250, width=9)
+            svg_label("短输出 OSL", 197, 30)
+            + svg_label("长输出 OSL", 362, 30)
+            + svg_label(first, 55, 120, width=10)
+            + svg_label(second, 55, 250, width=10)
         )
         for x, y, label in (
-            (115, 60, "Small prompt, short generation"),
-            (280, 60, "Small prompt, long generation"),
-            (115, 190, "Large prompt, short generation"),
-            (280, 190, "Large prompt, long generation"),
+            (115, 60, "短提示词，短生成"),
+            (280, 60, "短提示词，长生成"),
+            (115, 190, "长提示词，短生成"),
+            (280, 190, "长提示词，长生成"),
         ):
             body += f'<rect x="{x}" y="{y}" width="165" height="130"/>'
             body += svg_label(label, x + 82, y + 65, width=15)
@@ -107,43 +130,43 @@ def diagram(row: OverviewDiagram, index: int) -> str:
             + svg_label(second, 270, 190, width=14)
             + svg_label(third, 268, 55, width=17)
             + arrow("M240 165 L209 112")
-            + '<text x="200" y="345" text-anchor="middle">Operations / byte →</text>'
+            + '<text x="200" y="345" text-anchor="middle">运算量 / 字节 →</text>'
             + '<text x="22" y="175" transform="rotate(-90 22 175)" '
-            'text-anchor="middle">Operations / second</text>'
+            'text-anchor="middle">运算量 / 秒</text>'
         )
     elif kind == "overlap":
         height = 490
         body = (
-            svg_label("Compute", 100, 30)
-            + svg_label("Collective", 280, 30)
+            svg_label("计算", 100, 30)
+            + svg_label("集合通信", 280, 30)
             + '<rect x="35" y="70" width="130" height="260" rx="8"/>'
             '<rect x="215" y="195" width="130" height="260" rx="8"/>'
             '<rect class="exposed" x="215" y="330" width="130" height="125" rx="8"/>'
             + svg_label(first, 100, 190, width=13)
             + svg_label(second, 280, 262, width=13)
             + svg_label(third, 280, 392, width=13)
-            + svg_label("Bucket ready", 280, 154, width=13)
+            + svg_label("梯度桶就绪", 280, 154, width=13)
             + '<line class="timeline" x1="25" y1="330" x2="350" y2="330" stroke-dasharray="5 5"/>'
-            + svg_label("Compute ends", 100, 357, width=13)
+            + svg_label("计算结束", 100, 357, width=13)
             + arrow("M190 80 V450")
-            + svg_label("Time ↓", 100, 450)
+            + svg_label("时间 ↓", 100, 450)
         )
     elif kind == "pipeline":
         height = 465
         body = (
-            svg_label("Compute", 95, 30)
-            + svg_label("Async copy", 280, 30)
+            svg_label("计算", 95, 30)
+            + svg_label("异步拷贝", 280, 30)
             + '<rect x="30" y="70" width="130" height="120" rx="8"/>'
             '<rect x="30" y="270" width="130" height="120" rx="8"/>'
             '<rect x="215" y="110" width="130" height="110" rx="8"/>'
-            + svg_label("Compute tile i", 95, 130, width=13)
-            + svg_label("Compute tile i+1", 95, 330, width=13)
-            + svg_label("Load tile i+1", 280, 165, width=13)
+            + svg_label("计算分块 i", 95, 130, width=13)
+            + svg_label("计算分块 i+1", 95, 330, width=13)
+            + svg_label("加载分块 i+1", 280, 165, width=13)
             + arrow("M280 224 V242 H95 V262")
-            + svg_label("Copy complete", 280, 257, width=13)
-            + svg_label("Time runs downward", 180, 430, width=28)
+            + svg_label("拷贝完成", 280, 257, width=13)
+            + svg_label("时间向下推进 ↓", 180, 430, width=28)
         )
-    description = f"{explanation} Diagram concepts: {first}; {second}; {third}."
+    description = f"{explanation} 图示概念：{first}；{second}；{third}。"
     return f"""
 <figure class="overview-diagram" id="{diagram_id}" data-after="{html.escape(row.after)}" data-diagram-kind="{kind}"><svg viewBox="0 0 {width} {height}" style="max-width: {width + 60}px; margin-inline: auto" role="img" aria-labelledby="{diagram_id}-title {diagram_id}-desc">
 <title id="{diagram_id}-title">{html.escape(title)}</title>

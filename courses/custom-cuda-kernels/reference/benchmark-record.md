@@ -1,42 +1,32 @@
-# Kernel benchmark record
+# 核函数基准测试记录表
 
-Record the operation contract, shapes, alignment, dtype, tolerance, grid and
-block, compiler/toolkit/image, architecture flags, library versions, warm-up,
-CUDA-event samples, effective bandwidth or operation rate, registers, shared
-memory, spills, sanitizer result, profiler evidence, end-to-end result,
-portability boundary, and keep/reject decision.
+请完整记录运算契约、张量形状、内存对齐、数据类型、误差容差、网格与线程块配置、编译器/工具包/镜像标识、目标架构标志、算子库版本、预热次数、CUDA Event 采样数据、有效带宽或算术速率、寄存器占用、共享内存用量、寄存器溢出情况、Sanitizer 检查结果、Profiler 剖析证据、端到端结果、可移植性边界以及最终留用/淘汰决策。
 
-Use FP32 `rtol=1e-5, atol=1e-6` and FP16/BF16 `rtol=1e-2, atol=1e-2` unless the
-operation documents a stricter criterion. Never report only the fastest sample.
+除非运算契约另行规定更严格的标准，否则默认采用 FP32 `rtol=1e-5, atol=1e-6` 与 FP16/BF16 `rtol=1e-2, atol=1e-2`。严禁只挑最快的一次采样值进行汇报。
 
-## Comparison worksheet
+## 对比实验记录表
 
-Copy this worksheet into the private experiment record before changing one
-factor. Fill both columns for equivalent work; mark unavailable evidence
-explicitly. Retain raw artifacts privately and publish only separately reviewed
-aggregates following [evidence-security.md](evidence-security.md).
+在引入单一变量改动之前，请先将下表复制到私有实验记录中。在严格等价的工作负载下填写基线与候选两列；若某项证据缺失或无法采集，请如实显式标注。原始产物须私有留存，对外发布前应遵循[实验证据与隐私安全](evidence-security.md)仅共享经审核的脱敏汇总。
 
-| Field | Baseline | Candidate / observation |
+| 记录字段 | 基线（Baseline） | 候选方案 / 实测观察 |
 | --- | --- | --- |
-| Date and random course run ID (keep artifact location private) | To record | To record |
-| Lab, source/commit identity, exact arguments, single change | To record | To record |
-| H100 SKU, node/rank count, MIG state, topology class (no asset IDs) | To record | To record |
-| Approved environment lock or immutable image; driver/CUDA/framework/NCCL/Slurm versions | To record | To record |
-| Input shapes, layouts, dtype, seeds, batch/workload semantics | To record | To record |
-| Primary metric, timer, included operations, completion condition, correctness/quality tolerances | To record | To record |
-| Warm-up, measured iterations, three independent trial IDs and order | To record | To record |
-| Correctness result and maximum error; missing/non-finite data | To record | To record |
-| Raw timing distribution, minimum, median, p90/p95 and dispersion | To record | To record |
-| Baseline allocated memory, peak allocated/reserved memory, incremental peak | To record | To record |
-| Sanitized profiler observation, selected range/kernel, tool version | To record | To record |
-| Supporting observation and disconfirming control | To record | To record |
-| Decision: keep, reject, or investigate; limitation and next experiment | To record | To record |
-| Operation contract, boundary cases, aliasing, layouts and numerical tolerance | To record | To record |
-| CUDA/compiler/container/CUTLASS versions, SM90 or qualified SM90a target | To record | To record |
-| Reference/library result, memcheck/racecheck/initcheck/synccheck evidence | To record | To record |
-| Registers, spills, shared memory, occupancy, selected profiler evidence | To record | To record |
-| Kernel and full-application latency, launch/traffic calculation and maintenance decision | To record | To record |
+| 日期与随机课程运行 ID（产物路径保持私有） | 待记录 | 待记录 |
+| 实验编号、源码/提交标识、精确参数与单一改动点 | 待记录 | 待记录 |
+| H100 SKU、节点/Rank 数量、MIG 状态、拓扑类别（不含资产 ID） | 待记录 | 待记录 |
+| 已批准环境锁定或不可变镜像；驱动/CUDA/框架/NCCL/Slurm 版本 | 待记录 | 待记录 |
+| 输入形状、内存布局、数据类型、随机种子、批大小/工作负载语义 | 待记录 | 待记录 |
+| 核心指标、计时器类型、计时范围、完成条件、正确性/质量容差 | 待记录 | 待记录 |
+| 预热次数、正式采样次数、三次独立试验 ID 与执行顺序 | 待记录 | 待记录 |
+| 正确性校验结果与最大误差；缺失值或非有限值检查 | 待记录 | 待记录 |
+| 原始耗时分布、最小值、中位数、p90/p95 与离散度 | 待记录 | 待记录 |
+| 基线已分配显存、峰值已分配/预留显存、增量峰值 | 待记录 | 待记录 |
+| 脱敏后的 Profiler 观察结论、选定区间/核函数与工具版本 | 待记录 | 待记录 |
+| 佐证观察与证伪对照实验 | 待记录 | 待记录 |
+| 最终决策（留用、淘汰或继续调查）；局限性与下一步实验 | 待记录 | 待记录 |
+| 运算契约、边界用例、指针别名约束、内存布局与数值容差 | 待记录 | 待记录 |
+| CUDA/编译器/容器/CUTLASS 版本、SM90 或已验证 SM90a 目标 | 待记录 | 待记录 |
+| 参考实现/算子库校验结果、`memcheck`/`racecheck`/`initcheck`/`synccheck` 证据 | 待记录 | 待记录 |
+| 寄存器数、溢出量、共享内存、理论/实测占用率、选定 Profiler 指标 | 待记录 | 待记录 |
+| 纯核函数与完整应用耗时、启动次数/流量核算与长期维护评估 | 待记录 | 待记录 |
 
-A faster result is accepted only when its declared correctness, workload,
-timed operations, and environment constraints all hold. Record rejected
-hypotheses and slower candidates; they are useful evidence for the next choice.
+只有当声明的正确性、工作负载、计时口径以及环境约束全部成立时，更快的实测结果才可被采纳。请同样如实记录被证伪的假设与变慢的候选实现——它们是指导下一轮优化的宝贵证据。

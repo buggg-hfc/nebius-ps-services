@@ -1,14 +1,14 @@
-# Lab 25: Pack variable-length examples without crossing boundaries
+# Lab 25: 在不跨越边界的前提下打包变长样本
 
-Padding reserves positions that may contribute no useful training target, while packing can place several short examples into one fixed-capacity row. This lab constructs a packing plan and a boundary-safe causal mask.
+填充位（Padding）占据了不产生有效训练目标的位置，而序列打包（Sequence Packing）可将多条短样本放入同一固定容量的行中。本实验构造一个打包方案以及可确保样本边界隔离的因果注意力掩码。
 
 ## Run
 
 ```bash
-# Normal execution
+# 常规执行
 sbatch slurm/25_sequence_packing.sbatch --workload small --capacity 256
 
-# Optional profiling
+# 可选性能剖析
 sbatch slurm/25_sequence_packing.sbatch --workload small --capacity 256 --profiler all
 ```
 
@@ -19,4 +19,4 @@ sacct -j <JOB_ID> --format=JobID,State,ExitCode
 cat results/25_sequence_packing/jobs/<JOB_ID>/result.json
 ```
 
-Packing changes data layout and requires explicit semantic boundaries.
+序列打包改变了数据布局，必须配合显式的语义边界保护机制。

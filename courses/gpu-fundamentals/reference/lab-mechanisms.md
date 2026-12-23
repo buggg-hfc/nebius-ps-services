@@ -1,72 +1,33 @@
-# Lab mechanisms and evidence
+# 实验机制与证据解读
 
-## Lab 11: distinguish inactive lanes from idle block slots
+## Lab 11：区分未激活通道与空闲线程块槽位
 
-Objective: explain two different reasons why a GPU can have unused capacity.
-The [scheduler lab](../labs/11_scheduler_tail.py) contains an executable
-Python lane-work model and a separate measured H100 grid-tail experiment.
-They answer different questions; neither substitutes for the other.
+目标：解释造成 GPU 算力容量闲置的两种截然不同的根因。[调度实验](../labs/11_scheduler_tail.py)同时包含一个可执行的 Python 通道工作量模型，以及一项独立实测的 H100 网格尾部实验。两者回答的是不同层次的问题，彼此不可替代。
 
-### Predict the lane-work model
+### 预先推演通道工作量模型
 
-Imagine 64 tasks. Half repeat the same loop body 20 times; half repeat it four
-times. The useful work is `32 × 20 + 32 × 4 = 768` lane-iterations in either
-ordering. A warp can stop issuing this common loop only after the lane with the
-most iterations exits. With alternating long/short lanes, both warps issue 20 iterations.
-That provides `2 × 20 × 32 = 1280` lane-opportunities, of which 768 are useful:
-60 percent modeled utilization. With one all-long warp and one all-short warp,
-the warp issue counts are 20 and four: 768 opportunities, all useful.
+设想有 64 项任务：其中一半需要重复执行同一循环体 20 次，另一半重复执行 4 次。无论如何排布顺序，总有效工作量均为 `32 × 20 + 32 × 4 = 768` 次通道迭代。对于共同循环，一个 Warp 必须等到迭代次数最多的那个通道退出后才能停止发射指令。如果长、短任务在两个 Warp 内交错排布，则两个 Warp 都必须发射 20 轮循环，总共提供 `2 × 20 × 32 = 1280` 个通道发射机会，其中有效工作为 768 次，模型利用率为 60%。如果将其按长短分组，构成一个全长 Warp 与一个全短 Warp，则两个 Warp 的发射轮数分别为 20 与 4，总计 768 个通道发射机会，全部产出有效工作，模型利用率达到 100%。
 
-| Ordering | Useful lane-iterations | Warp loop iterations | Modeled utilization |
+| 排布方式 | 有效通道迭代次数 | Warp 循环总轮数 | 模型利用率 |
 | --- | --- | --- | --- |
-| Alternating 20,4 across two warps | 768 | 40 | 60% |
-| One 20-iteration warp, one 4-iteration warp | 768 | 24 | 100% |
+| 两个 Warp 内按 20、4 交替排布 | 768 | 40 | 60% |
+| 一个 20 轮 Warp、一个 4 轮 Warp | 768 | 24 | 100% |
 
-These are exact answers under the stated model, not measured H100 speedups.
-This model applies to a common loop with per-lane exits. Two different branch
-bodies generally require issuing each path under its own mask: their costs
-cannot simply be replaced by the maximum loop length. Compilers can also
-predicate short branches. Independent thread scheduling does not eliminate
-these instruction and active-mask effects. See the official
-[control-flow discussion](https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/#control-flow).
+上述数值是该给定模型下的精确解析解，并非实测 H100 加速比。该模型适用于带有按通道提前退出条件的共同循环。如果面对两条内容不同的分支体，硬件通常需要在各自掩码下分别依次发射每条路径，此时总代价不能简单等同于较长分支的迭代次数；同时，编译器也可能对短分支采用谓词执行。独立线程调度（Independent Thread Scheduling）同样无法消除这些指令发射与激活掩码效应。详见官方[控制流优化指南](https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/#control-flow)。
 
-### Run and interpret the GPU experiment
+### 运行并解读 GPU 实测实验
 
-1. Predict the values above. After completing Lesson 6's occupancy explanation,
-   run Lab 11 through the course single-GPU launcher as shown in the
-   [smoke runbook](cluster-smoke-test.md).
-2. Read `lane_work_model.mixed` and `lane_work_model.grouped`. They must have
-   equal useful work; only modeled issue cost changes.
-3. Separately inspect `cases`. The Triton GPU kernel performs uniform work
-   per program while grid size crosses one and two estimated resident-slot
-   boundaries. CUDA events measure these kernels, not the lane-work model.
-4. Compare a full wave with one additional block. A nearly empty final wave
-   can increase duration even though the work inside every block is uniform.
-   Check all-program reference correctness before interpreting timing.
-5. Confirm residency with compiler resource output and Nsight. The simple
-   resource calculation is a planning estimate: register allocation granularity,
-   achieved residency and scheduling can differ from the estimate.
+1. 先自行推算出上表数值。完成第 6 课关于占用率的原理解析后，按[冒烟测试手册](cluster-smoke-test.md)通过课程单卡启动脚本运行 Lab 11。
+2. 查看 `lane_work_model.mixed` 与 `lane_work_model.grouped` 字段：两者的总有效工作量必须完全相等，变化的仅有模型估算的发射代价。
+3. 单独查看 `cases` 字段：其中的 Triton GPU 内核为每个程序实例执行完全均匀的工作量，同时让网格规模跨越 1 个和 2 个估算常驻槽位波次边界。CUDA Event 测量的是这些 GPU 内核的耗时，而非上述 Python 通道模型。
+4. 对比“恰好填满一整波”与“仅多出 1 个线程块”的耗时：即便每个线程块内部的工作量完全均匀，末尾几乎为空的稀疏尾部波次依然可能拉长总耗时。在解读任何计时前，务必先确认全部程序实例均通过参考结果校验。
+5. 结合编译器资源报告与 Nsight 剖析结果核实真实常驻量。简单的资源除法只是规划估算：寄存器分配粒度、实测常驻数与硬件动态调度行为都可能与估算值存在出入。
 
-Retain the modeled utilization, estimated resident slots, grid sizes, correct
-output checks, and timing distributions in separate columns. Do not label the
-model as branch efficiency or use the timing ratio as a measured divergence
-penalty. In the Custom CUDA course, Lab 06 supplies real divergent and grouped
-kernels, independent references, grouping-only timing, and end-to-end timing
-including pack/scatter; it is an optional later follow-on, not a Fundamentals
-prerequisite or a copied runtime dependency.
+请将模型利用率、估算常驻槽位数、网格规模、正确性校验结果以及耗时分布分列清晰记录。切勿把该模型指标贴上“分支效率（Branch Efficiency）”的标签，也不要把网格尾部耗时比值误当作实测分支发散惩罚。在《自定义 CUDA 算子》课程中，Lab 06 会提供真实的发散内核与分组内核、独立参考校验、纯分组计算耗时以及包含打包/散射（Pack/Scatter）在内的端到端耗时；它属于后续进阶拓展，既不是《GPU 基础》的前置要求，也不是复制粘贴过来的运行时依赖。
 
-### Review and failure analysis
+### 复盘与失效模式分析
 
-In a later experiment that actually groups GPU work, improved modeled
-utilization can coexist with worse end-to-end time if grouping adds memory
-traffic or leaves a few expensive blocks at the end. Fundamentals Lab 11 does
-not measure grouping cost.
-The model intentionally excludes grouping cost, memory stalls, compiler choices
-and block scheduling. It supports a hypothesis, not an optimization decision.
-If a tiny grid-tail difference disappears inside measurement variance, report
-that result rather than manufacturing a cliff.
+在后续真正对 GPU 任务做分组重排的实验中，即使模型通道利用率提高，如果分组本身引入了过多额外显存搬运，或在末尾遗留了少数耗时极长的线程块，端到端时间依然可能变慢。基础课程的 Lab 11 刻意不包含分组重排开销的测量。
+该模型有意排除了分组代价、访存停顿、编译器优化差异与硬件动态块调度等因素；它的作用是支撑假设推演，而非直接拍板优化方案。如果微小的网格尾部差异淹没在了测量噪声方差之内，应如实报告这一现象，切勿强行拼凑出“陡峭悬崖”。
 
-Review answer: improve lane similarity for the modeled loop; improve work
-distribution or grid coverage for a tail wave. Raising occupancy alone proves
-neither remedy. Use the diagram of SIMT masks for the first question and the
-execution/tail diagram for the second.
+复盘要点：解决通道模型揭示的问题应提升同一 Warp 内的负载相似度；解决尾部波次问题应改善工作划分或网格波次覆盖度。单纯盲目拉高占用率并不能解决上述任意一个问题。分析第一类问题请对照 SIMT 掩码图示，分析第二类问题请对照执行与尾部波次图示。

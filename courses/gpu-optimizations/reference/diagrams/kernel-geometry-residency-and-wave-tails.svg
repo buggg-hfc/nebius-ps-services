@@ -1,12 +1,12 @@
 <svg viewBox="0 0 1200 620" role="img" aria-labelledby="detail-kernel-geometry-residency-and-wave-tails-kernel-balance-title detail-kernel-geometry-residency-and-wave-tails-kernel-balance-desc">
-<title id="detail-kernel-geometry-residency-and-wave-tails-kernel-balance-title">Kernel geometry, residency, and wave tails</title>
-<desc id="detail-kernel-geometry-residency-and-wave-tails-kernel-balance-desc">This simplified wave model groups blocks by concurrent resident capacity across four example SMs. Actual blocks can start as resources become available. Register, shared-memory, thread, and block limits determine resident blocks, while a partial final wave leaves some SMs idle.</desc>
+<title id="detail-kernel-geometry-residency-and-wave-tails-kernel-balance-title">算子网格几何、驻留度与波次尾部效应</title>
+<desc id="detail-kernel-geometry-residency-and-wave-tails-kernel-balance-desc">该简化波次模型按四个示例 SM 的并发常驻容量对线程块进行分组，实际线程块会在资源空出时立即启动。寄存器、共享内存、线程与块数限制决定了每 SM 常驻块数，而末尾部分波次会让部分 SM 处于空闲状态。</desc>
 <defs>
 <marker id="detail-kernel-geometry-residency-and-wave-tails-kernel-balance-arr" markerWidth="8" markerHeight="8" refX="7" refY="4" viewBox="0 0 8 8" markerUnits="userSpaceOnUse" orient="auto">
 <path d="M0,0 L0,8 L8,4 z" fill="#245880"/>
 </marker>
 </defs>
-<text x="35" y="45" font-size="20" font-weight="700">Grid blocks</text>
+<text x="35" y="45" font-size="20" font-weight="700">网格线程块（Grid Blocks）</text>
 <g fill="#e0edfa" stroke="#245880">
 <rect x="35" y="70" width="70" height="45" rx="7"/>
 <rect x="115" y="70" width="70" height="45" rx="7"/>
@@ -32,7 +32,7 @@
 <text x="790" y="98">B9</text>
 </g>
 <path d="M420 125 V170" fill="none" stroke="#245880" stroke-width="3" marker-end="url(#detail-kernel-geometry-residency-and-wave-tails-kernel-balance-arr)"/>
-<text x="35" y="200" font-size="20" font-weight="700">Example residency: two blocks per SM</text>
+<text x="35" y="200" font-size="20" font-weight="700">示例常驻容量：每个 SM 同时驻留 2 个线程块</text>
 <g text-anchor="middle">
 <rect x="35" y="225" width="245" height="205" rx="12" fill="#eef5fc" stroke="#245880"/>
 <rect x="315" y="225" width="245" height="205" rx="12" fill="#eef5fc" stroke="#245880"/>
@@ -54,23 +54,23 @@
 <rect x="915" y="285" width="165" height="45" rx="7"/>
 <rect x="915" y="345" width="165" height="45" rx="7"/>
 </g>
-<text x="157" y="313">wave 1: B0</text>
-<text x="157" y="373">wave 1: B1</text>
-<text x="437" y="313">wave 1: B2</text>
-<text x="437" y="373">wave 1: B3</text>
-<text x="717" y="313">wave 1: B4</text>
-<text x="717" y="373">wave 1: B5</text>
-<text x="997" y="313">wave 1: B6</text>
-<text x="997" y="373">wave 1: B7</text>
+<text x="157" y="313">第 1 波：B0</text>
+<text x="157" y="373">第 1 波：B1</text>
+<text x="437" y="313">第 1 波：B2</text>
+<text x="437" y="373">第 1 波：B3</text>
+<text x="717" y="313">第 1 波：B4</text>
+<text x="717" y="373">第 1 波：B5</text>
+<text x="997" y="313">第 1 波：B6</text>
+<text x="997" y="373">第 1 波：B7</text>
 </g>
 <g text-anchor="middle">
 <rect x="240" y="470" width="300" height="70" rx="10" fill="#fff7e7" stroke="#86500e"/>
-<text x="390" y="498" font-weight="700">partial final wave</text>
-<text x="390" y="523" class="diagram-label">B8 and B9 use only part of the GPU</text>
+<text x="390" y="498" font-weight="700">末尾部分波次</text>
+<text x="390" y="523" class="diagram-label">B8 与 B9 仅占用部分 GPU 算力</text>
 <rect x="650" y="470" width="340" height="95" rx="10" fill="#fff" stroke="#245880"/>
-<text x="820" y="498" font-weight="700">resident-block limits</text>
-<text x="820" y="525" class="diagram-label">threads · registers · shared memory</text>
-<text x="820" y="548" class="diagram-label">block limit · architectural limit</text>
+<text x="820" y="498" font-weight="700">常驻线程块容量约束</text>
+<text x="820" y="525" class="diagram-label">线程数 · 寄存器 · 共享内存</text>
+<text x="820" y="548" class="diagram-label">块数上限 · 硬件架构限制</text>
 </g>
-<text x="600" y="605" text-anchor="middle" fill="#52626b">Waves model capacity; actual blocks can start as resources become available.</text>
+<text x="600" y="605" text-anchor="middle" fill="#52626b">波次模型用于刻画并发容量；实际执行时只要有资源释放，后续线程块即可启动。</text>
 </svg>

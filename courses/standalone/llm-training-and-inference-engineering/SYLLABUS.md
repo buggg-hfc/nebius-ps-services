@@ -1,141 +1,141 @@
-# Syllabus
+# 教学大纲
 
-Follow the subjects in order on a first reading. The readiness questions in the textbook let an experienced reader enter at any familiar subject. The objective beside each lesson is its completion check.
+初次阅读时建议按专题顺序推进。教材开篇的摸底问题可帮助有经验的读者从熟悉的专题直接切入。每节课下方的学习目标即为该节的掌握标准。
 
-## The model and its input
+## 模型与输入
 
-### 1. What changes when a model learns?
+### 1. 模型学习时，究竟是什么发生了变化？
 
-Tell a change to the model apart from a change to the text it is reading.
+区分对模型本身的改动与对当前输入文本的改动。
 
-### 2. How text becomes an ordered input
+### 2. 文本如何变成有序的数值输入
 
-Trace a short message from visible text to the first numbers a model processes.
+追踪一条简短消息从可见文本到模型首批处理数值的完整转化过程。
 
-### 3. How a word acquires context
+### 3. 词语如何获得上下文含义
 
-Explain how two occurrences of the same token can acquire different meanings inside a decoder.
+解释同一个 Token 在解码器内部出现两次时，为何能够获得截然不同的语义表示。
 
-## How training works
+## 训练如何工作
 
-### 4. How documents become training examples
+### 4. 文档如何变成训练样本
 
-Prepare a small collection for next-token learning and identify a misleading evaluation split.
+为下一 Token 预测训练整理小型语料集合，并识别具有误导性的评估数据集划分。
 
-### 5. A prediction becomes a weight update
+### 5. 一次预测如何转化为权重更新
 
-Follow one training step and distinguish its feedback signal from the actual change to the weights.
+追踪单次训练步的完整流程，区分反馈信号与对权重执行的实际更新。
 
-### 6. What a training run needs to remember
+### 6. 一次训练任务需要记住什么
 
-Choose a memory-saving method and explain what must be saved to resume a run.
+选择合适的显存节省方案，并说明恢复中断训练时必须持久化保存哪些状态。
 
-### 7. Reading the progress of a training run
+### 7. 读懂一次训练任务的运行进展
 
-Use observations from a run to tell a slow input pipeline apart from a problem with the updates.
+借助训练运行期间的观测现象，区分输入数据流水线过慢与参数更新异常这两类问题。
 
-### 8. Sharing training across devices
+### 8. 跨多张设备分担训练工作
 
-Decide what to split when the limiting factor is examples, model state, layer size or context length.
+当瓶颈分别落在样本数量、模型状态、单层规模或上下文长度时，决定应当切分哪一维度。
 
-## Adaptation and evaluation
+## 任务适配与评估
 
-### 9. Teaching a base model a task
+### 9. 如何教基础模型完成特定任务
 
-Choose between supplying facts in a prompt, continuing pretraining and fine-tuning on demonstrations.
+在提示词中提供事实、继续预训练与基于示范样本微调之间做出合理选择。
 
-### 10. Learning from preferences and from a teacher
+### 10. 从人类偏好与教师模型中学习
 
-Distinguish a demonstration, a preference and a teacher's predictions as sources of training feedback.
+区分示范样本、人类偏好与教师模型预测这三种训练反馈来源。
 
-### 11. Choosing evidence that a model learned the task
+### 11. 选择合适的证据来验证模型是否学会了任务
 
-Distinguish better next-token prediction from better answers on a real task.
+区分更准确的下一 Token 预测与真实任务中更可靠的回答。
 
-## From prompt to generated text
+## 从提示词到生成文本
 
-### 12. Prefill turns a prompt into reusable state
+### 12. Prefill 将提示词转化为可复用的状态
 
-Explain what prefill computes for a specific prompt and identify where the first output token comes from.
+说明 Prefill 阶段针对特定提示词究竟计算了什么，并指明首个输出 Token 从何而来。
 
-### 13. Decode grows one sequence
+### 13. Decode 如何逐步延伸序列
 
-Trace the next two model steps without losing track of which token is being read and which is being selected.
+追踪紧随其后的两个模型推理步，准确区分每一步正在读取哪个 Token、又正在选出哪个 Token。
 
-### 14. What makes a long context expensive?
+### 14. 长上下文为什么昂贵？
 
-Explain why longer prompts cost more and distinguish faster attention from changes to visibility or stored state.
+解释更长的提示词为何会带来更高开销，并区分更快的注意力计算实现与改变可见范围或缓存状态的机制。
 
-### 15. Where cached prompt state lives
+### 15. 缓存的提示词状态存放在哪里
 
-Decide when two requests can share prompt work and when the saved work is more expensive to move than to recompute.
+判断两个请求何时可以共享提示词计算结果，以及何时搬运已保存状态的开销反而高于重新计算。
 
-### 16. Choosing a token from the scores
+### 16. 如何从分数中选出下一个 Token
 
-Predict how a decoding rule can change an answer when the prompt and weights are fixed.
+预测在提示词与权重固定不变的情况下，不同解码规则如何改变最终生成的回答。
 
-### 17. When guessing ahead saves work
+### 17. 提前猜测在什么情况下能节省计算
 
-Trace a proposed sequence through verification and identify a workload where speculation can lose time.
+追踪候选草稿序列的验证过程，并识别出投机解码反而可能耗费更多时间的工作负载。
 
-## Hardware and data movement
+## 硬件与数据搬运
 
-### 18. When moving numbers takes longer than using them
+### 18. 当搬运数字比使用数字更耗时
 
-Distinguish a shortage of storage, a slow transfer and a shortage of arithmetic capacity.
+区分存储容量不足、数据搬运带宽受限与算术计算能力不足这三种不同瓶颈。
 
-## Quantization, step by step
+## 一步步理解量化
 
-### 19. Quantization begins with a coarser set of values
+### 19. 量化始于一组更粗糙的可表示数值
 
-Describe how rounding can reduce the space used to store a weight and why the original number cannot always be recovered.
+说明舍入如何减少存储权重所需的空间，以及为何原始数值并不总能完整还原。
 
-### 20. Choosing what gets rounded and at what scale
+### 20. 选择对哪些数做舍入以及在什么粒度上缩放
 
-Separate the quantization target from the group of numbers that shares a scale.
+区分量化对象（哪些数被量化）与共享同一缩放因子的数值分组粒度。
 
-### 21. How quantizers protect important information
+### 21. 量化器如何保护重要信息
 
-Explain what a calibration-based method uses and when training with rounding in the loop is worth considering.
+解释基于校准的量化方法利用了哪些信息，以及何时值得考虑在训练循环中引入模拟舍入。
 
-### 22. Matching low-precision formats to the device
+### 22. 让低精度格式与硬件设备相匹配
 
-Read a low-precision model description and specify what must be verified before selecting it.
+读懂低精度模型的格式说明，并列出在选用该模型之前必须核实的关键项。
 
-## Running a service
+## 运行推理服务
 
-### 23. What runs when a model file is opened?
+### 23. 打开模型文件后，底层究竟运行了什么？
 
-Follow a checkpoint through a runtime and describe two ways the runtime can reduce overhead.
+追踪一个检查点如何经过运行时加载与执行，并说明运行时降低额外开销的两种方式。
 
-### 24. Sharing a worker among short and long requests
+### 24. 在长短请求之间共享同一个工作节点
 
-Predict how a scheduling decision changes the wait for a new request and the pace of an answer already streaming.
+预测调度决策如何同时影响新请求的等待时间，以及正在流式输出的回答的生成节奏。
 
-### 25. Placing a model and its requests across workers
+### 25. 跨工作节点部署模型与调度请求
 
-Choose between adding a replica, splitting a model and separating the two phases of a request.
+在增加服务副本、切分模型权重与分离请求的 Prefill/Decode 两阶段之间做出选择。
 
-### 26. Measuring the wait a reader experiences
+### 26. 度量读者实际感受到的等待时间
 
-Read a request timeline and a workload heat map to choose which part of a serving system to measure or change.
+读懂单次请求时间线与工作负载长度热力图，从而选择应当测量或调整推理服务中的哪一环节。
 
-### 27. Keeping a service responsive through change
+### 27. 在流量与版本变化中保持服务响应灵敏
 
-Plan a traffic increase or model rollout while accounting for startup, failure and the cost of useful responses.
+规划流量增长应对与模型版本灰度发布方案，同时将冷启动耗时、节点故障与有效回答成本纳入考量。
 
-## Beyond text
+## 超越纯文本
 
-### 28. When the input is an image, a video or a search query
+### 28. 当输入是图像、视频或检索查询时
 
-Distinguish an input representation used for generation from an embedding used for retrieval.
+区分用于生成任务的输入特征表示与用于检索任务的向量嵌入（Embedding）。
 
-### 29. From speech to text and from text to sound or pictures
+### 29. 从语音到文本，以及从文本到声音或图像
 
-Compare text generation with two different ways of producing continuous media.
+对比文本自回归生成与两种生成连续媒体的不同工作方式。
 
-## Putting it together
+## 融会贯通
 
-### 30. A decision from prompt to passenger
+### 30. 从提示词到乘客：做出一项完整的工程决策
 
-Use a service trace and task results to choose one intervention, one comparison and a condition for reversing it.
+结合服务追踪数据与任务评估结果，选定一项干预措施、一组对照方案以及决定回滚的触发条件。

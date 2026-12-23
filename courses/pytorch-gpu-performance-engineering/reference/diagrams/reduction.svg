@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 416.0" role="img" aria-labelledby="pt-reduction-title pt-reduction-desc" style="max-width: 360px; margin-inline: auto">
-  <title id="pt-reduction-title">Keep one mean per row</title>
-  <desc id="pt-reduction-desc">Averaging along the last axis turns each three-value row into one value. Keeping that axis with size one gives two rows and one column, ready to broadcast back across the original rows.</desc>
+  <title id="pt-reduction-title">按行求均值并保留结果</title>
+  <desc id="pt-reduction-desc">沿最后一个轴求均值会把每行 3 个数值归约为 1 个均值。将该轴大小保留为 1 会得到 2 行 1 列的结果，便于直接与原矩阵按行广播。</desc>
   <defs>
     <marker id="pt-reduction-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
       <path d="M1 1 L7 4 L1 7" fill="none" stroke="#206757" stroke-width="1.8" />
